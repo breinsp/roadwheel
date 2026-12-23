@@ -35,6 +35,14 @@ public struct WheelState {
   public float BendLong;
   /// <summary>How far the contact patch is bent to the right, m.</summary>
   public float BendSide;
+  /// <summary>Whether it stood on something in the last tick.</summary>
+  public bool Grounded;
+  /// <summary>The compression this tick should find if the ground goes on evenly, m.</summary>
+  public float Expected;
+  /// <summary>What is left to climb (negative) or to come down from an edge, m, and how fast that changes.</summary>
+  public float Step, StepSpeed;
+  /// <summary>Where the hub is above full droop, m. In the air it drops at a limited speed.</summary>
+  public float Hub;
 }
 
 /// <summary>Results of the last tick, for looks, sound and debugging. Not needed to continue.</summary>
@@ -81,6 +89,8 @@ public sealed class VehicleSim {
   public const int Substeps = 8;
   private const float RpmPerRad = 60f / MathF.Tau;
   private const float AirDensity = 1.2f;
+  /// <summary>How fast a spring pushes down a wheel that lost the ground, m/s.</summary>
+  private const float DropSpeed = 2.5f;
 
   public VehicleSpec Spec { get; }
   public DriveState Drive;
@@ -221,6 +231,7 @@ public sealed class VehicleSim {
     PrepareControls(input, speed, dt, out var throttle, out var brake);
     AimWheels(speed);
     LoadSpinners();
+    SmoothSteps(MathF.Abs(speed), dt);
 
     var inverseMass = 1f / Spec.Mass;
     var inverseInertia = new Vector3(1f / Spec.Inertia.X, 1f / Spec.Inertia.Y, 1f / Spec.Inertia.Z);
@@ -271,7 +282,39 @@ public sealed class VehicleSim {
     }
 
     StoreSpinners();
+    for (var i = 0; i < Wheels.Length; i++) {
+      ref var wheel = ref Wheels[i];
+      wheel.Grounded = Contacts[i].Touching;
+      wheel.Expected = Contacts[i].Compression;
+      var height = wheel.Grounded ? Math.Clamp(wheel.Expected, 0f, Spec.Wheels[i].Travel) : 0f;
+      wheel.Hub = MathF.Max(height, wheel.Hub - (DropSpeed * dt));
+      Reports[i].Compression = wheel.Hub;
+    }
     return linear;
+  }
+
+  /// <summary>
+  /// Rays see an edge all at once, but a round wheel climbs it. What the ground jumps by from one
+  /// tick to the next is taken off again and fades over about the wheel's radius of travel, so hub
+  /// and spring move evenly. The body's own movement is not delayed, which would make it bounce.
+  /// </summary>
+  private void SmoothSteps(float speed, float dt) {
+    for (var i = 0; i < Wheels.Length; i++) {
+      ref var wheel = ref Wheels[i];
+      ref var contact = ref Contacts[i];
+      if (!contact.Touching) {
+        wheel.Step = wheel.StepSpeed = 0f;
+        continue;
+      }
+      if (wheel.Grounded) { wheel.Step = wheel.Expected - contact.Compression; }
+      // A critically damped spring to zero, solved exactly.
+      var rate = Math.Clamp((Spec.Wheels[i].Track >= 0 ? 2.5f : 4f) * speed / Spec.Wheels[i].Radius, 15f, 60f);
+      var fade = MathF.Exp(-rate * dt);
+      var push = (wheel.StepSpeed + (rate * wheel.Step)) * dt;
+      wheel.StepSpeed = (wheel.StepSpeed - (rate * push)) * fade;
+      wheel.Step = (wheel.Step + push) * fade;
+      contact.Compression += wheel.Step;
+    }
   }
 
   private void PrepareControls(in VehicleInput input, float speed, float dt, out float throttle, out float brake) {
@@ -307,7 +350,9 @@ public sealed class VehicleSim {
     }
 
     var target = Math.Clamp(input.Steer, -1f, 1f);
-    Drive.Steer = Mathf.MoveToward(Drive.Steer, target, Spec.Steering.Rate * dt);
+    // Letting go and steering against it are quicker than turning in.
+    var easing = target * Drive.Steer < 0f || MathF.Abs(target) < MathF.Abs(Drive.Steer);
+    Drive.Steer = Mathf.MoveToward(Drive.Steer, target, Spec.Steering.Rate * (easing ? 1.5f : 1f) * dt);
     Drive.ShiftLeft = MathF.Max(0f, Drive.ShiftLeft - dt);
     Drive.SinceShift = MathF.Min(10f, Drive.SinceShift + dt);
     ChooseGear(MathF.Abs(speed), throttle);
@@ -521,7 +566,6 @@ public sealed class VehicleSim {
     _force[i] = surface.Rolling * load * _radius[s];
 
     report.Touching = true;
-    report.Compression = MathF.Min(x, spec.Travel);
     report.SlipSpeed = sliding ? slipSpeed : 0f;
     report.Force = new Vector2(along, across);
     report.Impulse += push * h;

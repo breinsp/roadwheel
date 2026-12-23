@@ -18,6 +18,9 @@ public static class WorldTests {
     }
     tests.Add("world", "A resting vehicle wakes when something hits it", Wakes);
     tests.Add("world", "Wheels climb a curb", Curb);
+    foreach (var blueprint in new[] { Garage.Tank, Garage.Pickup }) {
+      tests.Add("world", $"{blueprint.Name} wheels move evenly over an edge", () => Edge(blueprint));
+    }
     tests.Add("world", "Ground is what its body says", Ground);
     tests.Add("world", "A rider gets in, changes seats and gets out", Rides);
     tests.Add("world", "Nobody gets out into a wall", WallBesideDoor);
@@ -39,6 +42,28 @@ public static class WorldTests {
     vehicle.Position = Vector3.Up * height;
     _tests.AddChild(vehicle);
     return vehicle;
+  }
+
+  private static async Task Edge(Blueprint blueprint) {
+    Floor();
+    var beam = new StaticBody3D { Position = new Vector3(0f, 0f, -12f) };
+    beam.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(12f, 0.24f, 1f) } });
+    _tests.AddChild(beam);
+    var vehicle = Spawn(blueprint, 0.05f);
+    await _tests.Ticks(60);
+    var hub = vehicle.Sim.Reports[0].Compression;
+    var (fastest, highest, rest) = (0f, 0f, hub);
+    for (var t = 0; t < 600 && vehicle.GlobalPosition.Z > -20f; t++) {
+      vehicle.Input = new VehicleInput(Math.Clamp(5f - vehicle.Speed, 0f, 1f), 0f);
+      await _tests.Ticks(1);
+      var now = vehicle.Sim.Reports[0].Compression;
+      fastest = MathF.Max(fastest, MathF.Abs(now - hub));
+      highest = MathF.Max(highest, now);
+      hub = now;
+    }
+    Check(vehicle.GlobalPosition.Z <= -20f, $"stuck at {vehicle.GlobalPosition.Z}");
+    Check(highest > rest + 0.07f, $"rises only {highest - rest} m on a beam of 0.12 m");
+    Check(fastest < 0.05f, $"moves {fastest} m in one tick");
   }
 
   private static async Task LandsAndDrives(Blueprint blueprint) {

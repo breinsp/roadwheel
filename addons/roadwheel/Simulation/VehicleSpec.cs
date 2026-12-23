@@ -89,7 +89,7 @@ public sealed record GearboxSpec {
 public sealed record SteeringSpec {
   /// <summary>Of an imaginary wheel in the middle of the front axle, radians.</summary>
   public float MaxAngle { get; init; } = Mathf.DegToRad(34f);
-  /// <summary>Full lock to straight ahead per second.</summary>
+  /// <summary>Straight ahead to full lock per second. The way back is half as fast again.</summary>
   public float Rate { get; init; } = 3f;
   /// <summary>Full steering asks for no more than this sideways acceleration, m/s².</summary>
   public float MaxLateral { get; init; } = 13f;

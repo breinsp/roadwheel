@@ -37,7 +37,7 @@ public partial class Tests : Node3D {
     await Ticks(2);
     int failed = 0, ran = 0;
     foreach (var (suite, name, run) in _tests) {
-      if (wanted is null ? suite == "figures" : wanted != suite) { continue; }
+      if (wanted is null ? suite is "figures" or "feel" : wanted != suite) { continue; }
       ran++;
       try {
         await run();

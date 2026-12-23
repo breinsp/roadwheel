@@ -11,6 +11,8 @@ public static class Figures {
     tests.Add("figures", "fleet", () => Fleet(tests));
     foreach (var blueprint in Garage.All) {
       tests.Add("figures", blueprint.Name, () => Print(blueprint));
+      tests.Add("feel", $"{blueprint.Name} steers", () => Steering(blueprint));
+      tests.Add("feel", $"{blueprint.Name} over beams", () => Beams(tests, blueprint));
     }
   }
 
@@ -43,6 +45,67 @@ public static class Figures {
       await tests.Ticks(1);
       GD.Print($"60 vehicles {(pass == 0 ? "driving" : "parked")}: {all:0.00} ms a tick, {script:0.00} ms of it in vehicles, {bytes / 300} bytes of garbage");
     }
+  }
+
+  /// <summary>Seconds from turning the wheel to 80 % of the turn, and back to 20 % after letting go.</summary>
+  private static void Steering(Blueprint blueprint) {
+    var line = $"{blueprint.Name,-12}";
+    foreach (var speed in new[] { 5f, 12f, 20f }) {
+      var bench = new Bench(blueprint.Build());
+      VehicleInput Hold(Bench b, float steer) => new(Math.Clamp((speed - b.Speed) * 0.5f, 0f, 1f), steer);
+      while (bench.Speed < speed - 0.2f && bench.Time < 60f) { bench.Run(Bench.Tick, b => Hold(b, 0f)); }
+      if (bench.Speed < speed - 1f) { continue; }
+      var yaw = new float[120];
+      for (var i = 0; i < yaw.Length; i++) {
+        bench.Run(Bench.Tick, b => Hold(b, 1f));
+        yaw[i] = -bench.Body.Spin.Y;
+      }
+      var steady = yaw[^1];
+      var into = Array.FindIndex(yaw, y => y > 0.8f * steady);
+      var back = 0;
+      while (-bench.Body.Spin.Y > 0.2f * steady && back < 200) { bench.Run(Bench.Tick, b => Hold(b, 0f)); back++; }
+      line += $" | {speed,2} m/s: in {(into + 1) / 60f:0.00} s, out {back / 60f:0.00} s, {yaw[14]:0.00} rad/s after 0.25 s, {steady:0.00} after 2 s at {bench.Speed:0.0} m/s";
+    }
+    GD.Print(line);
+  }
+
+  /// <summary>The largest move of a wheel against the hull in a tick, and the largest change of that move.</summary>
+  private static async Task Beams(Tests tests, Blueprint blueprint) {
+    void Box(Vector3 size, Vector3 at) {
+      var body = new StaticBody3D { Position = at };
+      body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
+      tests.AddChild(body);
+    }
+    Box(new Vector3(200f, 2f, 400f), Vector3.Down);
+    for (var i = 0; i < 6; i++) { Box(new Vector3(12f, 0.24f, 0.4f), new Vector3(0f, 0f, -20f - (i * 2.5f))); }
+    var vehicle = Vehicle.Create(blueprint.Build());
+    vehicle.Position = Vector3.Up * 0.1f;
+    tests.AddChild(vehicle);
+    await tests.Ticks(60);
+    var count = vehicle.Spec.Wheels.Count;
+    var (hub, move) = (new float[count], new float[count]);
+    var (fastest, roughest, hull, before, high) = (0f, 0f, 0f, 0f, 0f);
+    var (deepest, depth, samples) = (0f, 0f, 0);
+    for (var t = 0; t < 900 && vehicle.GlobalPosition.Z > -42f; t++) {
+      vehicle.Input = new VehicleInput(Math.Clamp(5f - vehicle.Speed, 0f, 1f), 0f);
+      await tests.Ticks(1);
+      for (var i = 0; i < count; i++) {
+        var now = vehicle.Sim.Reports[i].Compression;
+        var by = now - hub[i];
+        if (t > 60) {
+          fastest = MathF.Max(fastest, MathF.Abs(by));
+          roughest = MathF.Max(roughest, MathF.Abs(by - move[i]));
+        }
+        (hub[i], move[i]) = (now, by);
+        var sunk = MathF.Max(0f, -vehicle.Sim.Wheels[i].Step);
+        deepest = MathF.Max(deepest, sunk);
+        if (sunk > 0.005f) { depth += sunk; samples++; }
+      }
+      hull = MathF.Max(hull, MathF.Abs(vehicle.LinearVelocity.Y - before));
+      before = vehicle.LinearVelocity.Y;
+      high = MathF.Max(high, vehicle.GlobalPosition.Y);
+    }
+    GD.Print($"{blueprint.Name,-12} beams at {vehicle.Speed:0.0} m/s: wheel moves {fastest * 1000f:0} mm in a tick, changes by {roughest * 1000f:0} mm, sinks in {deepest * 1000f:0} mm for {samples / 60f / count / 6f * 1000f:0} ms, {depth / Math.Max(1, samples) * 1000f:0} on average | hull jolts {hull * 60f:0.0} m/s², rises {high:0.00} m");
   }
 
   private static void Print(Blueprint blueprint) {

@@ -144,9 +144,9 @@ public sealed record Blueprint {
       TractionControl = TractionControl,
       Steering = new SteeringSpec {
         MaxAngle = Mathf.DegToRad(MaxSteerDegrees),
-        Rate = Mass > 5000f ? 1.8f : 2.8f,
+        Rate = Mass > 5000f ? 4f : 6f,
         MaxLateral = MathF.Min((steersByTracks ? 5f : IsTracked ? 7f : 11f) * Grip, safe.Side),
-        TrackTorque = weight * sprocket * 0.55f,
+        TrackTorque = weight * sprocket * 0.8f,
       },
       Seats = Seats ?? body.Seats,
       Turrets = body.Turrets,
@@ -314,8 +314,6 @@ public sealed record Blueprint {
           Relaxation = 0.8f,
           PeakSlip = 0.12f,
           Track = w.X < 0f ? 0 : 1,
-          // The wheels are close together; the next one finds what this one misses.
-          Rays = 1,
         });
         continue;
       }

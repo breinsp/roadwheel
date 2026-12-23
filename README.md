@@ -166,12 +166,12 @@ From the tests (`tools/test.sh figures`), on dry asphalt:
 
 | | 0–50 km/h | Top speed | 50–0 km/h | Turning circle |
 |---|---|---|---|---|
-| Buggy | 2.9 s | 153 km/h | 14.5 m | 6.7 m |
+| Buggy | 2.9 s | 153 km/h | 14.5 m | 6.5 m |
 | Pickup | 3.1 s | 173 km/h | 11.6 m | 11.0 m |
-| Van | 4.6 s | 151 km/h | 11.3 m | 10.8 m |
+| Van | 4.6 s | 151 km/h | 11.3 m | 10.5 m |
 | Truck 6×6 | 8.8 s | 95 km/h | 13.5 m | 15.4 m |
 | Carrier 8×8 | 9.3 s | 105 km/h | 12.8 m | 15.1 m |
-| Tank | 10.2 s | 69 km/h | 11.2 m | on the spot |
+| Tank | 10.2 s | 69 km/h | 11.3 m | on the spot |
 
 Sixty driving vehicles, ten of them tanks, take about 2.2 ms of a tick on a flat floor in an optimized
 build, plus 0.9 ms in the physics engine, on a desktop PC and without visuals. Parked ones fall asleep

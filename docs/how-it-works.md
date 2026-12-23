@@ -22,6 +22,14 @@ end of the step instead of the one at its start.
 
 `VehicleSim` knows no nodes. The tests run it on an endless plane, far faster than real time.
 
+## Edges
+
+A ray sees a curb all at once: from one tick to the next the ground is 12 cm higher. A round wheel would
+climb it. So each wheel knows what compression to expect if the ground goes on as before, and whatever
+the rays find beyond that is taken off again and fades over about the wheel's radius of travel. The
+hull's own movement is not delayed, because springs that react late make a vehicle bounce. For a
+moment the wheel dips into the edge. A wheel that loses the ground drops at a limited speed.
+
 ## Tires
 
 The patch of rubber on the ground bends. That bend is the state of the tire, `BendLong` and `BendSide`:
