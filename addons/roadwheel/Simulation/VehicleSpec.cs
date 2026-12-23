@@ -1,0 +1,169 @@
+#nullable enable
+namespace Roadwheel;
+
+using System;
+using System.Collections.Generic;
+using Godot;
+
+/// <summary>One wheel. Forward is -Z, right is +X, and y = 0 is the ground of a vehicle at rest.</summary>
+public sealed record WheelSpec {
+  /// <summary>The hub with the suspension fully extended.</summary>
+  public required Vector3 Mount { get; init; }
+  public required float Radius { get; init; }
+  public required float Width { get; init; }
+  /// <summary>How far the hub can move up from <see cref="Mount"/>, m.</summary>
+  public required float Travel { get; init; }
+  /// <summary>N/m.</summary>
+  public required float Spring { get; init; }
+  /// <summary>Damping while the wheel moves up, N·s/m.</summary>
+  public required float Bump { get; init; }
+  /// <summary>Damping while the wheel moves down, N·s/m.</summary>
+  public required float Rebound { get; init; }
+  /// <summary>The load the wheel carries at rest, N. Tire stiffness follows from it.</summary>
+  public required float RestLoad { get; init; }
+  /// <summary>kg·m². For wheels in a track, the track's <see cref="TrackSpec.Inertia"/> counts instead.</summary>
+  public float Inertia { get; init; } = 1f;
+  public float Grip { get; init; } = 1f;
+  /// <summary>Sideways grip relative to <see cref="Grip"/>. Tracks have less, or they could not turn.</summary>
+  public float SideGrip { get; init; } = 1f;
+  /// <summary>Slip ratio, or tangent of the slip angle, at which the tire grips best on asphalt.</summary>
+  public float PeakSlip { get; init; } = 0.13f;
+  /// <summary>Length the tire has to roll to build up its force, m.</summary>
+  public float Relaxation { get; init; } = 0.35f;
+  public bool Steered { get; init; }
+  public bool Driven { get; init; }
+  /// <summary>N·m.</summary>
+  public float BrakeTorque { get; init; }
+  /// <summary>N·m.</summary>
+  public float HandbrakeTorque { get; init; }
+  /// <summary>The other wheel of the axle, for the anti-roll bar, or -1.</summary>
+  public int Partner { get; init; } = -1;
+  /// <summary>N per m of difference between the two wheels.</summary>
+  public float AntiRoll { get; init; }
+  /// <summary>The track this wheel runs in, or -1.</summary>
+  public int Track { get; init; } = -1;
+  /// <summary>Rays across the wheel. More of them climb curbs and rubble more smoothly.</summary>
+  public int Rays { get; init; } = 3;
+}
+
+/// <summary>A belt around road wheels: they all turn with it.</summary>
+public sealed record TrackSpec {
+  public required float X { get; init; }
+  public required float Width { get; init; }
+  public required float SprocketRadius { get; init; }
+  public required Vector3 Sprocket { get; init; }
+  public required float IdlerRadius { get; init; }
+  public required Vector3 Idler { get; init; }
+  /// <summary>Belt, sprocket and road wheels together, seen from the sprocket, kg·m².</summary>
+  public required float Inertia { get; init; }
+  public required float BrakeTorque { get; init; }
+}
+
+public sealed record EngineSpec {
+  /// <summary>N·m at the best speed.</summary>
+  public required float PeakTorque { get; init; }
+  public required float IdleRpm { get; init; }
+  public required float RedlineRpm { get; init; }
+  public required float Inertia { get; init; }
+  /// <summary>Engine braking at the redline, N·m.</summary>
+  public required float Friction { get; init; }
+
+  /// <summary>Full-throttle torque at a speed.</summary>
+  public float TorqueAt(float rpm) {
+    var x = rpm / RedlineRpm;
+    return x > 1.02f ? 0f : PeakTorque * MathF.Max(0f, 1f - (0.9f * (x - 0.55f) * (x - 0.55f)));
+  }
+}
+
+public sealed record GearboxSpec {
+  /// <summary>Overall ratios, final drive included, first gear first.</summary>
+  public required float[] Forward { get; init; }
+  public required float Reverse { get; init; }
+  public required float ShiftTime { get; init; }
+  public required float ClutchTorque { get; init; }
+  public float Efficiency { get; init; } = 0.9f;
+  /// <summary>Torque that holds driven wheels at one speed, N·m. 0 is an open differential.</summary>
+  public float Lock { get; init; }
+}
+
+public sealed record SteeringSpec {
+  /// <summary>Of an imaginary wheel in the middle of the front axle, radians.</summary>
+  public float MaxAngle { get; init; } = Mathf.DegToRad(34f);
+  /// <summary>Full lock to straight ahead per second.</summary>
+  public float Rate { get; init; } = 3f;
+  /// <summary>Full steering asks for no more than this sideways acceleration, m/s².</summary>
+  public float MaxLateral { get; init; } = 13f;
+  /// <summary>Tracked: turning rate on the spot, rad/s.</summary>
+  public float PivotRate { get; init; } = 0.8f;
+  /// <summary>Tracked: what the steering gear can shift from one side to the other, N·m.</summary>
+  public float TrackTorque { get; init; }
+}
+
+public enum SeatRole { Driver, Gunner, Commander, Passenger }
+
+public sealed record SeatSpec {
+  public required string Name { get; init; }
+  public required SeatRole Role { get; init; }
+  /// <summary>Where the occupant's eyes are. In the turret's space if <see cref="Turret"/> is set.</summary>
+  public required Vector3 Eye { get; init; }
+  /// <summary>Where one gets in and out, in the vehicle's space.</summary>
+  public required Vector3 Door { get; init; }
+  /// <summary>The turret that this seat aims, or that carries it, or -1.</summary>
+  public int Turret { get; init; } = -1;
+  public bool Aims { get; init; }
+}
+
+public sealed record TurretSpec {
+  /// <summary>Where the turret turns, in the vehicle's space.</summary>
+  public required Vector3 Pivot { get; init; }
+  /// <summary>Where the gun tilts, in the turret's space.</summary>
+  public required Vector3 Trunnion { get; init; }
+  public required float BarrelLength { get; init; }
+  public required float BarrelRadius { get; init; }
+  public float YawRate { get; init; } = Mathf.DegToRad(40f);
+  public float PitchRate { get; init; } = Mathf.DegToRad(25f);
+  public float MinPitch { get; init; } = Mathf.DegToRad(-8f);
+  public float MaxPitch { get; init; } = Mathf.DegToRad(20f);
+  /// <summary>Largest angle to either side, radians. Pi or more turns all the way round.</summary>
+  public float YawLimit { get; init; } = MathF.PI;
+  /// <summary>Push of one shot, N·s.</summary>
+  public float Recoil { get; init; }
+  public float ReloadTime { get; init; } = 4f;
+  public IReadOnlyList<PartSpec> Parts { get; init; } = Array.Empty<PartSpec>();
+}
+
+/// <summary>A box whose top may be smaller than its bottom and shifted: enough for a low-poly hull.</summary>
+public sealed record PartSpec(Vector3 Center, Vector3 Size, Color Color) {
+  /// <summary>Size of the top relative to the bottom, along x and z.</summary>
+  public Vector2 Top { get; init; } = Vector2.One;
+  /// <summary>How far the top is moved along z, m.</summary>
+  public float Lean { get; init; }
+  public bool Solid { get; init; }
+  public float Roughness { get; init; } = 0.75f;
+}
+
+/// <summary>A whole vehicle as plain data. <see cref="Blueprint"/> works one out from a few numbers.</summary>
+public sealed record VehicleSpec {
+  public required string Name { get; init; }
+  public required float Mass { get; init; }
+  public required Vector3 CenterOfMass { get; init; }
+  /// <summary>Around x, y and z through the center of mass, kg·m².</summary>
+  public required Vector3 Inertia { get; init; }
+  /// <summary>Drag coefficient times frontal area, m².</summary>
+  public required float DragArea { get; init; }
+  public required IReadOnlyList<WheelSpec> Wheels { get; init; }
+  public IReadOnlyList<TrackSpec> Tracks { get; init; } = Array.Empty<TrackSpec>();
+  public required EngineSpec Engine { get; init; }
+  public required GearboxSpec Gearbox { get; init; }
+  public required SteeringSpec Steering { get; init; }
+  /// <summary>Eases the throttle when driven wheels spin. Wheeled vehicles only.</summary>
+  public bool TractionControl { get; init; }
+  public IReadOnlyList<SeatSpec> Seats { get; init; } = Array.Empty<SeatSpec>();
+  public IReadOnlyList<TurretSpec> Turrets { get; init; } = Array.Empty<TurretSpec>();
+  public IReadOnlyList<PartSpec> Parts { get; init; } = Array.Empty<PartSpec>();
+  public Color Paint { get; init; } = Colors.Gray;
+  /// <summary>Length, height and width of the box around the vehicle, as x = width, y = height, z = length.</summary>
+  public Vector3 Size { get; init; }
+
+  public bool IsTracked => Tracks.Count > 0;
+}

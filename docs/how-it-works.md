@@ -1,0 +1,67 @@
+# How it works
+
+```
+Blueprint ──Build()──▶ VehicleSpec ──▶ Vehicle (RigidBody3D)
+a few numbers          all numbers       ├─ VehicleSim    forces, no nodes
+                                         ├─ Crew          who sits where
+                                         ├─ TurretSim     where the guns point
+                                         └─ VehicleModel  what one sees
+```
+
+## A tick
+
+1. `Vehicle` casts the rays of each wheel and writes what they hit into `VehicleSim.Contacts`.
+2. `VehicleSim.Step` cuts the tick into eight steps. In each it works out engine, tires and springs,
+   and moves its own copy of the body's velocity.
+3. The sum of all forces goes to the rigid body as one impulse. The physics engine does the rest:
+   gravity, collisions, moving the body.
+
+The steps are what keeps it stable. A tire is stiff and a wheel is light; at 60 ticks a second the two
+would shake each other apart. The wheel's speed is also solved implicitly, with the tire's push at the
+end of the step instead of the one at its start.
+
+`VehicleSim` knows no nodes. The tests run it on an endless plane, far faster than real time.
+
+## Tires
+
+The patch of rubber on the ground bends. That bend is the state of the tire, `BendLong` and `BendSide`:
+
+- It grows with the speed at which the tire moves over the ground.
+- It relaxes as the wheel rolls and new rubber arrives, over the *relaxation length*.
+- The force follows the bend: steep at first, flat at the peak.
+- At the peak the patch lets go and slides, with less grip the faster it slides.
+
+While rolling, this gives the well-known curve of force over slip. Standing still, nothing relaxes and
+the tire is a spring, so a parked vehicle stays where it is. Braking and steering share one bend and
+one limit, so a locked wheel does not steer.
+
+## Tracks
+
+A track is one turning thing with many contacts. Its road wheels are springs and tires like any others,
+but share the belt's speed. The steering gear takes torque from one belt and gives it to the other
+until their speeds differ as much as the turn needs. Turning then has to drag the road wheels sideways,
+which is why a tank slows down in a tight turn.
+
+The visible belt is laid around the wheels every tick: an outer tangent from each to the next, an arc
+around it where the belt bends inward.
+
+## Blueprints
+
+`Blueprint.Build` turns wishes into parts:
+
+| From | comes |
+|---|---|
+| weight per wheel and `Sag` | spring stiffness |
+| stiffness, weight and `Damping` | dampers |
+| `TopSpeed` and `RedlineRpm` | the highest gear; the others are spread below it |
+| `PowerKw` | torque curve, engine inertia, clutch |
+| grip and load | brakes that can just lock the wheels |
+| length, wheels and `Axles` | where the axles go, and the hull around them |
+
+`Garage.Random` changes the proportions of a preset together, so that a longer truck is heavier, has
+more power and gets another axle once there is room.
+
+## Conventions
+
+Meters, kilograms, seconds, newtons and radians. Forward is -Z and right is +X. A vehicle's origin is
+on the ground below its middle when it is at rest. Steering and curvature are positive to the right.

@@ -1,0 +1,266 @@
+#nullable enable
+namespace Roadwheel;
+
+using System;
+using System.Collections.Generic;
+using Godot;
+
+/// <summary>Hull, seats and turret for a blueprint, all from its dimensions.</summary>
+internal sealed class Bodywork {
+  private static readonly Color _glass = new(0.09f, 0.12f, 0.15f);
+  private static readonly Color _dark = new(0.13f, 0.13f, 0.14f);
+  private static readonly Color _lamp = new(0.95f, 0.92f, 0.78f);
+  private static readonly Color _tail = new(0.6f, 0.06f, 0.05f);
+
+  public List<PartSpec> Parts { get; } = [];
+  public List<SeatSpec> Seats { get; } = [];
+  public List<TurretSpec> Turrets { get; } = [];
+
+  private readonly Blueprint _b;
+  private readonly float _l, _w, _h, _c;
+
+  private Bodywork(Blueprint blueprint) {
+    _b = blueprint;
+    _l = blueprint.Length;
+    _w = blueprint.Width;
+    _h = blueprint.Height;
+    _c = blueprint.Clearance;
+  }
+
+  public static Bodywork Of(Blueprint blueprint) {
+    var body = new Bodywork(blueprint);
+    switch (blueprint.Style) {
+      case BodyStyle.Buggy: body.Buggy(); break;
+      case BodyStyle.Pickup: body.Car(bed: true); break;
+      case BodyStyle.Van: body.Car(bed: false); break;
+      case BodyStyle.Truck: body.Truck(); break;
+      case BodyStyle.Armored: body.Armored(); break;
+      case BodyStyle.Tank: body.Tank(); break;
+      default: throw new ArgumentOutOfRangeException(nameof(blueprint), blueprint.Style, "Unknown style");
+    }
+    return body;
+  }
+
+  /// <summary>A block given by its lower edge, with z from the front (0) to the back (1).</summary>
+  private PartSpec Block(float from, float to, float bottom, float top, float width, Color color,
+    float topX = 1f, float topZ = 1f, float lean = 0f, bool solid = true) => new(
+      new Vector3(0f, (bottom + top) / 2f, (((from + to) / 2f) - 0.5f) * _l),
+      new Vector3(width, top - bottom, (to - from) * _l), color) {
+      Top = new Vector2(topX, topZ), Lean = lean, Solid = solid,
+    };
+
+  private float InnerWidth => _w - (_b.WheelWidth * 2f) - 0.12f;
+  private float WheelTop => _b.WheelRadius * 2f;
+
+  private void Lamps(float front, float back, float y, float width) {
+    var size = _h * 0.07f;
+    for (var side = -1; side <= 1; side += 2) {
+      Parts.Add(new PartSpec(new Vector3(side * width * 0.38f, y, front), new Vector3(size * 2f, size, 0.06f), _lamp) { Roughness = 0.2f });
+      Parts.Add(new PartSpec(new Vector3(side * width * 0.42f, y, back), new Vector3(size * 1.2f, size, 0.06f), _tail) { Roughness = 0.3f });
+    }
+  }
+
+  private void Fenders(float bottom) {
+    // Over each wheel, high enough for its whole travel.
+    foreach (var z in _b.AxlePositions()) {
+      for (var side = -1; side <= 1; side += 2) {
+        Parts.Add(new PartSpec(
+          new Vector3(side * (_w - _b.WheelWidth) / 2f, bottom + 0.04f, z),
+          new Vector3(_b.WheelWidth * 1.1f, 0.08f, _b.WheelRadius * 2.35f), _b.Paint) { Top = new Vector2(1f, 0.8f) });
+      }
+    }
+  }
+
+  private void SeatRow(int count, SeatRole firstRole, float eyeY, float z, float spread, string name) {
+    for (var i = 0; i < count; i++) {
+      var x = count == 1 ? 0f : Mathf.Lerp(-spread, spread, i / (count - 1f));
+      var role = i == 0 ? firstRole : SeatRole.Passenger;
+      Seats.Add(new SeatSpec {
+        Name = role == SeatRole.Driver ? "Driver" : count == 1 ? name : $"{name} {i + 1}",
+        Role = role,
+        Eye = new Vector3(x, eyeY, z),
+        Door = new Vector3(x < 0.01f ? -(_w / 2f) - 0.8f : (_w / 2f) + 0.8f, _c, z),
+      });
+    }
+  }
+
+  private void Passengers(int taken, float eyeY, float from, float to, float spread) {
+    // Two abreast, front to back.
+    var rows = Math.Max(1, (_b.Passengers - taken + 1) / 2);
+    for (var i = taken; i < _b.Passengers; i++) {
+      var side = i % 2 == 0 ? -1f : 1f;
+      var row = (i - taken) / 2;
+      Seats.Add(new SeatSpec {
+        Name = $"Passenger {i + 1}",
+        Role = SeatRole.Passenger,
+        Eye = new Vector3(side * spread, eyeY, Mathf.Lerp(from, to, (row + 0.5f) / rows)),
+        Door = new Vector3(side * _w * 0.2f, _c, (_l / 2f) + 0.9f),
+      });
+    }
+  }
+
+  private void Buggy() {
+    var floor = _c;
+    var deck = WheelTop + 0.02f;
+    Parts.Add(Block(0.14f, 0.92f, floor, floor + 0.16f, InnerWidth, _dark));
+    Parts.Add(Block(0.05f, 0.36f, floor + 0.1f, deck, InnerWidth * 0.8f, _b.Paint, 0.75f, 0.7f, _l * 0.04f));
+    Parts.Add(Block(0.66f, 0.95f, floor + 0.1f, deck + 0.12f, InnerWidth * 0.8f, _dark, 0.8f, 0.75f));
+    Parts.Add(Block(0.36f, 0.66f, floor + 0.12f, deck - 0.12f, InnerWidth, _b.Paint));
+    for (var side = -1; side <= 1; side += 2) {
+      var seat = side * InnerWidth * 0.24f;
+      Parts.Add(new PartSpec(new Vector3(seat, deck - 0.02f, 0.06f * _l), new Vector3(0.46f, 0.18f, 0.5f), _dark));
+      Parts.Add(new PartSpec(new Vector3(seat, deck + 0.3f, 0.13f * _l), new Vector3(0.44f, 0.6f, 0.12f), _dark) { Lean = 0.12f });
+    }
+    // Roll cage.
+    var bar = 0.06f;
+    for (var side = -1; side <= 1; side += 2) {
+      var x = side * InnerWidth * 0.46f;
+      foreach (var at in new[] { 0.36f, 0.66f }) {
+        Parts.Add(new PartSpec(new Vector3(x, (deck + _h) / 2f, (at - 0.5f) * _l), new Vector3(bar, _h - deck + 0.2f, bar), _dark));
+      }
+      Parts.Add(new PartSpec(new Vector3(x, _h, 0.01f * _l), new Vector3(bar, bar, 0.31f * _l), _dark));
+    }
+    foreach (var at in new[] { 0.36f, 0.66f }) {
+      Parts.Add(new PartSpec(new Vector3(0f, _h, (at - 0.5f) * _l), new Vector3(InnerWidth * 0.95f, bar, bar), _dark));
+    }
+    // A roof one can land on.
+    Parts.Add(Block(0.38f, 0.64f, _h - 0.02f, _h + 0.02f, InnerWidth * 0.85f, _b.Paint));
+    Lamps((-_l * 0.45f) - 0.02f, (_l * 0.45f) + 0.02f, deck - 0.12f, InnerWidth * 0.8f);
+    SeatRow(Math.Min(2, 1 + _b.Passengers), SeatRole.Driver, _h - 0.22f, 0.04f * _l, InnerWidth * 0.24f, "Passenger");
+  }
+
+  private void Car(bool bed) {
+    var waist = MathF.Max(WheelTop + (_b.Travel * 0.6f), _c + ((_h - _c) * 0.52f));
+    var sill = _c;
+    Parts.Add(Block(0.01f, 0.99f, sill, waist - 0.18f, InnerWidth, _dark));
+    // Between and above the wheels.
+    Parts.Add(Block(0f, 1f, waist - 0.18f, waist, _w, _b.Paint, 0.96f, 0.985f));
+    var axles = _b.AxlePositions();
+    var from = ((axles[0] + (_b.WheelRadius * 1.3f)) / _l) + 0.5f;
+    var to = ((axles[^1] - (_b.WheelRadius * 1.3f)) / _l) + 0.5f;
+    Parts.Add(Block(from, to, sill, waist - 0.17f, _w * 0.97f, _b.Paint));
+    // Nose and tail, short enough for the wheels to turn, with bumpers.
+    var nose = ((axles[0] - (_b.WheelRadius * 1.18f)) / _l) + 0.5f;
+    var tail = ((axles[^1] + (_b.WheelRadius * 1.18f)) / _l) + 0.5f;
+    Parts.Add(Block(0.005f, nose, sill + 0.2f, waist - 0.17f, _w * 0.95f, _b.Paint));
+    Parts.Add(Block(tail, 0.995f, sill + 0.2f, waist - 0.17f, _w * 0.95f, _b.Paint));
+    Parts.Add(Block(-0.012f, nose, sill + 0.04f, sill + 0.22f, _w * 0.97f, _dark));
+    Parts.Add(Block(tail, 1.012f, sill + 0.04f, sill + 0.22f, _w * 0.97f, _dark));
+    var cabFrom = bed ? 0.27f : 0.16f;
+    var cabTo = bed ? 0.62f : 0.985f;
+    Parts.Add(Block(cabFrom, cabTo, waist, _h - 0.05f, _w * 0.9f, _glass, 0.84f, bed ? 0.66f : 0.82f, bed ? 0.03f * _l : 0.06f * _l) with { Roughness = 0.15f });
+    var roofLength = (cabTo - cabFrom) * (bed ? 0.68f : 0.83f);
+    var middle = ((cabFrom + cabTo) / 2f) + (bed ? 0.03f : 0.06f);
+    Parts.Add(Block(middle - (roofLength / 2f), middle + (roofLength / 2f), _h - 0.05f, _h, _w * 0.78f, _b.Paint));
+    if (bed) {
+      for (var side = -1; side <= 1; side += 2) {
+        Parts.Add(new PartSpec(new Vector3(side * _w * 0.45f, waist + 0.17f, 0.31f * _l), new Vector3(0.07f, 0.34f, 0.36f * _l), _b.Paint) { Solid = true });
+      }
+      Parts.Add(Block(0.975f, 0.99f, waist, waist + 0.34f, _w * 0.92f, _b.Paint));
+    }
+    Lamps((-_l * 0.5f) - 0.01f, (_l * 0.5f) + 0.01f, waist - 0.09f, _w);
+    var eye = waist + ((_h - waist) * 0.62f);
+    var cabin = (((cabFrom + cabTo) / 2f) - 0.5f) * _l;
+    SeatRow(Math.Min(2, 1 + _b.Passengers), SeatRole.Driver, eye, bed ? cabin : -0.12f * _l, _w * 0.2f, "Passenger");
+    Passengers(1, bed ? waist + 0.8f : eye, bed ? 0.16f * _l : 0.02f * _l, bed ? 0.45f * _l : 0.4f * _l, _w * 0.24f);
+  }
+
+  private void Truck() {
+    var frame = WheelTop + (_b.Travel * 0.5f);
+    var cab = 0.27f;
+    Parts.Add(Block(0.02f, 0.98f, _c + 0.12f, frame, InnerWidth * 0.75f, _dark));
+    Parts.Add(Block(0f, cab, frame - 0.12f, frame + ((_h - frame) * 0.42f), _w * 0.96f, _b.Paint));
+    Parts.Add(Block(0.012f, cab, frame + ((_h - frame) * 0.42f), _h * 0.93f, _w * 0.94f, _glass, 0.92f, 0.88f, 0.012f * _l) with { Roughness = 0.15f });
+    Parts.Add(Block(0.04f, cab, _h * 0.93f, _h * 0.955f, _w * 0.87f, _b.Paint));
+    Parts.Add(Block(cab + 0.02f, 1f, frame, frame + 0.12f, _w, _dark));
+    // Canvas over the bed.
+    var canvas = _b.Paint.Darkened(0.25f);
+    Parts.Add(Block(cab + 0.02f, 1f, frame + 0.12f, _h * 0.86f, _w * 0.98f, canvas));
+    Parts.Add(Block(cab + 0.02f, 1f, _h * 0.86f, _h, _w * 0.98f, canvas, 0.7f, 1f));
+    Fenders(frame - 0.06f);
+    Lamps((-_l * 0.5f) - 0.01f, (_l * 0.5f) + 0.01f, frame + 0.05f, _w);
+    SeatRow(2, SeatRole.Driver, _h * 0.84f, -0.37f * _l, _w * 0.26f, "Passenger");
+    Passengers(1, frame + 1.1f, (cab - 0.44f) * _l, 0.48f * _l, _w * 0.32f);
+  }
+
+  private void Armored() {
+    var waist = WheelTop + (_b.Travel * 0.55f);
+    var roof = _b.GunCaliber > 0f ? _h * 0.76f : _h;
+    // A boat below, sloped sides above.
+    Parts.Add(Block(0.06f, 0.97f, _c, waist, InnerWidth, _b.Paint.Darkened(0.2f)));
+    Parts.Add(Block(0f, 1f, waist, waist + 0.16f, _w, _b.Paint, 0.99f, 0.99f));
+    Parts.Add(Block(0f, 1f, waist + 0.16f, roof, _w * 0.99f, _b.Paint, 0.72f, 0.72f, _l * 0.08f));
+    Parts.Add(Block(0.17f, 0.25f, roof - 0.02f, roof + 0.09f, _w * 0.42f, _glass, 0.9f, 0.6f, 0.02f, solid: false));
+    Lamps((-_l * 0.5f) - 0.01f, (_l * 0.5f) + 0.01f, waist + 0.08f, _w);
+    Seats.Add(new SeatSpec {
+      Name = "Driver", Role = SeatRole.Driver, Eye = new Vector3(0f, roof + 0.16f, -0.3f * _l), Door = new Vector3(-(_w / 2f) - 0.8f, _c, -0.3f * _l),
+    });
+    if (_b.GunCaliber > 0f) { Turret(roof, 0.02f * _l, _w * 0.52f, _l * 0.24f, commander: true); }
+    Passengers(0, roof - 0.35f, 0.12f * _l, 0.45f * _l, _w * 0.26f);
+  }
+
+  private void Tank() {
+    var belly = _c;
+    var sponson = Clear(_c + ((_h - _c) * 0.44f));
+    var roof = _c + ((_h - _c) * 0.62f);
+    var hull = _b.Paint;
+    Parts.Add(Block(0.06f, 0.96f, belly, sponson, InnerWidth, hull.Darkened(0.2f), 1f, 1f));
+    // Glacis: the front of the upper hull slopes back.
+    Parts.Add(Block(0.02f, 0.99f, sponson, roof, _w * 0.98f, hull, 0.86f, 0.8f, _l * 0.075f));
+    for (var side = -1; side <= 1; side += 2) {
+      Parts.Add(new PartSpec(new Vector3(side * ((_w / 2f) - 0.02f), sponson - 0.12f, 0f), new Vector3(0.04f, 0.3f, _l * 0.86f), hull.Darkened(0.08f)));
+    }
+    // Engine deck.
+    Parts.Add(Block(0.72f, 0.95f, roof - 0.01f, roof + 0.05f, _w * 0.6f, _dark, 0.95f, 0.95f, 0f, solid: false));
+    Lamps(-_l * 0.475f, _l * 0.495f, sponson + 0.1f, _w * 0.9f);
+    Seats.Add(new SeatSpec {
+      Name = "Driver", Role = SeatRole.Driver, Eye = new Vector3(0f, roof + 0.14f, -0.27f * _l), Door = new Vector3(-(_w / 2f) - 0.9f, _c, -0.2f * _l),
+    });
+    if (_b.GunCaliber > 0f) { Turret(roof, -0.03f * _l, _w * 0.66f, _l * 0.42f, commander: true); }
+    Passengers(0, roof + 0.7f, 0.3f * _l, 0.45f * _l, _w * 0.25f);
+
+    float Clear(float wanted) => MathF.Max(wanted, (_b.WheelRadius * 2f) + 0.12f);
+  }
+
+  private void Turret(float roof, float z, float width, float length, bool commander) {
+    var index = Turrets.Count;
+    var height = MathF.Max(0.3f, _h - roof - 0.06f);
+    var caliber = _b.GunCaliber / 1000f;
+    var barrel = Math.Clamp(caliber * 46f, 1.6f, _l * 0.78f);
+    var paint = _b.Paint.Lightened(0.03f);
+    var parts = new List<PartSpec> {
+      new(new Vector3(0f, 0.04f, 0f), new Vector3(width * 0.9f, 0.08f, width * 0.9f), _dark),
+      new(new Vector3(0f, 0.06f + (height / 2f), length * 0.06f), new Vector3(width, height, length), paint) {
+        Top = new Vector2(0.72f, 0.7f), Lean = length * 0.05f, Solid = true,
+      },
+      new(new Vector3(-width * 0.18f, height + 0.12f, length * 0.12f), new Vector3(0.62f, 0.14f, 0.62f) * MathF.Min(1f, width / 1.6f), paint.Darkened(0.12f)) {
+        Top = new Vector2(0.85f, 0.85f),
+      },
+      new(new Vector3(width * 0.2f, height + 0.1f, -length * 0.1f), new Vector3(0.24f, 0.18f, 0.3f), _glass),
+    };
+    Turrets.Add(new TurretSpec {
+      Pivot = new Vector3(0f, roof, z),
+      Trunnion = new Vector3(0f, 0.06f + (height * 0.48f), -length * 0.36f),
+      BarrelLength = barrel + (length * 0.1f),
+      BarrelRadius = MathF.Max(0.035f, caliber * 0.85f),
+      YawRate = Mathf.DegToRad(caliber > 0.07f ? 36f : 60f),
+      PitchRate = Mathf.DegToRad(caliber > 0.07f ? 18f : 45f),
+      MaxPitch = Mathf.DegToRad(caliber > 0.07f ? 20f : 55f),
+      // Shell of 13 000 kg/m³ × caliber³ or so, at 900 m/s, and the gas behind it.
+      Recoil = 3000f * MathF.Pow(caliber, 3f) * 1300f * 2f,
+      ReloadTime = caliber > 0.07f ? 5f : 0.35f,
+      Parts = parts,
+    });
+    var door = new Vector3((_w / 2f) + 0.9f, _c, z);
+    Seats.Add(new SeatSpec {
+      Name = "Gunner", Role = SeatRole.Gunner, Turret = index, Aims = true,
+      Eye = new Vector3(width * 0.2f, height + 0.32f, -length * 0.2f), Door = door,
+    });
+    if (commander) {
+      Seats.Add(new SeatSpec {
+        Name = "Commander", Role = SeatRole.Commander, Turret = index,
+        Eye = new Vector3(-width * 0.18f, height + 0.62f, length * 0.12f), Door = door with { X = -door.X },
+      });
+    }
+  }
+}

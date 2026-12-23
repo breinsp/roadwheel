@@ -1,0 +1,173 @@
+<div align="center">
+
+# Roadwheel
+
+**Procedural vehicles for Godot: wheels, tracks, tires, seats and the roads under them.**
+
+[Quick start](#quick-start) · [What it does](#what-it-does) · [How it works](docs/how-it-works.md)
+
+<img src="docs/images/tank.png" alt="A low-poly tank driving over wooden beams; every road wheel sits at its own height and the track bends around them" width="900">
+
+</div>
+
+Say how long, heavy and powerful a vehicle is, and Roadwheel works out the rest: springs, dampers,
+gears, brakes, hull, wheels, tracks, seats and turret. Then you can drive it. There are no model files
+and no textures; everything is built from numbers, or from a seed.
+
+It is a C# addon for Godot 4.7 without dependencies, and free to use for anything.
+
+> [!NOTE]
+> **This repository was built by Claude**, Anthropic's AI model, under the direction of
+> [breinsp](https://github.com/breinsp). That covers the code, the tests and the documentation.
+> Expect mistakes, and check anything you want to rely on.
+
+## Try it
+
+You need the .NET build of [Godot 4.7](https://godotengine.org/download) and the .NET 8 SDK.
+
+```
+git clone https://github.com/breinsp/roadwheel
+cd roadwheel
+dotnet build
+godot --path .
+```
+
+You stand in a yard with six vehicles, six more from a seed, things to drive over, and a road
+through the hills that others drive on.
+
+| | |
+|---|---|
+| **On foot** | WASD, Shift to run, **E** to get in, **N** for new vehicles |
+| **Driving** | WASD, Space for the handbrake, **V** changes the view, **R** puts you back on your wheels |
+| **Seats** | **F** for the next one, **1** to **9** for a certain one, **E** to get out |
+| **Gun** | Aim with the mouse, fire with the left button |
+
+A gamepad works too, except for choosing a seat by number.
+
+## What it does
+
+<img src="docs/images/generated.png" alt="A row of vehicles made from seeds: a buggy, a pickup, a van, a truck with four axles, a wheeled carrier and a tank" width="900">
+
+- **Vehicles from a few numbers.** Buggy, pickup, van, 6×6 truck, 8×8 carrier and tank to start from.
+  Change one, write your own, or take one from a seed.
+- **Wheels** with suspension, anti-roll bars, Ackermann steering, front, rear or all-wheel drive, locking
+  differentials and traction control.
+- **Tracks** that bend around every road wheel, steer by speed difference, and turn on the spot.
+- **Friction** for asphalt, gravel, dirt, grass, mud, sand, snow, ice and what you add. Tires hold on a
+  slope without creeping, and slide when asked for too much.
+- **Engine and gearbox**: torque curve, clutch, automatic gears, engine braking.
+- **Seats** for driver, gunner, commander and passengers. Change them while driving; nobody gets out
+  into a wall.
+- **Turrets** that turn at their own rate, with recoil that rocks the vehicle.
+- **Roads** along a curve, banked in their bends, with markings and collision, and a helper that cuts
+  your terrain to fit.
+- **A player** who walks, drives and shoots, and **a driver** that follows a road by itself.
+
+<img src="docs/images/traffic.png" alt="A 6×6 truck driving itself through a bend of a banked road between hills" width="900">
+
+## Quick start
+
+Copy `addons/roadwheel` into a Godot C# project. There is no plugin to enable. In a scene with a floor
+and a light:
+
+```csharp
+using Godot;
+using Roadwheel;
+
+public partial class Main : Node3D {
+  private Vehicle _truck = null!;
+
+  public override void _Ready() {
+    _truck = Vehicle.Create(Garage.Truck.Build());
+    _truck.Position = new Vector3(0, 1, 0);
+    AddChild(_truck);
+
+    // Someone to drive it, with keys and a camera.
+    AddChild(new Rider { Position = new Vector3(-3, 0, 0) });
+  }
+}
+```
+
+Without the `Rider`, whoever drives sets one thing: `_truck.Input = new VehicleInput(Drive: 1f, Steer: -0.2f);`
+
+**Your own vehicle**
+
+```csharp
+var blueprint = Garage.Pickup with {
+  Name = "Farm truck", Length = 5.6f, Mass = 2600f, PowerKw = 90f, Sag = 0.16f, Paint = Colors.DarkGreen,
+};
+var fromSeed = Garage.Random(seed: 42, BodyStyle.Tank);
+```
+
+**Your own surface**
+
+```csharp
+Surface.Mud.ApplyTo(field);                      // any physics body
+vehicle.SurfaceAt = point => map.IsWet(point) ? Surface.WetAsphalt : null; // or by place
+```
+
+**A road, and something that drives on it**
+
+```csharp
+var path = new RoadPath([new(0, 0, 0), new(60, 2, -40), new(140, 0, -30)]);
+AddChild(Road.Create(path, RoadStyle.Asphalt));
+
+var bed = new RoadBed();                         // then use bed.Height(x, z, natural)
+bed.Add(path, RoadStyle.Asphalt);                // for every point of your terrain
+
+var driver = new RoadDriver(path) { Cruise = 16f, Lane = 1.7f };
+vehicle.Input = driver.Drive(vehicle);           // every physics tick
+```
+
+## Multiplayer
+
+Roadwheel sends nothing by itself, but it is made for a server that decides:
+
+- a vehicle takes a `VehicleInput` each tick and nothing else, so that is all a client has to send;
+- `Crew` holds the seats as plain ids;
+- `Vehicle.Capture()` and `Restore()` give and take the whole state;
+- `Vehicle.Create(spec, visuals: false)` makes no meshes.
+
+The vehicle simulation gives the same result for the same input on the same machine. The physics engine
+around it does not promise that, so send corrections.
+
+## Figures
+
+From the tests (`tools/test.sh figures`), on dry asphalt:
+
+| | 0–50 km/h | Top speed | 50–0 km/h | Turning circle |
+|---|---|---|---|---|
+| Buggy | 2.9 s | 153 km/h | 14.5 m | 6.7 m |
+| Pickup | 3.1 s | 173 km/h | 11.6 m | 11.0 m |
+| Van | 4.6 s | 151 km/h | 11.3 m | 10.8 m |
+| Truck 6×6 | 8.8 s | 95 km/h | 13.5 m | 15.4 m |
+| Carrier 8×8 | 9.3 s | 105 km/h | 12.8 m | 15.1 m |
+| Tank | 10.2 s | 69 km/h | 11.2 m | on the spot |
+
+Sixty driving vehicles, ten of them tanks, take about 2.2 ms of a tick on a flat floor in an optimized
+build, plus 0.9 ms in the physics engine, on a desktop PC and without visuals. Parked ones fall asleep
+and cost next to nothing. Driving makes almost no garbage.
+
+## How real is it?
+
+The forces are worked out from real quantities: masses, spring rates, torque, friction coefficients.
+The presets are guesses at typical vehicles, and none was compared with a measured one. What is
+simplified:
+
+- A wheel touches the ground at one point, found with up to three rays, so it has no width.
+- Tires do not heat up, wear or lose pressure, and ground does not deform.
+- Tracks have grip only under their road wheels, and are never thrown.
+- The gearbox and differentials are simple, and there is no manual shifting.
+- Suspension moves straight up and down.
+
+**Not there yet:** aircraft, trailers, damage, sound, crossings between roads, and vehicles you can
+edit in the inspector.
+
+## Tests
+
+`tools/test.sh` builds and runs all of them in a few seconds. They cover each preset on flat ground
+and slopes, 200 generated vehicles, laps on a road, seats, and getting in and out.
+
+## License
+
+[0BSD](LICENSE): do what you want with it, without having to name anybody.

@@ -1,0 +1,28 @@
+name: tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GODOT: Godot_v4.7-stable_mono_linux
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Get Godot
+        run: |
+          curl -fsSL -o godot.zip "https://github.com/godotengine/godot/releases/download/4.7-stable/${GODOT}_x86_64.zip"
+          unzip -q godot.zip -d "$RUNNER_TEMP"
+          rm godot.zip
+          echo "GODOT_BIN=$RUNNER_TEMP/${GODOT}_x86_64/${GODOT}.x86_64" >> "$GITHUB_ENV"
+      - name: Test
+        run: tools/test.sh

@@ -1,0 +1,47 @@
+#nullable enable
+namespace Roadwheel;
+
+using System;
+using System.Collections.Generic;
+using Godot;
+
+/// <summary>What a tire finds under itself.</summary>
+/// <param name="Name">The name a collider carries in its <see cref="Surface.MetaKey"/> metadata.</param>
+/// <param name="Grip">Peak friction coefficient, multiplied by the tire's own grip.</param>
+/// <param name="Slide">What is left of the grip once the tire slides fast, 0 to 1.</param>
+/// <param name="Rolling">Rolling resistance coefficient: 0.01 on asphalt, 0.1 and more in mud.</param>
+/// <param name="Softness">How much later the tire reaches its peak than on asphalt (1).</param>
+public sealed record Surface(string Name, float Grip, float Slide, float Rolling, float Softness = 1f) {
+  /// <summary>Set this metadata on a physics body to say what it is made of.</summary>
+  public static readonly StringName MetaKey = "roadwheel_surface";
+
+  public static readonly Surface Asphalt = new("asphalt", 1f, 0.78f, 0.012f);
+  public static readonly Surface WetAsphalt = new("wet_asphalt", 0.7f, 0.65f, 0.014f);
+  public static readonly Surface Gravel = new("gravel", 0.68f, 0.85f, 0.03f, 1.8f);
+  public static readonly Surface Dirt = new("dirt", 0.72f, 0.82f, 0.035f, 1.6f);
+  public static readonly Surface Grass = new("grass", 0.6f, 0.75f, 0.05f, 1.5f);
+  public static readonly Surface Mud = new("mud", 0.42f, 0.85f, 0.12f, 2.2f);
+  public static readonly Surface Sand = new("sand", 0.5f, 0.9f, 0.14f, 2.2f);
+  public static readonly Surface Snow = new("snow", 0.32f, 0.8f, 0.04f, 1.6f);
+  public static readonly Surface Ice = new("ice", 0.12f, 0.6f, 0.01f);
+
+  private static readonly Dictionary<string, Surface> _byName = new(StringComparer.Ordinal);
+
+  static Surface() {
+    foreach (var surface in new[] { Asphalt, WetAsphalt, Gravel, Dirt, Grass, Mud, Sand, Snow, Ice }) {
+      Register(surface);
+    }
+  }
+
+  /// <summary>Adds a surface of your own, or replaces one of the built-in ones by name.</summary>
+  public static void Register(Surface surface) => _byName[surface.Name] = surface;
+
+  public static Surface Find(string name) => _byName.TryGetValue(name, out var found) ? found : Asphalt;
+
+  /// <summary>Marks a body as made of this surface.</summary>
+  public void ApplyTo(GodotObject body) => body.SetMeta(MetaKey, Name);
+
+  /// <summary>The surface a body was marked with, asphalt if none.</summary>
+  public static Surface Of(GodotObject? body) =>
+    body is not null && body.HasMeta(MetaKey) ? Find(body.GetMeta(MetaKey).AsString()) : Asphalt;
+}
