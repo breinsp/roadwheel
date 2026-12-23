@@ -1,6 +1,10 @@
 #nullable enable
 namespace Roadwheel;
 
+using System;
+using System.Buffers.Binary;
+using Godot;
+
 /// <summary>
 /// Everything a driver can do in one physics tick. Players, AI and the network all drive a vehicle
 /// through this and nothing else.
@@ -12,5 +16,69 @@ namespace Roadwheel;
 public readonly record struct VehicleInput(float Drive, float Steer, float Brake = 0f, bool Handbrake = false) {
   public static readonly VehicleInput Parked = new(0f, 0f, 0f, true);
 
+  public const int ByteSize = 4;
+
   public bool IsIdle => Drive == 0f && Steer == 0f;
+
+  /// <summary>
+  /// As it arrives after <see cref="Write"/> and <see cref="Read"/>. Whoever predicts has to drive with
+  /// this, or the two sides drive a little differently.
+  /// </summary>
+  public VehicleInput Rounded() {
+    Span<byte> bytes = stackalloc byte[ByteSize];
+    Write(bytes);
+    return Read(bytes);
+  }
+
+  public void Write(Span<byte> to) {
+    to[0] = (byte)Pack(Drive);
+    to[1] = (byte)Pack(Steer);
+    to[2] = (byte)MathF.Round((float.IsFinite(Brake) ? Math.Clamp(Brake, 0f, 1f) : 0f) * 255f);
+    to[3] = Handbrake ? (byte)1 : (byte)0;
+  }
+
+  /// <summary>Whatever the bytes are, the result is within its limits.</summary>
+  public static VehicleInput Read(ReadOnlySpan<byte> from) =>
+    new(Unpack((sbyte)from[0]), Unpack((sbyte)from[1]), from[2] / 255f, (from[3] & 1) != 0);
+
+  private static sbyte Pack(float value) => (sbyte)MathF.Round((float.IsFinite(value) ? Math.Clamp(value, -1f, 1f) : 0f) * 127f);
+  private static float Unpack(sbyte value) => MathF.Max(-1f, value / 127f);
+}
+
+/// <summary>Everything a gunner can do in one physics tick. See <see cref="Vehicle.Operate"/>.</summary>
+/// <param name="Aim">Direction in the world to turn the gun to; null holds still.</param>
+/// <param name="Fire">The trigger is pulled. It fires as soon as the gun is loaded.</param>
+public readonly record struct GunInput(Vector3? Aim, bool Fire = false) {
+  public const int ByteSize = 5;
+
+  /// <summary>As it arrives after <see cref="Write"/> and <see cref="Read"/>.</summary>
+  public GunInput Rounded() {
+    Span<byte> bytes = stackalloc byte[ByteSize];
+    Write(bytes);
+    return Read(bytes);
+  }
+
+  public void Write(Span<byte> to) {
+    var aims = Aim is { } some && some.IsFinite() && some.LengthSquared() > 1e-9f;
+    var aim = aims ? Aim!.Value.Normalized() : Vector3.Forward;
+    BinaryPrimitives.WriteInt16LittleEndian(to, Angle.Pack(MathF.Atan2(-aim.X, -aim.Z)));
+    BinaryPrimitives.WriteInt16LittleEndian(to[2..], Angle.Pack(MathF.Asin(Math.Clamp(aim.Y, -1f, 1f))));
+    to[4] = (byte)((Fire ? 1 : 0) | (aims ? 2 : 0));
+  }
+
+  public static GunInput Read(ReadOnlySpan<byte> from) {
+    if ((from[4] & 2) == 0) { return new GunInput(null, (from[4] & 1) != 0); }
+    var yaw = Angle.Unpack(BinaryPrimitives.ReadInt16LittleEndian(from));
+    var pitch = Angle.Unpack(BinaryPrimitives.ReadInt16LittleEndian(from[2..]));
+    return new GunInput(
+      new Vector3(-MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), -MathF.Cos(yaw) * MathF.Cos(pitch)),
+      (from[4] & 1) != 0);
+  }
+}
+
+/// <summary>An angle as two bytes, a tenth of a milliradian apart.</summary>
+internal static class Angle {
+  public static short Pack(float radians) =>
+    (short)MathF.Round((float.IsFinite(radians) ? Math.Clamp(radians / MathF.PI, -1f, 1f) : 0f) * short.MaxValue);
+  public static float Unpack(short value) => MathF.Max(-1f, value / (float)short.MaxValue) * MathF.PI;
 }

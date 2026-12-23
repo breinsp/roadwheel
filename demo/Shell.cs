@@ -14,7 +14,7 @@ public partial class Shell : MeshInstance3D {
     return new Shell {
       Mesh = new BoxMesh { Size = new Vector3(caliber, caliber, 2.5f), Material = glow },
       Transform = muzzle, TopLevel = true, _shooter = shooter.GetRid(),
-      _velocity = (-muzzle.Basis.Z * 320f) + shooter.LinearVelocity, _momentum = shooter.Spec.Turrets[0].Recoil,
+      _velocity = (-muzzle.Basis.Z * 320f) + shooter.Velocity, _momentum = shooter.Spec.Turrets[0].Recoil,
     };
   }
 

@@ -216,6 +216,20 @@ public partial class Demo : Node3D {
     }
   }
 
+  /// <summary>Another one beside it that only follows its poses, late and without every fifth.</summary>
+  private async void AddShown(Vehicle vehicle, Vector3 beside) {
+    var shown = Vehicle.Create(vehicle.Spec);
+    AddChild(shown);
+    shown.DisplayOnly = true;
+    var pose = new VehiclePose(vehicle.Spec);
+    for (var tick = 0u; IsInstanceValid(shown); tick++) {
+      vehicle.ReadPose(pose);
+      pose.Position += beside;
+      if (tick % 5 != 0) { shown.Timeline.Push(tick, pose); }
+      await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+    }
+  }
+
   private async void TakeShot(string view, string file) {
     var camera = new Camera3D { Fov = 50f, Far = 3000f, PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off };
     AddChild(camera);
@@ -249,6 +263,14 @@ public partial class Demo : Node3D {
         tank.Input = new VehicleInput(0.55f, 0f);
         ticks = 215;
         look = () => Follow(tank, new Vector3(-6.5f, 1.5f, -5f));
+        break;
+      case "shown":
+        tank.Place(new Transform3D(new Basis(Vector3.Up, 0f), new Vector3(33f, 0.3f, 13f)));
+        tank.Aims[0] = new Vector3(-0.7f, 0.12f, -0.7f);
+        tank.Input = new VehicleInput(0.55f, 0f);
+        AddShown(tank, new Vector3(-5f, 0f, 0f));
+        ticks = 215;
+        look = () => Follow(tank, new Vector3(-12f, 3f, -6f));
         break;
       case "gunner":
       case "driver":

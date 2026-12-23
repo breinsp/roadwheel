@@ -150,15 +150,16 @@ vehicle.Input = driver.Drive(vehicle);           // every physics tick
 
 ## Multiplayer
 
-Roadwheel sends nothing by itself, but it is made for a server that decides:
+Roadwheel sends nothing by itself, but everything a server that decides needs is there. More in
+[docs/multiplayer.md](docs/multiplayer.md).
 
-- a vehicle takes a `VehicleInput` each tick and nothing else, so that is all a client has to send;
-- `Crew` holds the seats as plain ids;
-- `Vehicle.Capture()` and `Restore()` give and take the whole state;
-- `Vehicle.Create(spec, visuals: false)` makes no meshes.
-
-The vehicle simulation gives the same result for the same input on the same machine. The physics engine
-around it does not promise that, so send corrections.
+- **Input** is small: 4 bytes a tick for a driver (`VehicleInput`), 5 for a gunner (`GunInput`).
+- **Seats and shots** are asked for: `Crew.Allow` and `Vehicle.AllowFire` can refuse.
+- **Other players** see a vehicle with `DisplayOnly`. It is not simulated, but follows poses of about 50
+  bytes and smooths over late and lost ones.
+- **The driver** does not wait for the server: `Prediction` puts the vehicle right without a jerk.
+- **Someone who joins** gets the whole state, a few hundred bytes: `Vehicle.Capture()` and `Restore()`.
+- **A server** needs no meshes: `Vehicle.Create(spec, visuals: false)`.
 
 ## Figures
 
@@ -195,7 +196,8 @@ edit in the inspector.
 ## Tests
 
 `tools/test.sh` builds and runs all of them in a few seconds. They cover each preset on flat ground
-and slopes, 200 generated vehicles, the example files, laps on a road, seats, and getting in and out.
+and slopes, 200 generated vehicles, the example files, laps on a road, seats, getting in and out, and two machines
+with a bad line between them.
 
 ## License
 

@@ -1,0 +1,114 @@
+#nullable enable
+namespace Roadwheel;
+
+using System;
+using Godot;
+
+/// <summary>
+/// For the vehicle a player drives, where another machine has the last word. It runs here at once and
+/// remembers where it was after each input; when the other machine says where it really was after one of
+/// them, the vehicle now is moved by as much as it was off then. Bodies cannot be simulated again for
+/// the ticks in between, so the error itself is carried forward: a wrong place or heading stays, a wrong
+/// slide or spin is ended by the tyres.
+/// </summary>
+public sealed class Prediction {
+  private const int Capacity = 128;
+  /// <summary>In which time tyres and dampers end most of a slide, a spin or a bounce, s.</summary>
+  private const float Settling = 0.1f;
+
+  private readonly Vehicle _vehicle;
+  private readonly VehiclePose[] _poses = new VehiclePose[Capacity];
+  private readonly uint[] _numbers = new uint[Capacity];
+  private readonly VehiclePose _incoming;
+  private readonly float _tick;
+  private int _first, _count;
+
+  public Prediction(Vehicle vehicle) {
+    _vehicle = vehicle;
+    _incoming = new VehiclePose(vehicle.Spec);
+    _tick = 1f / Engine.PhysicsTicksPerSecond;
+    for (var i = 0; i < Capacity; i++) { _poses[i] = new VehiclePose(vehicle.Spec); }
+  }
+
+  /// <summary>How far off the last answer found it, m.</summary>
+  public float Error { get; private set; }
+
+  /// <summary>Forgets everything, as after getting in or being put somewhere else.</summary>
+  public void Clear() => _count = 0;
+
+  /// <summary>Remembers where the vehicle is now, one physics tick after it got input number so-and-so.</summary>
+  public void Record(uint number) {
+    if (_count == Capacity) { Drop(1); }
+    var at = (_first + _count) % Capacity;
+    _numbers[at] = number;
+    _vehicle.ReadPose(_poses[at]);
+    _count++;
+  }
+
+  /// <summary>Takes a pose as it came. False if it is damaged, or of an input that is not remembered.</summary>
+  public bool Correct(uint number, ReadOnlySpan<byte> bytes) => _incoming.TryRead(bytes) && Correct(number, _incoming);
+
+  /// <summary>Puts the vehicle right.</summary>
+  /// <param name="number">The last input that had been applied.</param>
+  /// <param name="truth">Where the vehicle really was one tick later.</param>
+  /// <returns>False for an answer that is older than another one, or of an input that is not remembered.</returns>
+  public bool Correct(uint number, VehiclePose truth) {
+    var index = 0;
+    while (index < _count && _numbers[(_first + index) % Capacity] != number) { index++; }
+    if (index == _count) { return false; }
+    Drop(index);
+    var then = _poses[_first];
+    Error = then.Position.DistanceTo(truth.Position);
+    // Below what a pose can say. Without this a parked vehicle would never come to rest.
+    var off = Error > 0.002f || then.TurnedFrom(truth) > 0.002f || then.Velocity.DistanceTo(truth.Velocity) > 0.03f;
+    if (off) {
+      var error = new Deviation(then, truth);
+      for (var i = 1; i < _count; i++) {
+        var pose = _poses[(_first + i) % Capacity];
+        error.Remove(i * _tick, ref pose.Position, ref pose.Rotation, ref pose.Velocity, ref pose.Spin);
+      }
+      _vehicle.Correct(error, (_count - 1) * _tick);
+    }
+    // The poses left are as good as if they had been right from here on.
+    Drop(1);
+    _vehicle.TakeTurrets(truth);
+    return true;
+  }
+
+  private void Drop(int poses) {
+    _first = (_first + poses) % Capacity;
+    _count -= poses;
+  }
+
+  /// <summary>How wrong a vehicle was, and what becomes of that.</summary>
+  internal readonly struct Deviation {
+    private readonly Vector3 _pivot, _place, _kept, _fading, _spin, _forward;
+    private readonly Quaternion _turn;
+    private readonly bool _grounded;
+
+    public Deviation(VehiclePose then, VehiclePose truth) {
+      (_pivot, _place) = (then.Position, truth.Position);
+      _turn = (truth.Rotation * then.Rotation.Inverse()).Normalized();
+      _forward = truth.Rotation * Vector3.Forward;
+      var speed = truth.Velocity - (_turn * then.Velocity);
+      _spin = truth.Spin - (_turn * then.Spin);
+      foreach (var hub in truth.Hubs) { _grounded |= hub > 0f; }
+      // In the air nothing ends a slide; on the ground only the speed ahead lasts.
+      _kept = _grounded ? _forward * speed.Dot(_forward) : speed;
+      _fading = speed - _kept;
+    }
+
+    public void Remove(float later, ref Vector3 position, ref Quaternion rotation, ref Vector3 velocity, ref Vector3 spin) {
+      var left = _grounded ? MathF.Exp(-later / Settling) : 1f;
+      // For how long it went on at full strength, all in all.
+      var lasted = _grounded ? Settling * (1f - left) : later;
+      var more = _spin * lasted;
+      var angle = more.Length();
+      var turn = angle > 1e-6f ? new Quaternion(more / angle, angle) * _turn : _turn;
+      position = _place + (_turn * (position - _pivot)) + (_kept * later) + (_fading * lasted);
+      rotation = (turn * rotation).Normalized();
+      velocity = (turn * velocity) + _kept + (_fading * left);
+      spin = (turn * spin) + (_spin * left);
+    }
+  }
+}

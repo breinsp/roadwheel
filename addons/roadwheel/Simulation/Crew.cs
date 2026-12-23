@@ -22,6 +22,12 @@ public sealed class Crew {
   /// <summary>Raised after someone got in, moved or got out: occupant, seat before, seat after; -1 is outside.</summary>
   public event Action<long, int, int>? Changed;
 
+  /// <summary>
+  /// Has the last word on every change: occupant, seat before, seat after; -1 is outside. For locked
+  /// doors, sides, reach, and whatever else the game knows. Null allows everything.
+  /// </summary>
+  public Func<long, int, int, bool>? Allow { get; set; }
+
   public int Count => _occupants.Length;
   public long this[int seat] => _occupants[seat];
   public long Driver => Of(SeatRole.Driver);
@@ -42,6 +48,7 @@ public sealed class Crew {
   public bool TrySit(long occupant, int seat) {
     if (occupant == Nobody || seat < 0 || seat >= Count || _occupants[seat] != Nobody) { return false; }
     var before = SeatOf(occupant);
+    if (Allow?.Invoke(occupant, before, seat) == false) { return false; }
     if (before >= 0) { _occupants[before] = Nobody; }
     _occupants[seat] = occupant;
     Changed?.Invoke(occupant, before, seat);
@@ -64,9 +71,37 @@ public sealed class Crew {
 
   public bool Leave(long occupant) {
     var seat = SeatOf(occupant);
+    return seat >= 0 && Allow?.Invoke(occupant, seat, -1) != false && Remove(occupant);
+  }
+
+  /// <summary>Takes someone out without asking <see cref="Allow"/>: they died, or lost the connection.</summary>
+  public bool Remove(long occupant) {
+    var seat = SeatOf(occupant);
     if (seat < 0) { return false; }
     _occupants[seat] = Nobody;
     Changed?.Invoke(occupant, seat, -1);
     return true;
+  }
+
+  /// <summary>Who is in each seat, to send or save.</summary>
+  public long[] Capture() => (long[])_occupants.Clone();
+
+  /// <summary>
+  /// Takes over who sits where, as somebody else decided it: <see cref="Allow"/> is not asked.
+  /// <see cref="Changed"/> is raised for everyone whose seat is another one now.
+  /// </summary>
+  public void Apply(ReadOnlySpan<long> occupants) {
+    if (occupants.Length != Count) { throw new ArgumentException($"{occupants.Length} seats for a vehicle with {Count}."); }
+    if (occupants.SequenceEqual(_occupants)) { return; }
+    var before = Capture();
+    occupants.CopyTo(_occupants);
+    for (var seat = 0; seat < Count; seat++) {
+      if (before[seat] != Nobody && SeatOf(before[seat]) < 0) { Changed?.Invoke(before[seat], seat, -1); }
+    }
+    for (var seat = 0; seat < Count; seat++) {
+      if (_occupants[seat] != Nobody && _occupants[seat] != before[seat]) {
+        Changed?.Invoke(_occupants[seat], Array.IndexOf(before, _occupants[seat]), seat);
+      }
+    }
   }
 }

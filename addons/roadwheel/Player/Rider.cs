@@ -172,13 +172,13 @@ public partial class Rider : CharacterBody3D {
     ];
     foreach (var place in places) {
       if (!Free(vehicle, vehicle.GlobalTransform * place, out var stand)) { continue; }
-      vehicle.Crew.Leave(Id);
+      if (!vehicle.Crew.Leave(Id)) { return false; }
       Vehicle = null;
       _shape.Disabled = false;
       _figure.Visible = true;
       _inside = false;
       GlobalPosition = stand;
-      Velocity = vehicle.LinearVelocity;
+      Velocity = vehicle.Velocity;
       ResetPhysicsInterpolation();
       return true;
     }
@@ -248,8 +248,7 @@ public partial class Rider : CharacterBody3D {
     var target = hit.Count > 0 ? hit["position"].AsVector3() : eye + (ahead * 2000f);
     var turret = vehicle.Spec.Turrets[seat.Turret];
     var trunnion = vehicle.GlobalTransform * (turret.Pivot + turret.Trunnion.Rotated(Vector3.Up, vehicle.Turrets[seat.Turret].Yaw));
-    vehicle.Aims[seat.Turret] = target - trunnion;
-    if (Godot.Input.IsActionPressed(_fire)) { vehicle.TryFire(seat.Turret); }
+    vehicle.Operate(seat.Turret, new GunInput(target - trunnion, Godot.Input.IsActionPressed(_fire)));
   }
 
   public override void _Process(double delta) {
@@ -271,7 +270,7 @@ public partial class Rider : CharacterBody3D {
     }
     // Swings back behind the vehicle by itself while driving.
     if (seat.Role == SeatRole.Driver && MathF.Abs(vehicle.Speed) > 3f && Godot.Input.GetLastMouseVelocity().LengthSquared() < 1f) {
-      var ahead = vehicle.LinearVelocity * MathF.Sign(vehicle.Speed);
+      var ahead = vehicle.Velocity * MathF.Sign(vehicle.Speed);
       var behind = MathF.Atan2(-ahead.X, -ahead.Z);
       _yaw = Mathf.LerpAngle(_yaw, behind, 1f - MathF.Exp(-1.6f * dt));
     }
@@ -284,5 +283,5 @@ public partial class Rider : CharacterBody3D {
     Camera.GlobalTransform = new Transform3D(view, back);
   }
 
-  public override void _ExitTree() => Vehicle?.Crew.Leave(Id);
+  public override void _ExitTree() => Vehicle?.Crew.Remove(Id);
 }

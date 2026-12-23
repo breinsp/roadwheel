@@ -293,6 +293,31 @@ public sealed class VehicleSim {
     return linear;
   }
 
+  /// <summary>Writes what one sees of the wheels and the engine. The hull is not known here.</summary>
+  internal void ReadInto(VehiclePose pose) {
+    (pose.Steer, pose.EngineSpeed, pose.Gear) = (Drive.Steer, Drive.EngineSpeed, Drive.Gear);
+    TrackSpeeds.CopyTo(pose.Speeds, 0);
+    for (var i = 0; i < Wheels.Length; i++) {
+      pose.Hubs[i] = Wheels[i].Hub;
+      if (Spec.Wheels[i].Track < 0) { pose.Speeds[_spinnerOf[i]] = Wheels[i].Speed; }
+    }
+  }
+
+  /// <summary>Looks like a pose, without simulating anything.</summary>
+  internal void Show(VehiclePose pose) {
+    (Drive.Steer, Drive.EngineSpeed, Drive.Gear) = (pose.Steer, pose.EngineSpeed, pose.Gear);
+    AimWheels(pose.Velocity.Dot(pose.Rotation * Vector3.Forward));
+    for (var t = 0; t < TrackSpeeds.Length; t++) { TrackSpeeds[t] = pose.Speeds[t]; }
+    for (var i = 0; i < Wheels.Length; i++) {
+      var s = _spinnerOf[i];
+      Wheels[i].Speed = pose.Speeds[s] * _radius[s] / Spec.Wheels[i].Radius;
+      Wheels[i].Hub = Reports[i].Compression = pose.Hubs[i];
+      // Nothing carries over once it is simulated again.
+      Wheels[i].Grounded = false;
+      Wheels[i].BendLong = Wheels[i].BendSide = Wheels[i].Step = Wheels[i].StepSpeed = 0f;
+    }
+  }
+
   /// <summary>
   /// Rays see an edge all at once, but a round wheel climbs it. What the ground jumps by from one
   /// tick to the next is taken off again and fades over about the wheel's radius of travel, so hub

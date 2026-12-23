@@ -18,6 +18,8 @@ public partial class Vehicle : RigidBody3D {
   private RigidBody3D?[] _movingGround = [];
   private VehicleModel? _model;
   private float _still;
+  private bool _displayOnly;
+  private VehiclePose? _shown;
 
   public VehicleSpec Spec { get; private set; } = null!;
   public VehicleSim Sim { get; private set; } = null!;
@@ -36,12 +38,48 @@ public partial class Vehicle : RigidBody3D {
   /// </summary>
   public Func<Vector3, Surface?>? SurfaceAt { get; set; }
 
+  /// <summary>
+  /// Has the last word on every shot of a loaded gun: turret, and who aims it (0 for nobody). Null
+  /// allows all of them.
+  /// </summary>
+  public Func<int, long, bool>? AllowFire { get; set; }
+
+  /// <summary>
+  /// Shows a vehicle that is simulated somewhere else: it follows <see cref="Timeline"/>, pushes others
+  /// aside but is not pushed, and costs little. It can be changed at any time, for example when
+  /// the player takes the wheel.
+  /// </summary>
+  public bool DisplayOnly {
+    get => _displayOnly;
+    set {
+      if (value == _displayOnly) { return; }
+      if (value) { ReadPose(_shown ??= new VehiclePose(Spec)); }
+      _displayOnly = value;
+      FreezeMode = FreezeModeEnum.Kinematic;
+      Freeze = value;
+      SetProcess(value);
+      if (value) {
+        Timeline.Clear();
+        return;
+      }
+      Sleeping = false;
+      _still = 0f;
+      LinearVelocity = _shown!.Velocity;
+      AngularVelocity = _shown.Spin;
+    }
+  }
+
+  /// <summary>Where the poses for <see cref="DisplayOnly"/> go.</summary>
+  public PoseTimeline Timeline { get; private set; } = null!;
+
   /// <summary>A gun fired: turret, and the end of its barrel with -Z along the shot.</summary>
   public event Action<int, Transform3D>? Fired;
 
   public Vector3 Forward => -GlobalBasis.Z;
+  /// <summary>m/s, also of a vehicle that is only shown.</summary>
+  public Vector3 Velocity => _displayOnly ? _shown!.Velocity : LinearVelocity;
   /// <summary>m/s, negative backward.</summary>
-  public float Speed => LinearVelocity.Dot(Forward);
+  public float Speed => Velocity.Dot(Forward);
   /// <summary>Parked and asleep in the physics engine.</summary>
   public bool IsResting => Sleeping;
 
@@ -57,6 +95,7 @@ public partial class Vehicle : RigidBody3D {
     Sim = new VehicleSim(spec);
     Crew = new Crew(spec.Seats);
     Crew.Changed += OnCrewChanged;
+    Timeline = new PoseTimeline(spec, Engine.PhysicsTicksPerSecond);
     Turrets = new TurretSim[spec.Turrets.Count];
     Aims = new Vector3?[spec.Turrets.Count];
     for (var i = 0; i < Turrets.Length; i++) {
@@ -131,7 +170,33 @@ public partial class Vehicle : RigidBody3D {
     }
   }
 
-  public override void _PhysicsProcess(double delta) => Simulate((float)delta);
+  // Only needed while it is shown and not simulated.
+  public override void _Ready() => SetProcess(_displayOnly);
+
+  public override void _PhysicsProcess(double delta) {
+    if (!_displayOnly) { Simulate((float)delta); }
+    else if (IsPhysicsInterpolatedAndEnabled()) { Follow(delta); }
+  }
+
+  public override void _Process(double delta) {
+    // With physics interpolation the engine smooths between ticks; without, every frame is its own.
+    if (_displayOnly && !IsPhysicsInterpolatedAndEnabled()) { Follow(delta); }
+  }
+
+  private void Follow(double delta) {
+    var pose = _shown!;
+    var from = pose.Position;
+    foreach (var turret in Turrets) { turret.Reload = MathF.Max(0f, turret.Reload - (float)delta); }
+    if (!Timeline.Advance(delta, pose)) { return; }
+    GlobalTransform = pose.Transform;
+    var far = 2f + (2f * pose.Velocity.Length() * (float)delta);
+    if (from.DistanceSquaredTo(pose.Position) > far * far) { ResetPhysicsInterpolation(); }
+    Sim.Show(pose);
+    for (var i = 0; i < Turrets.Length; i++) {
+      (Turrets[i].Yaw, Turrets[i].Pitch) = (pose.Turrets[i].X, pose.Turrets[i].Y);
+    }
+    _model?.Refresh((float)delta);
+  }
 
   private void Simulate(float dt) {
     for (var i = 0; i < Turrets.Length; i++) {
@@ -250,16 +315,42 @@ public partial class Vehicle : RigidBody3D {
     return GlobalTransform * new Transform3D(basis, sim.Muzzle);
   }
 
-  /// <summary>Fires if the gun is loaded: raises <see cref="Fired"/> and rocks the vehicle.</summary>
+  /// <summary>A gunner's tick: aims, and fires if the trigger is pulled and the gun may.</summary>
+  public bool Operate(int turret, GunInput input) {
+    Aims[turret] = input.Aim;
+    return input.Fire && TryFire(turret);
+  }
+
+  private long GunnerOf(int turret) {
+    for (var seat = 0; seat < Spec.Seats.Count; seat++) {
+      if (Spec.Seats[seat].Aims && Spec.Seats[seat].Turret == turret) { return Crew[seat]; }
+    }
+    return Crew.Nobody;
+  }
+
+  /// <summary>
+  /// Fires if the gun is loaded and <see cref="AllowFire"/> agrees: raises <see cref="Fired"/> and rocks
+  /// the vehicle. A vehicle that is only shown does not fire by itself; see <see cref="Fire"/>.
+  /// </summary>
   public bool TryFire(int turret) {
-    if (!Turrets[turret].TryFire()) { return false; }
+    if (_displayOnly || Turrets[turret].Reload > 0f || AllowFire?.Invoke(turret, GunnerOf(turret)) == false) { return false; }
+    Fire(turret);
+    return true;
+  }
+
+  /// <summary>Fires without asking anybody, for a shot that was decided elsewhere.</summary>
+  public void Fire(int turret) {
+    Turrets[turret].Reload = Spec.Turrets[turret].ReloadTime;
     var muzzle = MuzzleTransform(turret);
+    if (_displayOnly) {
+      Fired?.Invoke(turret, muzzle);
+      return;
+    }
     Sleeping = false;
     _still = 0f;
     var trunnion = GlobalTransform * (Spec.Turrets[turret].Pivot + Spec.Turrets[turret].Trunnion);
     ApplyImpulse(muzzle.Basis.Z * Spec.Turrets[turret].Recoil, trunnion - GlobalPosition);
     Fired?.Invoke(turret, muzzle);
-    return true;
   }
 
   /// <summary>Puts the vehicle back on its wheels where it lies.</summary>
@@ -275,31 +366,82 @@ public partial class Vehicle : RigidBody3D {
     Sim.Reset();
     Sleeping = false;
     _still = 0f;
+    if (_displayOnly) { ReadPose(_shown!); }
     if (IsInsideTree()) { ResetPhysicsInterpolation(); }
   }
 
+  /// <summary>Everything, to go on from here later or elsewhere.</summary>
   public VehicleSnapshot Capture() {
     var turrets = new Vector3[Turrets.Length];
     for (var i = 0; i < turrets.Length; i++) {
       turrets[i] = new Vector3(Turrets[i].Yaw, Turrets[i].Pitch, Turrets[i].Reload);
     }
-    return new VehicleSnapshot(GlobalTransform, LinearVelocity, AngularVelocity, Sim.Drive,
-      (WheelState[])Sim.Wheels.Clone(), (float[])Sim.TrackSpeeds.Clone(), turrets);
+    return new VehicleSnapshot(GlobalTransform, Velocity, _displayOnly ? _shown!.Spin : AngularVelocity, Input, Sim.Drive,
+      (WheelState[])Sim.Wheels.Clone(), (float[])Sim.TrackSpeeds.Clone(), turrets, (Vector3?[])Aims.Clone(), Crew.Capture());
   }
 
+  /// <summary>Goes on from a captured state, seats included.</summary>
+  /// <exception cref="ArgumentException">It is the state of another kind of vehicle.</exception>
   public void Restore(VehicleSnapshot snapshot) {
+    if (snapshot.Wheels.Length != Sim.Wheels.Length || snapshot.TrackSpeeds.Length != Sim.TrackSpeeds.Length
+      || snapshot.Turrets.Length != Turrets.Length || snapshot.Seats.Length != Crew.Count) {
+      throw new ArgumentException($"This is not the state of a {Spec.Name}.");
+    }
+    DisplayOnly = false;
     Sleeping = false;
     _still = 0f;
-    GlobalTransform = snapshot.Transform;
+    if (IsInsideTree()) {
+      var far = GlobalPosition.DistanceSquaredTo(snapshot.Transform.Origin) > 4f;
+      GlobalTransform = snapshot.Transform;
+      if (far) { ResetPhysicsInterpolation(); }
+    }
+    else { Transform = snapshot.Transform; }
     LinearVelocity = snapshot.Velocity;
     AngularVelocity = snapshot.Spin;
     Sim.Drive = snapshot.Drive;
     snapshot.Wheels.CopyTo(Sim.Wheels, 0);
     snapshot.TrackSpeeds.CopyTo(Sim.TrackSpeeds, 0);
+    // People first: someone who leaves the wheel or the gun lets go of it.
+    Crew.Apply(snapshot.Seats);
+    Input = snapshot.Input;
     for (var i = 0; i < Turrets.Length; i++) {
       Turrets[i].Yaw = snapshot.Turrets[i].X;
       Turrets[i].Pitch = snapshot.Turrets[i].Y;
       Turrets[i].Reload = snapshot.Turrets[i].Z;
+      Aims[i] = snapshot.Aims[i];
     }
+  }
+
+  /// <summary>Writes what one sees now into a pose that can be used again and again.</summary>
+  public void ReadPose(VehiclePose pose) {
+    var at = IsInsideTree() ? GlobalTransform : Transform;
+    pose.Position = at.Origin;
+    pose.Rotation = at.Basis.GetRotationQuaternion();
+    // Of a vehicle that is only shown, the body itself knows no speed.
+    pose.Velocity = _displayOnly && _shown is { } shown ? shown.Velocity : LinearVelocity;
+    pose.Spin = _displayOnly && _shown is { } same ? same.Spin : AngularVelocity;
+    Sim.ReadInto(pose);
+    for (var i = 0; i < Turrets.Length; i++) {
+      pose.Turrets[i] = new Vector2(Turrets[i].Yaw, Turrets[i].Pitch);
+    }
+  }
+
+  /// <summary>Turrets that nobody aims here are where they are elsewhere.</summary>
+  internal void TakeTurrets(VehiclePose pose) {
+    for (var i = 0; i < Turrets.Length; i++) {
+      if (Aims[i] is null) { (Turrets[i].Yaw, Turrets[i].Pitch) = (pose.Turrets[i].X, pose.Turrets[i].Y); }
+    }
+  }
+
+  /// <summary>See <see cref="Prediction"/>.</summary>
+  internal void Correct(Prediction.Deviation error, float later) {
+    if (_displayOnly) { return; }
+    var from = GlobalPosition;
+    var (position, rotation, velocity, spin) = (from, GlobalBasis.GetRotationQuaternion(), LinearVelocity, AngularVelocity);
+    error.Remove(later, ref position, ref rotation, ref velocity, ref spin);
+    GlobalTransform = new Transform3D(new Basis(rotation), position);
+    LinearVelocity = velocity;
+    AngularVelocity = spin;
+    if (from.DistanceSquaredTo(position) > 4f) { ResetPhysicsInterpolation(); }
   }
 }
