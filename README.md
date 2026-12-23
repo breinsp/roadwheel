@@ -32,12 +32,12 @@ dotnet build
 godot --path .
 ```
 
-You stand in a yard with six vehicles, six more from a seed, things to drive over, and a road
+You stand in a yard with six vehicles, six more from a seed, five from files, things to drive over, and a road
 through the hills that others drive on.
 
 | | |
 |---|---|
-| **On foot** | WASD, Shift to run, **E** to get in, **N** for new vehicles |
+| **On foot** | WASD, Shift to run, **E** to get in, **N** for new vehicles, **L** to read `demo/vehicles` again |
 | **Driving** | WASD, Space for the handbrake, **V** changes the view, **R** puts you back on your wheels |
 | **Seats** | **F** for the next one, **1** to **9** for a certain one, **E** to get out |
 | **Gun** | Aim with the mouse, fire with the left button |
@@ -50,6 +50,7 @@ A gamepad works too, except for choosing a seat by number.
 
 - **Vehicles from a few numbers.** Buggy, pickup, van, 6×6 truck, 8×8 carrier and tank to start from.
   Change one, write your own, or take one from a seed.
+- **Vehicles from a file**, with the place of every wheel: three wheels, ten, rear steering, half-tracks.
 - **Wheels** with suspension, anti-roll bars, Ackermann steering, front, rear or all-wheel drive, locking
   differentials and traction control.
 - **Tracks** that bend around every road wheel, steer by speed difference, and turn on the spot.
@@ -98,6 +99,34 @@ var blueprint = Garage.Pickup with {
 };
 var fromSeed = Garage.Random(seed: 42, BodyStyle.Tank);
 ```
+
+**A vehicle as a file**
+
+You say what kind of vehicle it is and where each wheel goes; springs, brakes, gears and hull follow
+from that. This is a half-track:
+
+```json
+{
+  "style": "truck",
+  "name": "Half-track",
+  "length": 6.4, "mass": 8500, "powerKw": 150,
+  "wheels": [
+    { "x": 1.02, "z": -2.3, "radius": 0.48, "width": 0.3, "steer": true },
+    { "x": 0.98, "z": 0.3, "radius": 0.3, "width": 0.4, "track": true },
+    { "x": 0.98, "z": 0.95, "radius": 0.3, "width": 0.4, "track": true },
+    { "x": 0.98, "z": 1.6, "radius": 0.3, "width": 0.4, "track": true },
+    { "x": 0.98, "z": 2.25, "radius": 0.3, "width": 0.4, "track": true }
+  ]
+}
+```
+
+```csharp
+var halfTrack = VehicleConfig.Load("res://vehicles/half-track.json").Build();
+```
+
+<img src="docs/images/configs.png" alt="Five vehicles made from files: a trike, a loader with big front wheels, a half-track, a pickup with six wheels and a gun, and a flatbed truck" width="900">
+
+[All settings](docs/config.md), and the files of these five in [demo/vehicles](demo/vehicles).
 
 **Your own surface**
 
@@ -166,7 +195,7 @@ edit in the inspector.
 ## Tests
 
 `tools/test.sh` builds and runs all of them in a few seconds. They cover each preset on flat ground
-and slopes, 200 generated vehicles, laps on a road, seats, and getting in and out.
+and slopes, 200 generated vehicles, the example files, laps on a road, seats, and getting in and out.
 
 ## License
 

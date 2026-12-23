@@ -31,6 +31,7 @@ public partial class Tests : Node3D {
     var wanted = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--suite="))?["--suite=".Length..];
     SimTests.Register(this);
     PartTests.Register(this);
+    ConfigTests.Register(this);
     WorldTests.Register(this);
     Figures.Register(this);
     await Ticks(2);

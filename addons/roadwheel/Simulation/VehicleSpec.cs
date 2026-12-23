@@ -166,4 +166,14 @@ public sealed record VehicleSpec {
   public Vector3 Size { get; init; }
 
   public bool IsTracked => Tracks.Count > 0;
+
+  /// <summary>Two belts and no steered wheel: it turns by driving them at different speeds.</summary>
+  public bool SteersByTracks {
+    get {
+      foreach (var wheel in Wheels) {
+        if (wheel.Steered) { return false; }
+      }
+      return Tracks.Count == 2;
+    }
+  }
 }

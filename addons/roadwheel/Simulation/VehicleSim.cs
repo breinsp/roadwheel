@@ -94,6 +94,9 @@ public sealed class VehicleSim {
   private readonly int[] _spinnerOf;
   private readonly float[] _radius, _inertia, _brakeTorque, _handbrakeTorque, _speed, _torque, _tireTorque, _stiffness, _hold;
   private readonly bool[] _driven;
+  /// <summary>Radius relative to the first driven spinner, so that all of them ask for one road speed.</summary>
+  private readonly float[] _scale;
+  private readonly bool _steersByTracks;
   private readonly int _drivenCount;
   private readonly float _steerReference, _wheelbase, _trackGauge;
   private readonly float[] _force;
@@ -128,6 +131,7 @@ public sealed class VehicleSim {
     _stiffness = new float[spinners];
     _hold = new float[spinners];
     _driven = new bool[spinners];
+    _scale = new float[spinners];
 
     for (var t = 0; t < spec.Tracks.Count; t++) {
       var track = spec.Tracks[t];
@@ -138,12 +142,12 @@ public sealed class VehicleSim {
       _driven[t] = true;
     }
     var next = spec.Tracks.Count;
-    float front = 0f, fixedSum = 0f, all = 0f;
+    float fixedSum = 0f, all = 0f;
     int steered = 0, unsteered = 0;
     for (var i = 0; i < count; i++) {
       var wheel = spec.Wheels[i];
       all += wheel.Mount.Z;
-      if (wheel.Steered) { steered++; front = MathF.Min(front, wheel.Mount.Z); }
+      if (wheel.Steered) { steered++; }
       else { unsteered++; fixedSum += wheel.Mount.Z; }
       if (wheel.Track >= 0) {
         _spinnerOf[i] = wheel.Track;
@@ -161,7 +165,15 @@ public sealed class VehicleSim {
       _drivenCount += driven ? 1 : 0;
     }
     _steerReference = unsteered > 0 ? fixedSum / unsteered : all / Math.Max(1, count);
-    _wheelbase = steered > 0 ? MathF.Max(0.5f, _steerReference - front) : 1f;
+    _wheelbase = 0.5f;
+    foreach (var wheel in spec.Wheels) {
+      if (wheel.Steered) { _wheelbase = MathF.Max(_wheelbase, MathF.Abs(_steerReference - wheel.Mount.Z)); }
+    }
+    _steersByTracks = spec.SteersByTracks;
+    var reference = DrivenRadius();
+    for (var s = 0; s < spinners; s++) {
+      _scale[s] = _radius[s] / reference;
+    }
     _trackGauge = spec.Tracks.Count == 2 ? MathF.Abs(spec.Tracks[0].X - spec.Tracks[1].X) : 1f;
     Reset();
   }
@@ -189,7 +201,7 @@ public sealed class VehicleSim {
   public float MaxCurvature(float speed) {
     var v = MathF.Max(MathF.Abs(speed), 0.5f);
     var grip = Spec.Steering.MaxLateral / (v * v);
-    return Spec.IsTracked
+    return _steersByTracks
       ? MathF.Min(Spec.Steering.PivotRate / v, grip)
       : MathF.Min(MathF.Tan(Spec.Steering.MaxAngle) / _wheelbase, grip);
   }
@@ -268,7 +280,7 @@ public sealed class VehicleSim {
     throttle = 0f;
 
     // The pedal against the direction of travel is the brake; the gear changes once it has stopped.
-    var turning = Spec.IsTracked && MathF.Abs(input.Steer) > 0.05f;
+    var turning = _steersByTracks && MathF.Abs(input.Steer) > 0.05f;
     if (drive > 0f && speed < -0.8f) { brake = MathF.Max(brake, drive); }
     else if (drive < 0f && speed > 0.8f) { brake = MathF.Max(brake, -drive); }
     else if (drive > 0f) {
@@ -331,7 +343,7 @@ public sealed class VehicleSim {
   }
 
   private void AimWheels(float speed) {
-    if (Spec.IsTracked) { return; }
+    if (_steersByTracks) { return; }
     var curvature = Drive.Steer * MaxCurvature(speed);
     for (var i = 0; i < Wheels.Length; i++) {
       var wheel = Spec.Wheels[i];
@@ -372,8 +384,8 @@ public sealed class VehicleSim {
     float mean = 0f, inertia = 0f;
     for (var s = 0; s < _speed.Length; s++) {
       if (!_driven[s]) { continue; }
-      mean += _speed[s] / _drivenCount;
-      inertia += _inertia[s];
+      mean += _speed[s] * _scale[s] / _drivenCount;
+      inertia += _inertia[s] / (_scale[s] * _scale[s]);
     }
 
     var ratio = Drive.Gear switch { 0 => 0f, < 0 => -box.Reverse, _ => box.Forward[Drive.Gear - 1] };
@@ -390,15 +402,15 @@ public sealed class VehicleSim {
     var share = clutch * ratio * (clutch * ratio * mean >= 0f ? box.Efficiency : 1f) / _drivenCount;
     for (var s = 0; s < _speed.Length; s++) {
       if (!_driven[s]) { continue; }
-      _torque[s] += share;
-      if (!Spec.IsTracked && box.Lock > 0f) {
-        _torque[s] += Math.Clamp((mean - _speed[s]) * _inertia[s] / h * 0.3f, -box.Lock, box.Lock);
+      _torque[s] += share * _scale[s];
+      if (!_steersByTracks && box.Lock > 0f) {
+        _torque[s] += Math.Clamp(((mean / _scale[s]) - _speed[s]) * _inertia[s] / h * 0.3f, -box.Lock, box.Lock);
       }
     }
   }
 
   private void SteerTracks(float speed) {
-    if (TrackSpeeds.Length != 2) { return; }
+    if (!_steersByTracks) { return; }
     // A steering gear that makes one belt faster by as much as it slows the other.
     var yaw = Drive.Steer * MaxCurvature(speed) * MathF.Max(MathF.Abs(speed), 0.5f);
     var backward = Drive.Gear < 0 && speed < 0.3f ? -1f : 1f;

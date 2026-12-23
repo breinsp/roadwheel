@@ -1,0 +1,19 @@
+{
+  // Kind of vehicle: buggy, pickup, van, truck, armored or tank.
+  // Everything that is not set here comes from the preset of that kind.
+  "style": "truck",
+  "name": "Half-track",
+  "length": 6.4, "width": 2.4, "height": 2.7,
+  "mass": 8500, "powerKw": 150, "topSpeed": 20,
+  "paint": "#5a5f45",
+
+  // x: to the side, z: along the vehicle (negative is in front), in meters from its middle.
+  // Each wheel also goes on the other side, unless "mirror" is false.
+  "wheels": [
+    { "x": 1.02, "z": -2.3, "radius": 0.48, "width": 0.3, "steer": true },
+    { "x": 0.98, "z": 0.3, "radius": 0.3, "width": 0.4, "track": true },
+    { "x": 0.98, "z": 0.95, "radius": 0.3, "width": 0.4, "track": true },
+    { "x": 0.98, "z": 1.6, "radius": 0.3, "width": 0.4, "track": true },
+    { "x": 0.98, "z": 2.25, "radius": 0.3, "width": 0.4, "track": true }
+  ]
+}

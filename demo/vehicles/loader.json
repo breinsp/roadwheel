@@ -1,0 +1,14 @@
+{
+  "style": "van",
+  "name": "Loader",
+  "length": 4.2, "width": 2.2, "height": 2.7, "clearance": 0.45,
+  "mass": 5200, "powerKw": 75, "topSpeed": 9,
+  "maxSteerDegrees": 50, "passengers": 0,
+  "paint": "#d9a514",
+  // Big wheels in front carry most of the weight, small ones at the back steer.
+  "balanceZ": -0.45,
+  "wheels": [
+    { "x": 0.88, "z": -1.15, "radius": 0.62, "width": 0.42, "drive": true },
+    { "x": 0.9, "z": 1.35, "radius": 0.4, "width": 0.28, "steer": true }
+  ]
+}

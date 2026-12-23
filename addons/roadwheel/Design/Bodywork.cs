@@ -3,6 +3,7 @@ namespace Roadwheel;
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 /// <summary>Hull, seats and turret for a blueprint, all from its dimensions.</summary>
@@ -18,17 +19,25 @@ internal sealed class Bodywork {
 
   private readonly Blueprint _b;
   private readonly float _l, _w, _h, _c;
+  private readonly List<WheelPlacement> _wheels;
+  private readonly float[] _axles;
+  private readonly float _radius, _inner;
 
-  private Bodywork(Blueprint blueprint) {
+  private Bodywork(Blueprint blueprint, List<WheelPlacement> wheels) {
     _b = blueprint;
+    _wheels = wheels;
+    _axles = [.. wheels.Select(w => w.Z).Distinct()];
+    _radius = wheels.Max(w => w.Radius!.Value);
+    // What is left between the wheels.
+    _inner = MathF.Max(0.3f, wheels.Where(w => w.X != 0f).Min(w => (2f * MathF.Abs(w.X)) - w.Width!.Value) - 0.12f);
     _l = blueprint.Length;
     _w = blueprint.Width;
     _h = blueprint.Height;
     _c = blueprint.Clearance;
   }
 
-  public static Bodywork Of(Blueprint blueprint) {
-    var body = new Bodywork(blueprint);
+  public static Bodywork Of(Blueprint blueprint, List<WheelPlacement> wheels) {
+    var body = new Bodywork(blueprint, wheels);
     switch (blueprint.Style) {
       case BodyStyle.Buggy: body.Buggy(); break;
       case BodyStyle.Pickup: body.Car(bed: true); break;
@@ -38,6 +47,13 @@ internal sealed class Bodywork {
       case BodyStyle.Tank: body.Tank(); break;
       default: throw new ArgumentOutOfRangeException(nameof(blueprint), blueprint.Style, "Unknown style");
     }
+    if (blueprint.GunCaliber > 0f && body.Turrets.Count == 0) {
+      // On the back of a truck, or on top of anything else.
+      var at = blueprint.Style == BodyStyle.Pickup ? new Vector3(0f, body._waist + 0.35f, body._l * 0.3f) : new Vector3(0f, body._h, 0f);
+      body.Turret(at.Y, at.Z, MathF.Min(0.9f, body._w * 0.45f), 0.8f, commander: false);
+    }
+    // Blocks without room, where a wheel is at the very end of the hull.
+    body.Parts.RemoveAll(p => p.Size.X < 0.01f || p.Size.Y < 0.01f || p.Size.Z < 0.01f);
     return body;
   }
 
@@ -49,8 +65,9 @@ internal sealed class Bodywork {
       Top = new Vector2(topX, topZ), Lean = lean, Solid = solid,
     };
 
-  private float InnerWidth => _w - (_b.WheelWidth * 2f) - 0.12f;
-  private float WheelTop => _b.WheelRadius * 2f;
+  private float _waist;
+  private float InnerWidth => _inner;
+  private float WheelTop => _radius * 2f;
 
   private void Lamps(float front, float back, float y, float width) {
     var size = _h * 0.07f;
@@ -62,12 +79,10 @@ internal sealed class Bodywork {
 
   private void Fenders(float bottom) {
     // Over each wheel, high enough for its whole travel.
-    foreach (var z in _b.AxlePositions()) {
-      for (var side = -1; side <= 1; side += 2) {
-        Parts.Add(new PartSpec(
-          new Vector3(side * (_w - _b.WheelWidth) / 2f, bottom + 0.04f, z),
-          new Vector3(_b.WheelWidth * 1.1f, 0.08f, _b.WheelRadius * 2.35f), _b.Paint) { Top = new Vector2(1f, 0.8f) });
-      }
+    foreach (var wheel in _wheels.Where(w => !w.Track)) {
+      Parts.Add(new PartSpec(
+        new Vector3(wheel.X, bottom + 0.04f, wheel.Z),
+        new Vector3(wheel.Width!.Value * 1.1f, 0.08f, wheel.Radius!.Value * 2.35f), _b.Paint) { Top = new Vector2(1f, 0.8f) });
     }
   }
 
@@ -131,17 +146,20 @@ internal sealed class Bodywork {
 
   private void Car(bool bed) {
     var waist = MathF.Max(WheelTop + (_b.Travel * 0.6f), _c + ((_h - _c) * 0.52f));
+    _waist = waist;
     var sill = _c;
     Parts.Add(Block(0.01f, 0.99f, sill, waist - 0.18f, InnerWidth, _dark));
     // Between and above the wheels.
     Parts.Add(Block(0f, 1f, waist - 0.18f, waist, _w, _b.Paint, 0.96f, 0.985f));
-    var axles = _b.AxlePositions();
-    var from = ((axles[0] + (_b.WheelRadius * 1.3f)) / _l) + 0.5f;
-    var to = ((axles[^1] - (_b.WheelRadius * 1.3f)) / _l) + 0.5f;
-    Parts.Add(Block(from, to, sill, waist - 0.17f, _w * 0.97f, _b.Paint));
+    var axles = _axles;
+    for (var i = 0; i + 1 < axles.Length; i++) {
+      var from = ((axles[i] + (_radius * 1.3f)) / _l) + 0.5f;
+      var to = ((axles[i + 1] - (_radius * 1.3f)) / _l) + 0.5f;
+      Parts.Add(Block(from, to, sill, waist - 0.17f, _w * 0.97f, _b.Paint));
+    }
     // Nose and tail, short enough for the wheels to turn, with bumpers.
-    var nose = ((axles[0] - (_b.WheelRadius * 1.18f)) / _l) + 0.5f;
-    var tail = ((axles[^1] + (_b.WheelRadius * 1.18f)) / _l) + 0.5f;
+    var nose = ((axles[0] - (_radius * 1.18f)) / _l) + 0.5f;
+    var tail = ((axles[^1] + (_radius * 1.18f)) / _l) + 0.5f;
     Parts.Add(Block(0.005f, nose, sill + 0.2f, waist - 0.17f, _w * 0.95f, _b.Paint));
     Parts.Add(Block(tail, 0.995f, sill + 0.2f, waist - 0.17f, _w * 0.95f, _b.Paint));
     Parts.Add(Block(-0.012f, nose, sill + 0.04f, sill + 0.22f, _w * 0.97f, _dark));
@@ -219,11 +237,12 @@ internal sealed class Bodywork {
     if (_b.GunCaliber > 0f) { Turret(roof, -0.03f * _l, _w * 0.66f, _l * 0.42f, commander: true); }
     Passengers(0, roof + 0.7f, 0.3f * _l, 0.45f * _l, _w * 0.25f);
 
-    float Clear(float wanted) => MathF.Max(wanted, (_b.WheelRadius * 2f) + 0.12f);
+    float Clear(float wanted) => MathF.Max(wanted, (_radius * 2f) + 0.12f);
   }
 
   private void Turret(float roof, float z, float width, float length, bool commander) {
     var index = Turrets.Count;
+    var pivot = _b.TurretAt ?? new Vector3(0f, roof, z);
     var height = MathF.Max(0.3f, _h - roof - 0.06f);
     var caliber = _b.GunCaliber / 1000f;
     var barrel = Math.Clamp(caliber * 46f, 1.6f, _l * 0.78f);
@@ -239,7 +258,7 @@ internal sealed class Bodywork {
       new(new Vector3(width * 0.2f, height + 0.1f, -length * 0.1f), new Vector3(0.24f, 0.18f, 0.3f), _glass),
     };
     Turrets.Add(new TurretSpec {
-      Pivot = new Vector3(0f, roof, z),
+      Pivot = pivot,
       Trunnion = new Vector3(0f, 0.06f + (height * 0.48f), -length * 0.36f),
       BarrelLength = barrel + (length * 0.1f),
       BarrelRadius = MathF.Max(0.035f, caliber * 0.85f),
@@ -251,7 +270,7 @@ internal sealed class Bodywork {
       ReloadTime = caliber > 0.07f ? 5f : 0.35f,
       Parts = parts,
     });
-    var door = new Vector3((_w / 2f) + 0.9f, _c, z);
+    var door = new Vector3((_w / 2f) + 0.9f, _c, pivot.Z);
     Seats.Add(new SeatSpec {
       Name = "Gunner", Role = SeatRole.Gunner, Turret = index, Aims = true,
       Eye = new Vector3(width * 0.2f, height + 0.32f, -length * 0.2f), Door = door,

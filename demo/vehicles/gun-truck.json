@@ -1,0 +1,14 @@
+{
+  "style": "pickup",
+  "name": "Gun truck",
+  "length": 5.8, "mass": 3100, "powerKw": 190,
+  "passengers": 1,
+  "gunCaliber": 14.5,
+  "paint": "#b09a6b",
+  // Three axles, all driven, the first one steered.
+  "wheels": [
+    { "x": 0.84, "z": -1.9, "steer": true, "drive": true },
+    { "x": 0.84, "z": 0.95, "drive": true },
+    { "x": 0.84, "z": 1.95, "drive": true }
+  ]
+}

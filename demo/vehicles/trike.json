@@ -1,0 +1,11 @@
+{
+  "style": "buggy",
+  "name": "Trike",
+  "length": 3.0, "mass": 480, "powerKw": 40, "topSpeed": 28,
+  "paint": "#2f7f86",
+  "wheels": [
+    // One wheel in the middle.
+    { "x": 0, "z": -1.55, "radius": 0.33, "width": 0.2, "steer": true },
+    { "x": 0.85, "z": 0.95, "radius": 0.42, "width": 0.36, "drive": true }
+  ]
+}

@@ -13,10 +13,12 @@ public partial class Demo : Node3D {
   private readonly List<(Vehicle Vehicle, RoadDriver Driver)> _traffic = [];
   private readonly List<Vehicle> _parked = [];
   private readonly List<Vehicle> _generated = [];
+  private readonly List<Vehicle> _configured = [];
   private Landscape _land = null!;
   private Rider _rider = null!;
   private Label _status = null!, _help = null!, _cross = null!;
   private ulong _seed = 1;
+  private string _message = "";
 
   public override void _Ready() {
     AddSky();
@@ -26,6 +28,7 @@ public partial class Demo : Node3D {
       _parked.Add(Park(Garage.All[i], new Vector3(-22f + (i * 8.5f), 0.4f, -6f), 0f));
     }
     Generate();
+    LoadConfigs();
     foreach (var (blueprint, at, cruise) in new[] { (Garage.Van, 40f, 17f), (Garage.Truck, 330f, 14f), (Garage.Buggy, 620f, 22f), (Garage.Tank, 900f, 11f), (Garage.Carrier, 1150f, 15f) }) {
       SendAlong(blueprint, at, cruise);
     }
@@ -100,6 +103,30 @@ public partial class Demo : Node3D {
     _seed++;
   }
 
+  /// <summary>One vehicle for each file in demo/vehicles. L reads them again, to try a change at once.</summary>
+  private void LoadConfigs() {
+    foreach (var old in _configured.Where(v => v != _rider?.Vehicle)) {
+      // Out of the world at once, or the new ones would be parked inside the old ones.
+      RemoveChild(old);
+      old.QueueFree();
+    }
+    _configured.RemoveAll(v => v != _rider?.Vehicle);
+    var files = DirAccess.GetFilesAt("res://demo/vehicles").Where(f => f.EndsWith(".json")).Order().ToArray();
+    _message = "";
+    for (var i = 0; i < files.Length; i++) {
+      var place = new Vector3(-16f + (i * 6.5f), 0.5f, -26f);
+      // Somebody sits in the old one.
+      if (_configured.Exists(v => v == _rider?.Vehicle && v.GlobalPosition.DistanceTo(place) < 5f)) { continue; }
+      try {
+        _configured.Add(Park(VehicleConfig.Load($"res://demo/vehicles/{files[i]}"), place, 0f));
+      }
+      catch (FormatException e) {
+        _message += e.Message + "\n";
+        GD.PushWarning(e.Message);
+      }
+    }
+  }
+
   private void BuildYard() {
     // Things to drive over, east of the vehicles.
     Block(new Vector3(42f, 0f, 0f), new Vector3(4f, 0.28f, 14f), new Color(0.6f, 0.6f, 0.57f));
@@ -165,7 +192,7 @@ public partial class Demo : Node3D {
     _cross.Visible = _rider.Vehicle is { } armed && armed.Spec.Seats[_rider.Seat].Aims;
     if (_rider.Vehicle is not { } vehicle) {
       _status.Text = _rider.Nearest() is { } near ? $"E: get into the {near.Spec.Name}" : "";
-      _help.Text = "WASD walk, Shift run, Space jump, N new vehicles in the back row, Esc mouse";
+      _help.Text = "WASD walk, Shift run, Space jump, N new vehicles in the back row, L reload demo/vehicles, Esc mouse\n" + _message;
       return;
     }
     var sim = vehicle.Sim;
@@ -183,6 +210,7 @@ public partial class Demo : Node3D {
   public override void _UnhandledKeyInput(InputEvent @event) {
     if (@event is not InputEventKey { Pressed: true, Echo: false } key) { return; }
     if (key.PhysicalKeycode == Key.N) { Generate(); }
+    if (key.PhysicalKeycode == Key.L) { LoadConfigs(); }
     if (key.PhysicalKeycode == Key.Escape) {
       Input.MouseMode = Input.MouseMode == Input.MouseModeEnum.Captured ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
     }
@@ -198,6 +226,14 @@ public partial class Demo : Node3D {
     switch (view) {
       case "yard": look = () => Aim(new Vector3(-27f, 4.6f, -21f), new Vector3(-7f, 0.9f, -6f)); break;
       case "generated": look = () => Aim(new Vector3(-27f, 4.6f, 39f), new Vector3(-7f, 0.9f, 24f)); break;
+      case "configs": LoadConfigs(); look = () => Aim(new Vector3(-13f, 5f, -47f), new Vector3(-5.5f, 0.6f, -26f)); break;
+      case "half-track":
+        var half = _configured[2];
+        half.Place(new Transform3D(Basis.Identity, new Vector3(33f, 0.3f, 13f)));
+        half.Input = new VehicleInput(0.5f, 0f);
+        ticks = 190;
+        look = () => Follow(half, new Vector3(-6f, 1.7f, -4.5f));
+        break;
       case "road":
         ticks = 420;
         look = () => Follow(_traffic[2].Vehicle, new Vector3(-3.6f, 1.9f, -7.5f));

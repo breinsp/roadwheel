@@ -3,11 +3,33 @@ namespace Roadwheel;
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 public enum BodyStyle { Buggy, Pickup, Van, Truck, Armored, Tank }
 
 public enum DriveLayout { Front, Rear, All }
+
+/// <summary>Where one wheel goes and what it does. What is left out comes from the blueprint.</summary>
+public sealed record WheelPlacement {
+  /// <summary>Middle of the wheel to the right of the vehicle's middle, m.</summary>
+  public float X { get; init; }
+  /// <summary>Behind the vehicle's middle, m; negative is in front of it.</summary>
+  public float Z { get; init; }
+  /// <summary>Puts the same wheel on the other side too.</summary>
+  public bool Mirror { get; init; } = true;
+  public float? Radius { get; init; }
+  public float? Width { get; init; }
+  public bool Steer { get; init; }
+  public bool Drive { get; init; }
+  public bool Brake { get; init; } = true;
+  /// <summary>Held by the handbrake; by default if it does not steer.</summary>
+  public bool? Handbrake { get; init; }
+  /// <summary>Runs in the track of its side, together with all others that do.</summary>
+  public bool Track { get; init; }
+  public float? Sag { get; init; }
+  public float? Travel { get; init; }
+}
 
 /// <summary>
 /// A vehicle in the few numbers a person would give. <see cref="Build"/> works out the rest the way
@@ -47,19 +69,48 @@ public sealed record Blueprint {
   public int Passengers { get; init; } = 1;
   /// <summary>Barrel caliber in mm; 0 is no turret.</summary>
   public float GunCaliber { get; init; }
+  /// <summary>Where the turret turns; by default where the style puts it.</summary>
+  public Vector3? TurretAt { get; init; }
   public Color Paint { get; init; } = new(0.55f, 0.2f, 0.14f);
 
-  public bool IsTracked => Style == BodyStyle.Tank;
+  /// <summary>
+  /// Every wheel by hand. Then <see cref="Axles"/>, <see cref="SteeredAxles"/> and <see cref="Drive"/>
+  /// do not count. Null spreads the axles over the length.
+  /// </summary>
+  public IReadOnlyList<WheelPlacement>? Wheels { get; init; }
+  /// <summary>How far behind the vehicle's middle its weight is; by default in the middle of the wheels.</summary>
+  public float? BalanceZ { get; init; }
+  /// <summary>Hull made of blocks, instead of the one of the style.</summary>
+  public IReadOnlyList<PartSpec>? Parts { get; init; }
+  /// <summary>Seats by hand, instead of the ones of the style. The first is the first to be taken.</summary>
+  public IReadOnlyList<SeatSpec>? Seats { get; init; }
 
+  public bool IsTracked => Wheels is null ? Style == BodyStyle.Tank : Wheels.Any(w => w.Track);
+
+  /// <exception cref="ArgumentException">The wheels cannot carry or drive a vehicle; the message says why.</exception>
   public VehicleSpec Build() {
     var weight = Mass * 9.8f;
-    var wheels = IsTracked ? RoadWheels(weight) : Axled(weight);
-    var center = new Vector3(0f, Clearance + ((Height - Clearance) * (IsTracked ? 0.32f : 0.24f)), MeanZ(wheels));
+    var places = Layout();
+    var balance = BalanceZ ?? places.Average(w => w.Z);
+    var loads = Loads(places, weight, balance);
+    var center = new Vector3(0f, Clearance + ((Height - Clearance) * (IsTracked ? 0.32f : 0.24f)), balance);
+    var wheels = MakeWheels(places, loads);
+    var belts = IsTracked ? Belts(places, weight, SprocketRadius(places)) : Array.Empty<TrackSpec>();
+    // The presets are balanced by hand.
+    var safe = Wheels is null ? (Side: float.MaxValue, Along: float.MaxValue) : SafeAcceleration(places, center);
+    var braking = (wheels.Sum(w => w.BrakeTorque / w.Radius) + belts.Sum(t => t.BrakeTorque / t.SprocketRadius)) / Mass;
+    if (braking > safe.Along) {
+      var share = safe.Along / braking;
+      wheels = wheels.ConvertAll(w => w with { BrakeTorque = w.BrakeTorque * share });
+      belts = Array.ConvertAll(belts, t => t with { BrakeTorque = t.BrakeTorque * share });
+    }
     var inertia = BoxInertia(Mass, Width * 0.85f, (Height - Clearance) * 0.8f, Length * 0.8f);
+    var steersByTracks = IsTracked && !places.Any(w => w.Steer);
 
     var redline = RedlineRpm * MathF.Tau / 60f;
     var peakTorque = PowerKw * 1000f / (redline * 0.82f);
-    var radius = IsTracked ? SprocketRadius : WheelRadius;
+    var sprocket = SprocketRadius(places);
+    var radius = IsTracked ? sprocket : places.First(w => w.Drive).Radius!.Value;
     var top = redline * 0.96f / (TopSpeed / radius);
     var spread = MathF.Min(1.62f, MathF.Pow(IsTracked ? 9f : Mass > 5000f ? 8f : 4.6f, 1f / MathF.Max(1, Gears - 1)));
     var ratios = new float[Gears];
@@ -67,7 +118,7 @@ public sealed record Blueprint {
       ratios[gear] = top * MathF.Pow(spread, Gears - 1 - gear);
     }
 
-    var body = Bodywork.Of(this);
+    var body = Bodywork.Of(this, places);
     return new VehicleSpec {
       Name = Name,
       Mass = Mass,
@@ -75,7 +126,7 @@ public sealed record Blueprint {
       Inertia = inertia,
       DragArea = Width * Height * (Style is BodyStyle.Truck or BodyStyle.Armored or BodyStyle.Tank ? 0.75f : 0.42f),
       Wheels = wheels,
-      Tracks = IsTracked ? Belts(weight) : Array.Empty<TrackSpec>(),
+      Tracks = belts,
       Engine = new EngineSpec {
         PeakTorque = peakTorque,
         IdleRpm = MathF.Max(600f, RedlineRpm * 0.15f),
@@ -94,25 +145,74 @@ public sealed record Blueprint {
       Steering = new SteeringSpec {
         MaxAngle = Mathf.DegToRad(MaxSteerDegrees),
         Rate = Mass > 5000f ? 1.8f : 2.8f,
-        MaxLateral = (IsTracked ? 5f : 11f) * Grip,
-        TrackTorque = weight * SprocketRadius * 0.55f,
+        MaxLateral = MathF.Min((steersByTracks ? 5f : IsTracked ? 7f : 11f) * Grip, safe.Side),
+        TrackTorque = weight * sprocket * 0.55f,
       },
-      Seats = body.Seats,
+      Seats = Seats ?? body.Seats,
       Turrets = body.Turrets,
-      Parts = body.Parts,
+      Parts = Parts ?? body.Parts,
       Paint = Paint,
       Size = new Vector3(Width, Height, Length),
     };
   }
 
-  internal float SprocketRadius => WheelRadius * 0.85f;
+  /// <summary>Every single wheel, both sides, with nothing left out: left before right, front first.</summary>
+  internal List<WheelPlacement> Layout() {
+    var all = new List<WheelPlacement>();
+    foreach (var wheel in Wheels ?? Spread()) {
+      var full = wheel with {
+        Mirror = false,
+        Radius = wheel.Radius ?? WheelRadius, Width = wheel.Width ?? WheelWidth,
+        Sag = wheel.Sag ?? Sag, Travel = wheel.Travel ?? Travel,
+        Handbrake = wheel.Handbrake ?? !wheel.Steer,
+      };
+      if (wheel.Mirror && wheel.X != 0f) {
+        all.Add(full with { X = -MathF.Abs(wheel.X) });
+        all.Add(full with { X = MathF.Abs(wheel.X) });
+      }
+      else { all.Add(full); }
+    }
+    Check(all);
+    return [.. all.OrderBy(w => w.Z).ThenBy(w => w.X)];
+  }
 
-  private float RestHub => WheelRadius - Sag;
+  private void Check(List<WheelPlacement> all) {
+    foreach (var w in all) {
+      Need(w.Radius > 0.05f && w.Width > 0.02f, $"the wheel at x {w.X}, z {w.Z} needs a radius and a width.");
+      Need(w.Sag > 0f && w.Travel > w.Sag, $"the wheel at x {w.X}, z {w.Z} needs a travel longer than its sag.");
+      Need(!(w.Track && w.Steer), $"the wheel at x {w.X}, z {w.Z} runs in a track, so it cannot steer.");
+    }
+    Need(all.Count >= 3, "it needs three wheels to stand on.");
+    Need(all.Any(w => w.Drive || w.Track), "no wheel has \"drive\" or \"track\".");
+    var belt = all.Where(w => w.Track).ToList();
+    Need(belt.Count == 0 || (belt.Count(w => w.X < 0f) >= 2 && belt.Count(w => w.X > 0f) >= 2), "a track needs two wheels on each side.");
+    Need(belt.Count > 0 || all.Any(w => w.Steer), "no wheel has \"steer\".");
+  }
+
+  private void Need(bool ok, string otherwise) {
+    if (!ok) { throw new ArgumentException($"{Name}: {otherwise}"); }
+  }
+
+  private WheelPlacement[] Spread() {
+    var z = AxlePositions();
+    var wheels = new WheelPlacement[Axles];
+    for (var axle = 0; axle < Axles; axle++) {
+      wheels[axle] = new WheelPlacement {
+        X = (Width - WheelWidth) / 2f,
+        Z = z[axle],
+        Track = Style == BodyStyle.Tank,
+        Steer = Style != BodyStyle.Tank && axle < SteeredAxles,
+        Drive = Drive == DriveLayout.All || (Drive == DriveLayout.Front ? axle == 0 : axle >= (Axles > 2 ? 1 : Axles - 1)),
+        Handbrake = axle > 0 || Axles > 2,
+      };
+    }
+    return wheels;
+  }
 
   /// <summary>Where the axles are along the vehicle, front first.</summary>
-  internal float[] AxlePositions() {
+  private float[] AxlePositions() {
     var z = new float[Axles];
-    if (IsTracked) {
+    if (Style == BodyStyle.Tank) {
       var run = Length * 0.68f;
       for (var i = 0; i < Axles; i++) {
         z[i] = (run * i / MathF.Max(1, Axles - 1)) - (run / 2f);
@@ -136,103 +236,135 @@ public sealed record Blueprint {
     return z;
   }
 
-  private List<WheelSpec> Axled(float weight) {
-    var axles = AxlePositions();
-    var load = weight / (Axles * 2);
-    var spring = load / Sag;
-    var damping = 2f * Damping * MathF.Sqrt(spring * load / 9.8f);
-    var most = Grip * load * WheelRadius;
-    var wheels = new List<WheelSpec>();
-    for (var axle = 0; axle < Axles; axle++) {
-      var steered = axle < SteeredAxles;
-      var driven = Drive == DriveLayout.All
-        || (Drive == DriveLayout.Front ? axle == 0 : axle >= (Axles > 2 ? 1 : Axles - 1));
-      for (var side = -1; side <= 1; side += 2) {
-        wheels.Add(new WheelSpec {
-          Mount = new Vector3(side * (Width - WheelWidth) / 2f, RestHub, axles[axle]),
-          Radius = WheelRadius,
-          Width = WheelWidth,
-          Travel = Travel,
-          Spring = spring,
-          Bump = damping * 0.8f,
-          Rebound = damping * 1.2f,
-          RestLoad = load,
-          Inertia = 0.5f * WheelMass * WheelRadius * WheelRadius * 1.3f,
-          Grip = Grip,
-          Relaxation = WheelRadius * 0.9f,
-          Steered = steered,
-          Driven = driven,
-          // The front brakes harder, since braking shifts the weight there.
-          BrakeTorque = most * (axle == 0 ? 1.25f : 0.85f),
-          HandbrakeTorque = axle == 0 && Axles == 2 ? 0f : most * 1.6f,
-          Partner = (axle * 2) + (side < 0 ? 1 : 0),
-          AntiRoll = spring * (axle == 0 ? 0.55f : 0.3f),
-        });
-      }
+  /// <summary>
+  /// What each wheel carries at rest. The load changes evenly along and across the vehicle, just so
+  /// that it balances; springs chosen for these loads make it stand level.
+  /// </summary>
+  private float[] Loads(List<WheelPlacement> wheels, float weight, float balance) {
+    // Load = a + b·x + c·z, with sum = weight and no torque around the center of mass.
+    float n = wheels.Count, x = 0f, z = 0f, xx = 0f, xz = 0f, zz = 0f;
+    foreach (var w in wheels) {
+      var dz = w.Z - balance;
+      x += w.X;
+      z += dz;
+      xx += w.X * w.X;
+      xz += w.X * dz;
+      zz += dz * dz;
     }
-    return wheels;
+    var sums = new Basis(new Vector3(n, x, z), new Vector3(x, xx, xz), new Vector3(z, xz, zz));
+    Need(MathF.Abs(sums.Determinant()) > 1e-3f, "its wheels are in one line, so it would fall over.");
+    var fit = sums.Inverse() * new Vector3(weight, 0f, 0f);
+    var loads = new float[wheels.Count];
+    for (var i = 0; i < loads.Length; i++) {
+      loads[i] = fit.X + (fit.Y * wheels[i].X) + (fit.Z * (wheels[i].Z - balance));
+      Need(loads[i] > weight * 0.01f, $"the wheel at x {wheels[i].X}, z {wheels[i].Z} would carry nothing. Move the wheels or \"balanceZ\" (now {balance:0.##}).");
+    }
+    return loads;
   }
 
-  private float WheelMass => 260f * WheelRadius * WheelRadius * WheelWidth * 1.9f;
+  /// <summary>
+  /// How hard it may corner and brake, m/s², without falling over. A narrow, short or high vehicle, or
+  /// one on three wheels, would do so before its tires slide.
+  /// </summary>
+  private static (float Side, float Along) SafeAcceleration(List<WheelPlacement> wheels, Vector3 center) {
+    var (side, along) = (float.MaxValue, float.MaxValue);
+    foreach (var a in wheels) {
+      foreach (var b in wheels) {
+        // Lines between two wheels with all others on the same side: those it can tip over.
+        var (dx, dz) = (b.X - a.X, b.Z - a.Z);
+        var length = MathF.Sqrt((dx * dx) + (dz * dz));
+        if (length < 0.05f || wheels.Any(w => (dz * (w.X - a.X)) - (dx * (w.Z - a.Z)) < -0.001f)) { continue; }
+        var (nx, nz) = (MathF.Abs(dz) / length, MathF.Abs(dx) / length);
+        var most = 9.8f * ((dz * -a.X) - (dx * (center.Z - a.Z))) / length / center.Y;
+        // Cornering and braking both push it over a slanted line, so they share what it bears.
+        var slanted = nx > 0.1f && nz > 0.1f;
+        if (nx > 0.1f) { side = MathF.Min(side, (slanted ? 0.5f : 0.75f) * most / nx); }
+        if (nz > 0.1f) { along = MathF.Min(along, (slanted ? 0.3f : 0.75f) * most / nz); }
+      }
+    }
+    return (side, along);
+  }
 
-  private List<WheelSpec> RoadWheels(float weight) {
-    var z = AxlePositions();
-    var load = weight / (Axles * 2);
-    var spring = load / Sag;
-    var damping = 2f * Damping * MathF.Sqrt(spring * load / 9.8f);
+  private List<WheelSpec> MakeWheels(List<WheelPlacement> places, float[] loads) {
+    var front = places.Where(w => !w.Track).Select(w => w.Z).DefaultIfEmpty(0f).Min();
     var wheels = new List<WheelSpec>();
-    for (var side = 0; side < 2; side++) {
-      for (var i = 0; i < Axles; i++) {
-        wheels.Add(new WheelSpec {
-          Mount = new Vector3((side == 0 ? -1f : 1f) * (Width - WheelWidth) / 2f, RestHub, z[i]),
-          Radius = WheelRadius,
-          Width = WheelWidth,
-          Travel = Travel,
-          Spring = spring,
-          // The outer road wheels carry the dampers, which keeps the hull from pitching.
-          Bump = damping * (i == 0 || i == Axles - 1 ? 1.5f : 0.6f),
-          Rebound = damping * (i == 0 || i == Axles - 1 ? 1.5f : 0.6f),
-          RestLoad = load,
-          Grip = Grip,
+    for (var i = 0; i < places.Count; i++) {
+      var w = places[i];
+      var (radius, width, load) = (w.Radius!.Value, w.Width!.Value, loads[i]);
+      var spring = load / w.Sag!.Value;
+      var damping = 2f * Damping * MathF.Sqrt(spring * load / 9.8f);
+      var common = new WheelSpec {
+        Mount = new Vector3(w.X, radius - w.Sag.Value, w.Z),
+        Radius = radius,
+        Width = width,
+        Travel = w.Travel!.Value,
+        Spring = spring,
+        Bump = damping * 0.8f,
+        Rebound = damping * 1.2f,
+        RestLoad = load,
+        Grip = Grip,
+      };
+      if (w.Track) {
+        // The outer road wheels carry the dampers, which keeps the hull from pitching.
+        var outer = !places.Any(o => o.Track && o.Z < w.Z) || !places.Any(o => o.Track && o.Z > w.Z);
+        wheels.Add(common with {
+          Bump = damping * (outer ? 1.5f : 0.6f),
+          Rebound = damping * (outer ? 1.5f : 0.6f),
           SideGrip = 0.62f,
           Relaxation = 0.8f,
           PeakSlip = 0.12f,
-          Track = side,
+          Track = w.X < 0f ? 0 : 1,
           // The wheels are close together; the next one finds what this one misses.
           Rays = 1,
         });
+        continue;
       }
+      var most = Grip * load * radius;
+      var mass = 260f * radius * radius * width * 1.9f;
+      wheels.Add(common with {
+        Inertia = 0.5f * mass * radius * radius * 1.3f,
+        Relaxation = radius * 0.9f,
+        Steered = w.Steer,
+        Driven = w.Drive,
+        // The front brakes harder, since braking shifts the weight there.
+        BrakeTorque = w.Brake ? most * (w.Z <= front ? 1.25f : 0.85f) : 0f,
+        HandbrakeTorque = w.Handbrake!.Value ? most * 1.6f : 0f,
+        Partner = places.FindIndex(o => !o.Track && o.X == -w.X && o.Z == w.Z && o.X != 0f),
+        AntiRoll = spring * (w.Z <= front ? 0.55f : 0.3f),
+      });
     }
     return wheels;
   }
 
-  private TrackSpec[] Belts(float weight) {
+  private static float SprocketRadius(List<WheelPlacement> places) =>
+    0.85f * (places.Find(w => w.Track)?.Radius ?? 0.5f);
+
+  private TrackSpec[] Belts(List<WheelPlacement> places, float weight, float sprocket) {
     var belts = new TrackSpec[2];
+    var run = places.Where(w => w.Track).ToList();
+    var (front, back) = ((-Length * 0.5f) + (sprocket * 1.15f), (Length * 0.5f) - (sprocket * 1.15f));
     var hub = Clearance + ((Height - Clearance) * 0.28f);
+    if (Wheels is not null) {
+      // Just past the outer wheels, and above them.
+      var reach = run[0].Radius!.Value + (sprocket * 1.1f);
+      (front, back) = (run.Min(w => w.Z) - reach, run.Max(w => w.Z) + reach);
+      hub = MathF.Max(run[0].Radius!.Value * 2.1f, sprocket + 0.25f);
+    }
     var beltMass = Mass * 0.045f;
     for (var side = 0; side < 2; side++) {
-      var x = (side == 0 ? -1f : 1f) * (Width - WheelWidth) / 2f;
+      var wheel = run.First(w => w.X < 0f == (side == 0));
       belts[side] = new TrackSpec {
-        X = x,
-        Width = WheelWidth,
-        SprocketRadius = SprocketRadius,
-        Sprocket = new Vector3(x, hub, (Length * 0.5f) - (SprocketRadius * 1.15f)),
-        IdlerRadius = SprocketRadius * 0.95f,
-        Idler = new Vector3(x, hub, (-Length * 0.5f) + (SprocketRadius * 1.15f)),
-        Inertia = beltMass * SprocketRadius * SprocketRadius,
-        BrakeTorque = weight * 0.5f * Grip * SprocketRadius,
+        X = wheel.X,
+        Width = wheel.Width!.Value,
+        SprocketRadius = sprocket,
+        Sprocket = new Vector3(wheel.X, hub, back),
+        IdlerRadius = sprocket * 0.95f,
+        Idler = new Vector3(wheel.X, hub, front),
+        Inertia = beltMass * sprocket * sprocket,
+        BrakeTorque = weight * 0.5f * Grip * sprocket,
       };
     }
     return belts;
-  }
-
-  private static float MeanZ(List<WheelSpec> wheels) {
-    // Above the mean of the axles, so that every spring carries the same load.
-    var sum = 0f;
-    foreach (var wheel in wheels) {
-      sum += wheel.Mount.Z;
-    }
-    return sum / wheels.Count;
   }
 
   private static Vector3 BoxInertia(float mass, float x, float y, float z) => new(
