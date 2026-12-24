@@ -105,11 +105,14 @@ public sealed class VehicleSim {
   // A spinner is anything that turns as one: a wheel, or a belt with all its road wheels.
   private readonly int[] _spinnerOf;
   private readonly float[] _radius, _inertia, _brakeTorque, _handbrakeTorque, _speed, _torque, _tireTorque, _stiffness, _hold;
-  private readonly bool[] _driven;
+  private readonly bool[] _drives, _driven;
+  /// <summary>Tracks that came off and wheels without a tire: how far they sink, m, or 0.</summary>
+  private readonly float[] _sunk;
+  private VehicleDamage _damage;
   /// <summary>Radius relative to the first driven spinner, so that all of them ask for one road speed.</summary>
   private readonly float[] _scale;
   private readonly bool _steersByTracks;
-  private readonly int _drivenCount;
+  private int _drivenCount;
   private readonly float _steerReference, _wheelbase, _trackGauge;
   private readonly float[] _force;
   /// <summary>How fast the ground goes by under each spinner, m/s, at how much slip it grips best, and how many wheels say so.</summary>
@@ -148,7 +151,9 @@ public sealed class VehicleSim {
     _ground = new float[spinners];
     _best = new float[spinners];
     _touching = new int[spinners];
+    _drives = new bool[spinners];
     _driven = new bool[spinners];
+    _sunk = new float[count];
     _scale = new float[spinners];
 
     for (var t = 0; t < spec.Tracks.Count; t++) {
@@ -157,7 +162,7 @@ public sealed class VehicleSim {
       _inertia[t] = track.Inertia;
       _brakeTorque[t] = track.BrakeTorque;
       _handbrakeTorque[t] = track.BrakeTorque;
-      _driven[t] = true;
+      _drives[t] = true;
     }
     var next = spec.Tracks.Count;
     float fixedSum = 0f, all = 0f;
@@ -176,12 +181,10 @@ public sealed class VehicleSim {
       _inertia[next] = wheel.Inertia;
       _brakeTorque[next] = wheel.BrakeTorque;
       _handbrakeTorque[next] = wheel.HandbrakeTorque;
-      _driven[next] = wheel.Driven;
+      _drives[next] = wheel.Driven;
       next++;
     }
-    foreach (var driven in _driven) {
-      _drivenCount += driven ? 1 : 0;
-    }
+    TakeDamage();
     _steerReference = unsteered > 0 ? fixedSum / unsteered : all / Math.Max(1, count);
     _wheelbase = 0.5f;
     foreach (var wheel in spec.Wheels) {
@@ -195,6 +198,31 @@ public sealed class VehicleSim {
     _trackGauge = spec.Tracks.Count == 2 ? MathF.Abs(spec.Tracks[0].X - spec.Tracks[1].X) : 1f;
     Reset();
   }
+
+  /// <summary>Without its engine it only rolls, a track that came off neither pulls nor brakes, and a bare rim hardly grips.</summary>
+  public VehicleDamage Damage {
+    get => _damage;
+    set {
+      _damage = value;
+      TakeDamage();
+    }
+  }
+
+  private void TakeDamage() {
+    _drivenCount = 0;
+    for (var s = 0; s < _drives.Length; s++) {
+      _driven[s] = _drives[s] && (s >= Spec.Tracks.Count || (_damage.Tracks & (1 << s)) == 0);
+      _drivenCount += _driven[s] ? 1 : 0;
+    }
+    for (var i = 0; i < _sunk.Length; i++) {
+      var wheel = Spec.Wheels[i];
+      _sunk[i] = wheel.Track >= 0
+        ? (_damage.Tracks & (1 << wheel.Track)) != 0 ? VehicleModel.BeltThickness : 0f
+        : (_damage.Wheels & (1u << i)) != 0 ? wheel.Radius * (1f - MeshKit.BareRadius) : 0f;
+    }
+  }
+
+  private bool Runs => !_damage.Engine && !_damage.Wreck;
 
   public float EngineRpm => Drive.EngineSpeed * RpmPerRad;
 
@@ -259,6 +287,11 @@ public sealed class VehicleSim {
     var course = body.Velocity - (up * body.Velocity.Dot(up));
     AimWheels(speed, course.Length(), body.Velocity.Dot(body.Rotation.X), -body.Spin.Dot(up), dt);
     LoadSpinners();
+    for (var i = 0; i < _sunk.Length; i++) {
+      if (_sunk[i] == 0f || !Contacts[i].Touching) { continue; }
+      Contacts[i].Compression -= _sunk[i];
+      Contacts[i].Touching = Contacts[i].Compression > 0f;
+    }
     SmoothSteps(MathF.Abs(speed), dt);
 
     var inverseMass = 1f / Spec.Mass;
@@ -440,7 +473,7 @@ public sealed class VehicleSim {
 
   private float DrivenRadius() {
     for (var s = 0; s < _driven.Length; s++) {
-      if (_driven[s]) { return _radius[s]; }
+      if (_drives[s]) { return _radius[s]; }
     }
     return 1f;
   }
@@ -500,8 +533,9 @@ public sealed class VehicleSim {
     var rpm = EngineRpm;
     // The idle governor opens the throttle by itself.
     var governed = MathF.Max(throttle, Math.Clamp((engine.IdleRpm - rpm) / (engine.IdleRpm * 0.2f), 0f, 1f));
-    Load = Drive.ShiftLeft > 0f ? 0f : throttle;
-    var torque = (governed * engine.TorqueAt(rpm)) - ((1f - governed) * engine.Friction * rpm / engine.RedlineRpm);
+    if (!Runs) { governed = 0f; }
+    Load = Drive.ShiftLeft > 0f || !Runs ? 0f : throttle;
+    var torque = (governed * engine.TorqueAt(rpm)) - ((1f - governed) * engine.Friction * ((rpm / engine.RedlineRpm) + (Runs ? 0f : 0.2f)));
 
     float mean = 0f, inertia = 0f;
     for (var s = 0; s < _speed.Length; s++) {
@@ -512,7 +546,7 @@ public sealed class VehicleSim {
 
     var ratio = Drive.Gear switch { 0 => 0f, < 0 => -box.Reverse, _ => box.Forward[Drive.Gear - 1] };
     var clutch = 0f;
-    if (ratio != 0f && Drive.ShiftLeft <= 0f) {
+    if (ratio != 0f && Drive.ShiftLeft <= 0f && _drivenCount > 0) {
       // It bites as the engine picks up speed, so the engine never stalls.
       var bite = Math.Clamp((rpm - (engine.IdleRpm * 1.05f)) / (engine.IdleRpm * 0.8f), 0f, 1f);
       var capacity = box.ClutchTorque * bite;
@@ -521,6 +555,7 @@ public sealed class VehicleSim {
     }
     Drive.EngineSpeed = MathF.Max(0f, Drive.EngineSpeed + ((torque - clutch) * h / engine.Inertia));
 
+    if (_drivenCount == 0) { return; }
     var share = clutch * ratio * (clutch * ratio * mean >= 0f ? box.Efficiency : 1f) / _drivenCount;
     for (var s = 0; s < _speed.Length; s++) {
       if (!_driven[s]) { continue; }
@@ -532,7 +567,7 @@ public sealed class VehicleSim {
   }
 
   private void SteerTracks(float speed, float course, float turning) {
-    if (!_steersByTracks) { return; }
+    if (!_steersByTracks || !Runs) { return; }
     // A steering gear that makes one belt faster by as much as it slows the other.
     var yaw = Drive.Steer * MaxCurvature(course) * MathF.Max(course, 0.5f);
     var backward = Drive.Gear < 0 && speed < 0.3f ? -1f : 1f;
@@ -543,9 +578,10 @@ public sealed class VehicleSim {
     var wanted = ((yaw * backward * 1.5f) + correction) * _trackGauge / _radius[left];
     var error = wanted - (_speed[left] - _speed[right]);
     var most = Spec.Steering.TrackTorque;
-    var torque = Math.Clamp(error * most * 0.6f, -most, most);
-    _torque[left] += torque;
-    _torque[right] -= torque;
+    // With one belt gone there is no difference left to steer by: it goes where the other one pulls.
+    var torque = _drivenCount < 2 ? Drive.Steer * backward * most * 0.5f : Math.Clamp(error * most * 0.6f, -most, most);
+    if (_driven[left]) { _torque[left] += torque; }
+    if (_driven[right]) { _torque[right] -= torque; }
   }
 
   private Vector3 Heading(int i, Vector3 up, Vector3 ahead, Vector3 normal) {
@@ -602,6 +638,7 @@ public sealed class VehicleSim {
     var relative = load / spec.RestLoad;
     var peak = spec.PeakSlip * surface.Softness * spec.Relaxation;
     var grip = spec.Grip * surface.GripFor(spec.Tread) * Math.Clamp(1.1f - (0.1f * relative), 0.7f, 1.1f);
+    if (_sunk[i] > 0f) { grip *= 0.6f; }
     var decay = 1f / (1f + (MathF.Abs(belt) * h / spec.Relaxation));
     var bendLong = (wheel.BendLong + (slipLong * h)) * decay;
     var bendSide = (wheel.BendSide + (slipSide * h)) * decay;
@@ -644,7 +681,7 @@ public sealed class VehicleSim {
     torque += arm.Cross(push);
 
     // Rolling resistance works as a small brake.
-    _force[i] = surface.Rolling * load * _radius[s];
+    _force[i] = (surface.Rolling + (_sunk[i] == 0f ? 0f : spec.Track >= 0 ? 0.16f : 0.07f)) * load * _radius[s];
 
     report.Touching = true;
     report.SlipSpeed = sliding ? slipSpeed : 0f;
@@ -665,6 +702,7 @@ public sealed class VehicleSim {
     for (var s = 0; s < _speed.Length; s++) {
       _hold[s] = _speed[s];
       var resistance = MathF.Max(brake * _brakeTorque[s] * Release(s), handbrake ? _handbrakeTorque[s] : 0f);
+      if (_drives[s] && !_driven[s]) { resistance = 0f; }
       for (var i = 0; i < Wheels.Length; i++) {
         if (_spinnerOf[i] == s && Contacts[i].Touching) { resistance += _force[i]; }
       }

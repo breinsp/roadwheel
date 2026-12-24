@@ -21,6 +21,12 @@ public static class ConfigTests {
     tests.Add("config", "Every preset survives being written and read", RoundTrip);
     tests.Add("config", "A wrong file says what is wrong", Wrong);
     tests.Add("config", "Rear wheels steer the other way", RearSteer);
+    tests.Add("config", "Parts are mirrored, repeated, turned and painted", PartsUnfold);
+    tests.Add("config", "Every file survives being written and read", FilesRoundTrip);
+    tests.Add("config", "Real vehicles have their real size", RealSizes);
+    tests.Add("config", "Cars and trucks after real ones have their size", RealCarSizes);
+    tests.Add("config", "Windows are see-through, and what is hidden still collides", Windows);
+    tests.Add("config", "A seat says how somebody is in it", Seats);
   }
 
   private static void Drives(Blueprint blueprint) {
@@ -40,7 +46,9 @@ public static class ConfigTests {
     Check(bench.Speed > 4f, $"{bench.Speed} m/s after 6 s");
     // As rough as it gets: full steering at full speed, and full brakes in the bend.
     Run(2f, _ => new VehicleInput(1f, 1f));
-    Run(10f, _ => new VehicleInput(0f, 1f, 1f));
+    Run(8f, _ => new VehicleInput(0f, 1f, 1f));
+    // With tracks alone it goes on turning on the spot for as long as the steering is held.
+    Run(2f, _ => new VehicleInput(0f, blueprint.IsTracked && !spec.Wheels.Any(w => w.Steered) ? 0f : 1f, 1f));
     Check(least > 0.9f, $"leaned {Mathf.RadToDeg(MathF.Acos(least)):0}°");
     Check(bench.Body.Velocity.Length() < 0.02f, $"still moves at {bench.Body.Velocity.Length()} m/s");
     turned = 0f;
@@ -115,6 +123,9 @@ public static class ConfigTests {
       ("""{ "style": "van", "wheels": [{ "x": 1, "z": -1, "steer": true }, { "x": 1, "z": 1 }] }""", "drive"),
       ("""{ "style": "van", "wheels": [{ "x": 1, "z": -1 }, { "x": 1, "z": 1, "drive": true }] }""", "steer"),
       ("""{ "style": "van", "wheels": [{ "x": 1, "z": 0, "steer": true, "drive": true }, { "x": 0.5, "z": 0 }] }""", "one line"),
+      ("""{ "style": "van", "details": [{ "center": [0, 1, 0], "size": [1, 1, 1], "outline": [[0, 0], [1, 0]] }] }""", "outline"),
+      ("""{ "style": "van", "details": [{ "center": [0, 1, 0], "size": [1, 1, 1], "outline": [[-1, -1], [1, -1], [0, 0], [1, 1], [-1, 1]] }] }""", "convex"),
+      ("""{ "style": "van", "details": [{ "center": [0, 1, 0], "size": [1, 1, 1], "round": 2 }] }""", "sides"),
       ("""{ "style": "van", "balanceZ": 3, "wheels": [{ "x": 1, "z": -1, "steer": true, "drive": true }, { "x": 1, "z": 1 }] }""", "balanceZ"),
     }) {
       var message = "";
@@ -122,6 +133,80 @@ public static class ConfigTests {
       catch (FormatException e) { message = e.Message; }
       Check(message.Contains(part, StringComparison.Ordinal), $"{json} says \"{message}\", without \"{part}\"");
     }
+  }
+
+  private static void PartsUnfold() {
+    var spec = VehicleConfig.Parse("""
+      { "style": "van", "paint": "#ff0000", "parts": [
+        { "center": [1, 2, 3], "size": [0.2, 0.4, 0.6], "turn": [10, 20, 30], "mirror": true, "repeat": 2, "step": [0, 0, 1] },
+        { "center": [0, 1, 0], "size": [0, 2, 0], "turn": [0, 0, 90], "color": "#00ff00", "outline": [[0, -3], [0.5, 0], [0, 3]] },
+        { "center": [0, 1, 0], "size": [1, 2, 1], "round": 8, "top": [0.5, 0.5], "color": "paint" } ] }
+      """).Build();
+    var parts = spec.Parts;
+    Check(parts.Count == 6, $"{parts.Count} parts");
+    Check(parts[0].Color.IsEqualApprox(new Color(1f, 0f, 0f)) && parts[5].Color.IsEqualApprox(new Color(1f, 0f, 0f)) && parts[4].Color.G > 0.99f, "the paint is wrong");
+    Check(parts[2].Center == new Vector3(1f, 2f, 4f) && parts[3].Center == new Vector3(-1f, 2f, 4f), $"at {parts[2].Center} and {parts[3].Center}");
+    var (right, left) = (MeshKit.Corners(parts[0]), MeshKit.Corners(parts[1]));
+    Check(right.All(r => left.Any(l => l.DistanceTo(r * new Vector3(-1f, 1f, 1f)) < 1e-4f)), "the left one is not a mirror image");
+    // An outline turned on its side is a side view: its first number is up, and "size" y the width.
+    var side = MeshKit.Corners(parts[4]);
+    Check(MathF.Abs(side.Max(c => c.Y) - 1.5f) < 1e-4f && MathF.Abs(side.Max(c => c.X) - 1f) < 1e-4f && MathF.Abs(side.Max(c => c.Z) - 3f) < 1e-4f, "the side view lies wrong");
+    Check(MeshKit.Corners(parts[5]).Length == 16, "eight sides have sixteen corners");
+  }
+
+  private static void FilesRoundTrip() {
+    foreach (var file in DirAccess.GetFilesAt("res://demo/vehicles").Where(f => f.EndsWith(".json"))) {
+      var text = VehicleConfig.Write(VehicleConfig.Load($"res://demo/vehicles/{file}"));
+      Check(VehicleConfig.Write(VehicleConfig.Parse(text)) == text, $"{file} changes when it is written and read");
+    }
+  }
+
+  private static void RealSizes() {
+    foreach (var (file, length, width, height, muzzle) in new[] { ("m1a1", 7.92f, 3.66f, 2.44f, 9.83f), ("lav-25", 6.39f, 2.5f, 2.69f, 0f) }) {
+      var spec = VehicleConfig.Load($"res://demo/vehicles/{file}.json").Build();
+      var hull = spec.Parts.SelectMany(MeshKit.Corners).ToArray();
+      var roof = spec.Turrets[0].Pivot.Y + spec.Turrets[0].Parts.Where(p => p.Solid).SelectMany(MeshKit.Corners).Max(c => c.Y);
+      var (l, w) = (hull.Max(c => c.Z) - hull.Min(c => c.Z), hull.Max(c => c.X) - hull.Min(c => c.X));
+      Check(MathF.Abs(l - length) < 0.12f && MathF.Abs(w - width) < 0.12f, $"{file} is {l:0.00} m long and {w:0.00} m wide");
+      Check(roof <= height + 0.02f && roof > height - 0.3f, $"the roof of {file} is {roof:0.00} m high");
+      if (muzzle > 0f) {
+        var gun = spec.Turrets[0];
+        var forward = hull.Max(c => c.Z) - (gun.Pivot.Z + gun.Trunnion.Z - gun.BarrelLength);
+        Check(MathF.Abs(forward - muzzle) < 0.12f, $"{file} is {forward:0.00} m long with its gun");
+      }
+    }
+  }
+
+  private static void RealCarSizes() {
+    foreach (var (file, length, width, height) in new[] {
+      ("pickup", 5.33f, 1.86f, 1.82f), ("desert-buggy", 4.08f, 2.11f, 2.01f), ("humvee", 4.84f, 2.16f, 1.83f), ("ambulance", 5.16f, 2.16f, 2.59f), ("m925", 8.43f, 2.48f, 3.07f),
+    }) {
+      // Without mirrors, antennas and stowage.
+      var hull = VehicleConfig.Load($"res://demo/vehicles/{file}.json").Build().Parts.Where(p => !p.Loose).SelectMany(MeshKit.Corners).ToArray();
+      var size = hull.Aggregate((a, b) => a.Max(b)) - hull.Aggregate((a, b) => a.Min(b));
+      Check(MathF.Abs(size.X - width) < 0.12f && MathF.Abs(size.Z - length) < 0.12f, $"{file} is {size.Z:0.00} m long and {size.X:0.00} m wide");
+      Check(MathF.Abs(hull.Max(c => c.Y) - height) < 0.1f, $"the roof of {file} is {hull.Max(c => c.Y):0.00} m high");
+    }
+  }
+
+  private static void Seats() {
+    var humvee = VehicleConfig.Parse(VehicleConfig.Write(VehicleConfig.Load("res://demo/vehicles/humvee.json"))).Build();
+    Check(humvee.Seats[0] is { Pose: SeatPose.Sitting, Hands: not null } && humvee.Seats[1].Pose == SeatPose.Standing, "the driver sits at a wheel, the gunner stands");
+    Check(VehicleConfig.Load("res://demo/vehicles/m925.json").Build().Seats[^1].Facing == 90f, "the bench on the right looks to the left");
+    Check(VehicleConfig.Load("res://demo/vehicles/m1a1.json").Build().Seats.All(s => s.Pose == SeatPose.Inside), "nobody sees the crew of a tank");
+  }
+
+  private static void Windows() {
+    var text = VehicleConfig.Write(VehicleConfig.Load("res://demo/vehicles/humvee.json"));
+    var humvee = Vehicle.Create(VehicleConfig.Parse(text).Build(), effects: false);
+    var mesh = (ArrayMesh)humvee.Model!.GetNode<MeshInstance3D>("Hull").Mesh;
+    var clear = Enumerable.Range(0, mesh.GetSurfaceCount())
+      .Count(i => ((StandardMaterial3D)mesh.SurfaceGetMaterial(i)).Transparency == BaseMaterial3D.TransparencyEnum.Alpha);
+    Check(clear == 1, $"{clear} surfaces of {mesh.GetSurfaceCount()} are see-through");
+    var solid = humvee.Spec.Parts.Count(p => p.Solid) + humvee.Spec.Turrets[0].Parts.Count(p => p.Solid);
+    var shapes = humvee.GetChildren().OfType<CollisionShape3D>().Count();
+    Check(humvee.Spec.Parts.Any(p => p.Hidden) && shapes == solid, $"{shapes} shapes for {solid} solid parts");
+    humvee.Free();
   }
 
   private static void RearSteer() {

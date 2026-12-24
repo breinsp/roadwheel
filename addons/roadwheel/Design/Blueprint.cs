@@ -31,6 +31,35 @@ public sealed record WheelPlacement {
   public float? Travel { get; init; }
 }
 
+/// <summary>Where the ends of a track are. What is left out follows from the road wheels.</summary>
+public sealed record TrackPlacement {
+  /// <summary>The front wheel's [z, y], m.</summary>
+  public Vector2? Idler { get; init; }
+  /// <summary>The [z, y] of the wheel that drives it, m.</summary>
+  public Vector2? Sprocket { get; init; }
+  /// <summary>Of both, with the belt, m.</summary>
+  public float? Radius { get; init; }
+}
+
+/// <summary>A turret by hand. What is left out comes from the style and the caliber.</summary>
+public sealed record TurretPlacement {
+  /// <summary>Where the gun tilts, from the middle of the turret's ring, m.</summary>
+  public Vector3? Gun { get; init; }
+  /// <summary>From there to the muzzle, m.</summary>
+  public float? BarrelLength { get; init; }
+  public float? BarrelRadius { get; init; }
+  /// <summary>Seconds between shots.</summary>
+  public float? Reload { get; init; }
+  /// <summary>Degrees per second, to the side and up.</summary>
+  public Vector2? Rate { get; init; }
+  /// <summary>Lowest and highest angle of the gun, degrees.</summary>
+  public Vector2? Pitch { get; init; }
+  /// <summary>From the middle of its ring.</summary>
+  public IReadOnlyList<PartSpec>? Parts { get; init; }
+  /// <summary>What tilts with the gun, from where it tilts, instead of a plain barrel.</summary>
+  public IReadOnlyList<PartSpec>? GunParts { get; init; }
+}
+
 /// <summary>
 /// A vehicle in the few numbers a person would give. <see cref="Build"/> works out the rest the way
 /// an engineer would: springs from the load and how soft the ride should be, gears from the top
@@ -93,8 +122,14 @@ public sealed record Blueprint {
   public IReadOnlyList<WheelPlacement>? Wheels { get; init; }
   /// <summary>How far behind the vehicle's middle its weight is; by default in the middle of the wheels.</summary>
   public float? BalanceZ { get; init; }
-  /// <summary>Hull made of blocks, instead of the one of the style.</summary>
+  /// <summary>Hull made of parts, instead of the one of the style.</summary>
   public IReadOnlyList<PartSpec>? Parts { get; init; }
+  /// <summary>Parts on top of the hull, whichever it is.</summary>
+  public IReadOnlyList<PartSpec>? Details { get; init; }
+  public TurretPlacement? Turret { get; init; }
+  public TrackPlacement? Track { get; init; }
+  /// <summary>Of the wheels, inside the tires; bare metal by default.</summary>
+  public Color? Rims { get; init; }
   /// <summary>Seats by hand, instead of the ones of the style. The first is the first to be taken.</summary>
   public IReadOnlyList<SeatSpec>? Seats { get; init; }
 
@@ -176,13 +211,34 @@ public sealed record Blueprint {
         TrackTorque = weight * sprocket * 0.8f,
       },
       Seats = Seats ?? body.Seats,
-      Turrets = body.Turrets,
-      Parts = Parts ?? body.Parts,
+      Turrets = body.Turrets.ConvertAll(t => t with { Parts = Whole(t.Parts), GunParts = Whole(t.GunParts) }),
+      Parts = Whole((Parts ?? body.Parts).Concat(Details ?? [])),
       Exhausts = Exhausts ?? body.Exhausts,
       EngineAt = EngineAt ?? body.EngineAt,
       Paint = Paint,
+      Rims = Rims ?? new Color(0.46f, 0.46f, 0.44f),
       Size = new Vector3(Width, Height, Length),
     };
+  }
+
+  private List<PartSpec> Whole(IEnumerable<PartSpec> parts) {
+    foreach (var part in parts) {
+      Need(part.Outline is null || (part.Outline.Count is >= 3 and <= 32 && IsConvex(part.Outline)), $"the outline of the part at {part.Center} is not convex, or has too few or too many corners.");
+      Need(part.Round is 0 or (>= 3 and <= 32), $"the part at {part.Center} cannot have {part.Round} sides.");
+      Need(part.Repeat is >= 1 and <= 100, $"the part at {part.Center} cannot be there {part.Repeat} times.");
+    }
+    return PartSpec.Expand(parts, Paint);
+  }
+
+  private static bool IsConvex(IReadOnlyList<Vector2> outline) {
+    var (left, right) = (false, false);
+    for (var i = 0; i < outline.Count; i++) {
+      var (a, b, c) = (outline[i], outline[(i + 1) % outline.Count], outline[(i + 2) % outline.Count]);
+      var bend = (b - a).Cross(c - b);
+      left |= bend > 1e-5f;
+      right |= bend < -1e-5f;
+    }
+    return left != right;
   }
 
   /// <summary>Every single wheel, both sides, with nothing left out: left before right, front first.</summary>
@@ -364,8 +420,8 @@ public sealed record Blueprint {
     return wheels;
   }
 
-  private static float SprocketRadius(List<WheelPlacement> places) =>
-    0.85f * (places.Find(w => w.Track)?.Radius ?? 0.5f);
+  private float SprocketRadius(List<WheelPlacement> places) =>
+    Track?.Radius ?? 0.85f * (places.Find(w => w.Track)?.Radius ?? 0.5f);
 
   private TrackSpec[] Belts(List<WheelPlacement> places, float weight, float sprocket) {
     var belts = new TrackSpec[2];
@@ -385,9 +441,9 @@ public sealed record Blueprint {
         X = wheel.X,
         Width = wheel.Width!.Value,
         SprocketRadius = sprocket,
-        Sprocket = new Vector3(wheel.X, hub, back),
-        IdlerRadius = sprocket * 0.95f,
-        Idler = new Vector3(wheel.X, hub, front),
+        Sprocket = Track?.Sprocket is { } s ? new Vector3(wheel.X, s.Y, s.X) : new Vector3(wheel.X, hub, back),
+        IdlerRadius = Track?.Radius ?? (sprocket * 0.95f),
+        Idler = Track?.Idler is { } i ? new Vector3(wheel.X, i.Y, i.X) : new Vector3(wheel.X, hub, front),
         Inertia = beltMass * sprocket * sprocket,
         BrakeTorque = weight * 0.5f * Grip * sprocket,
       };

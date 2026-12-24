@@ -81,16 +81,42 @@ more power and gets another axle once there is room.
 Meters, kilograms, seconds, newtons and radians. Forward is -Z and right is +X. A vehicle's origin is
 on the ground below its middle when it is at rest. Steering and curvature are positive to the right.
 
+## Damage
+
+`VehicleDamage` says what is broken: how worn the vehicle is, tires, tracks, turrets, guns, the engine, and whether it is a
+wreck. It is a small value; `ToBits` puts it into eight bytes. `vehicle.Break(damage)` makes it so, for a vehicle that is
+simulated and for one that is only shown.
+
+- What a hit breaks is up to you. `VehicleDamage.PartAt` says what is behind the place that was hit:
+
+```csharp
+var (part, index) = VehicleDamage.PartAt(vehicle.Spec, vehicle.ToLocal(hit), vehicle.Turrets[0].Yaw);
+vehicle.Break((vehicle.Damage with { Wear = 0.5f }).With(part, index));
+vehicle.Break(vehicle.Damage.Wrecked(vehicle.Spec, turretsOff: true));
+```
+
+- **Wear** shows in six steps: soot, dents, and loose parts (`"loose"` in a file) that fall off. Always the same ones, so all
+  players see the same vehicle. Another thread works out these shapes when the first vehicle of a kind is made, so a hit does not
+  stop the picture. Until a shape is used it waits in memory.
+- **Without its engine** it only rolls. **A track that came off** pulls no more, so the vehicle turns to that side. **Without a
+  tire** a wheel sinks onto its rim and hardly grips.
+- **A wreck** explodes, burns for a while and is charred, with its barrel down. A turret that is blown off lands in about the same
+  place for everybody, and lies there already for someone who joins later (`Break(damage, sudden: false)`).
+- `Break(VehicleDamage.None)` mends everything.
+
+What lies around is only to look at: nothing collides with it. `Wreckage.GroundMask` says what it falls on. Vehicles made from
+the same spec share their worn and burnt meshes.
+
 ## Exhaust, dust and smoke
 
-`vehicle.Model.Effects` keeps up to 240 puffs and draws them as one mesh, soft balls that face the camera and take the light
+`vehicle.Model.Effects` keeps up to 200 puffs and draws them as one mesh, solid balls with flat faces that take the light
 of the scene. Without puffs nothing is drawn, and far from the camera none are made (`VehicleEffects.SeenFrom`).
 
 - **Exhaust** comes out of the pipes in the spec while somebody is at the wheel, more and darker with the engine's load. Set
   `vehicle.Running` if your engines start by other rules.
 - **Dust and drops** are up to the ground: every `Surface` has a `Spray` with a color, an amount, and a weight from dust that hangs to
   water that falls. For rain, return surfaces with another one from `SurfaceAt`: `Surface.Dirt with { Spray = ... }`.
-- **Damage** and **Fire** are yours to set, from 0 to 1.
+- **Damage** and **Fire**, from 0 to 1, follow the vehicle's damage. You can set them yourself after that.
 - `VehicleEffects.Wind` is where it all drifts.
 
 `Vehicle.Create(spec, effects: false)` makes a vehicle without any. A vehicle that is only shown has them too; the load of its

@@ -1,0 +1,104 @@
+{
+  // After the Desert Patrol Vehicle: 4.08 m long, 2.11 m wide, 2.01 m high, 960 kg empty, 200 hp at the rear wheels.
+  "style": "buggy",
+  "name": "Buggy",
+  "length": 4.08, "width": 2.11, "height": 2.01, "clearance": 0.41,
+  "mass": 1250, "powerKw": 149, "topSpeed": 36, "tractionControl": true,
+  "paint": "#8c7f58", "rims": "#4a4a44",
+  "wheels": [
+    { "x": 0.88, "z": -1.36, "radius": 0.37, "width": 0.24, "steer": true },
+    { "x": 0.86, "z": 1.22, "radius": 0.42, "width": 0.36, "drive": true }
+  ],
+  "exhausts": [{ "place": [-0.27, 1.0, 2.12], "direction": [-0.2, 0.6, 1], "radius": 0.035 }, { "place": [0.27, 1.0, 2.12], "direction": [0.2, 0.6, 1], "radius": 0.035 }],
+  "engineAt": [0, 1.1, 1.35],
+  "parts": [
+    // Belly pan and the tub that hangs in the frame.
+    { "center": [0, 0.5, 0.05], "size": [0.95, 0.06, 2.7], "color": "#26271f", "solid": true },
+    { "center": [0, 0.68, -0.95], "size": [0.62, 0.34, 1.1], "solid": true, "top": [0.8, 0.75], "lean": 0.12 },
+    { "center": [0, 0.7, 0.05], "size": [1.12, 0.36, 1.1], "solid": true, "shade": 0.92 },
+    { "center": [0.62, 0.72, 0.05], "size": [0.03, 0.4, 1.15], "mirror": true, "loose": true },
+    // Nose: a skid plate, a sloped panel, four lamps on a bar.
+    { "center": [0, 0.55, -1.62], "size": [0.5, 0.04, 0.6], "color": "#54564f", "turn": [-24, 0, 0] },
+    { "center": [0, 0.85, -1.24], "size": [0.56, 1.004, 0.03], "turn": [75, 0, 0], "loose": true, "shade": 1.03 },
+    { "center": [0, 0.8, -1.42], "size": [0.34, 0.2, 0.3], "color": "#474f33", "loose": true },
+    { "center": [-0.26, 1.09, -1], "size": [0.15, 0.08, 0.15], "color": "#17181a", "loose": true, "round": 8, "turn": [90, 0, 0], "repeat": 2, "step": [0.52, 0, 0] },
+    { "center": [-0.26, 1.09, -1.05], "size": [0.13, 0.02, 0.13], "color": "#f2ecc8", "roughness": 0.2, "loose": true, "round": 8, "turn": [90, 0, 0], "repeat": 2, "step": [0.52, 0, 0] },
+    // Lower rails, from the nose to the engine.
+    { "center": [0.395, 0.54, -1.25], "size": [0.05, 1.048, 0.05], "round": 6, "turn": [92.2, 17.2, 0], "color": "#2c2d29", "mirror": true },
+    { "center": [0.565, 0.52, 0], "size": [0.05, 1.5, 0.05], "round": 6, "turn": [90, 1.1, 0], "color": "#2c2d29", "mirror": true },
+    { "center": [0.49, 0.57, 1.3], "size": [0.05, 1.119, 0.05], "round": 6, "turn": [84.9, -9.3, 0], "color": "#2c2d29", "mirror": true },
+    { "center": [0.42, 0.86, -1.2], "size": [0.05, 1.238, 0.05], "round": 6, "turn": [78.8, 17.2, 0], "color": "#2c2d29", "mirror": true },
+    { "center": [0.24, 0.65, -1.765], "size": [0.05, 0.182, 0.05], "round": 6, "turn": [9.5, 180, 0], "color": "#2c2d29", "mirror": true },
+    { "center": [0.61, 0.97, 0.05], "size": [0.05, 1.34, 0.05], "round": 6, "turn": [90.9, 0.9, 0], "color": "#2c2d29", "mirror": true },
+    { "center": [0.52, 0.94, 1.31], "size": [0.05, 1.197, 0.05], "round": 6, "turn": [91.9, -9.6, 0], "color": "#2c2d29", "mirror": true },
+    { "center": [0.575, 0.75, -0.685], "size": [0.05, 0.481, 0.05], "round": 6, "turn": [16.8, 21, 0], "color": "#2c2d29", "mirror": true },
+    { "center": [0.41, 0.77, 1.875], "size": [0.05, 0.305, 0.05], "round": 6, "turn": [10.2, 21.8, 0], "color": "#2c2d29", "mirror": true },
+    { "center": [0, 0.56, -1.75], "size": [0.05, 0.48, 0.05], "round": 6, "turn": [90, 90, 0], "color": "#2c2d29" },
+    { "center": [0, 0.74, -1.78], "size": [0.05, 0.48, 0.05], "round": 6, "turn": [90, 90, 0], "color": "#2c2d29" },
+    { "center": [0, 0.98, -0.62], "size": [0.05, 1.2, 0.05], "round": 6, "turn": [90, 90, 0], "color": "#2c2d29" },
+    { "center": [0, 0.92, 1.9], "size": [0.05, 0.84, 0.05], "round": 6, "turn": [90, 90, 0], "color": "#2c2d29" },
+    { "center": [0, 0.62, 1.85], "size": [0.05, 0.8, 0.05], "round": 6, "turn": [90, 90, 0], "color": "#2c2d29" },
+    // The cage over the two seats in front, and a higher hoop for the one behind.
+    { "center": [0.55, 1.3, -0.41], "size": [0.05, 0.772, 0.05], "round": 6, "turn": [34, -13.4, 0], "color": "#2c2d29", "mirror": true },
+    { "center": [0.52, 1.65, 0.11], "size": [0.05, 0.624, 0.05], "round": 6, "turn": [84.5, 3.7, 0], "color": "#2c2d29", "mirror": true },
+    { "center": [0.58, 1.32, 0.42], "size": [0.05, 0.724, 0.05], "round": 6, "turn": [6.3, -90, 0], "color": "#2c2d29", "mirror": true },
+    { "center": [0.5, 1.835, 0.52], "size": [0.05, 0.377, 0.05], "round": 6, "turn": [34.8, -21.8, 0], "color": "#2c2d29", "mirror": true },
+    { "center": [0.46, 1.98, 0.87], "size": [0.05, 0.5, 0.05], "round": 6, "turn": [92.3, 0, 0], "color": "#2c2d29", "mirror": true },
+    { "center": [0.455, 1.45, 1.42], "size": [0.05, 1.201, 0.05], "round": 6, "turn": [150, -1, 0], "color": "#2c2d29", "mirror": true },
+    { "center": [0.54, 1.475, 0.67], "size": [0.05, 1.047, 0.05], "round": 6, "turn": [10.4, -122, 0], "color": "#2c2d29", "mirror": true },
+    { "center": [0.57, 1.325, 0.125], "size": [0.05, 0.826, 0.05], "round": 6, "turn": [33.3, -7.6, 0], "color": "#2c2d29", "mirror": true },
+    { "center": [0, 1.62, -0.2], "size": [0.05, 1, 0.05], "round": 6, "turn": [90, 90, 0], "color": "#2c2d29" },
+    { "center": [0, 1.68, 0.42], "size": [0.05, 1.08, 0.05], "round": 6, "turn": [90, 90, 0], "color": "#2c2d29" },
+    { "center": [0, 1.99, 0.62], "size": [0.05, 0.92, 0.05], "round": 6, "turn": [90, 90, 0], "color": "#2c2d29" },
+    { "center": [0, 1.97, 1.12], "size": [0.05, 0.92, 0.05], "round": 6, "turn": [90, 90, 0], "color": "#2c2d29" },
+    { "center": [0, 1.3, 1.5], "size": [0.05, 0.9, 0.05], "round": 6, "turn": [90, 90, 0], "color": "#2c2d29" },
+    { "center": [0, 1.67, 0.1], "size": [0.98, 0.02, 0.56], "loose": true, "solid": true, "turn": [-5.5, 0, 0] },
+    // Dash with a wheel to steer.
+    { "center": [0, 1.02, -0.55], "size": [1.1, 0.16, 0.14], "color": "#17181a", "top": [1, 0.6] },
+    { "center": [-0.3, 1.08, -0.42], "size": [0.34, 0.03, 0.34], "color": "#17181a", "round": 10, "turn": [62, 0, 0] },
+    { "center": [-0.3, 1.015, -0.51], "size": [0.04, 0.222, 0.04], "round": 6, "turn": [54.2, 0, 0], "color": "#17181a" },
+    { "center": [0.3, 1.13, -0.52], "size": [0.2, 0.12, 0.1], "color": "#474f33", "loose": true },
+    // Seats: two side by side, one above the engine.
+    { "center": [0.3, 0.92, 0.12], "size": [0.44, 0.12, 0.48], "color": "#34362c", "mirror": true },
+    { "center": [0.3, 1.2, 0.36], "size": [0.44, 0.52, 0.1], "color": "#34362c", "mirror": true, "lean": 0.1 },
+    { "center": [0.3, 1.5, 0.42], "size": [0.26, 0.14, 0.08], "color": "#34362c", "mirror": true },
+    { "center": [0, 1.2, 0.72], "size": [0.46, 0.12, 0.46], "color": "#34362c" },
+    { "center": [0, 1.48, 0.96], "size": [0.44, 0.5, 0.1], "color": "#34362c", "lean": 0.08 },
+    { "center": [0, 1.16, 0.4], "size": [0.5, 0.03, 0.3], "color": "#54564f" },
+    // Baskets on both sides with what the crew lives on.
+    { "center": [0.82, 0.62, 0.12], "size": [0.34, 0.03, 1.1], "color": "#2c2d29", "mirror": true },
+    { "center": [0.99, 0.92, 0.12], "size": [0.035, 1.12, 0.035], "round": 6, "turn": [90, 0, 0], "color": "#2c2d29", "mirror": true },
+    { "center": [0.99, 0.77, -0.44], "size": [0.035, 0.3, 0.035], "round": 6, "color": "#2c2d29", "mirror": true },
+    { "center": [0.99, 0.77, 0.68], "size": [0.035, 0.3, 0.035], "round": 6, "color": "#2c2d29", "mirror": true },
+    { "center": [0.99, 0.77, 0.12], "size": [0.035, 0.3, 0.035], "round": 6, "color": "#2c2d29", "mirror": true },
+    { "center": [0.805, 0.92, -0.44], "size": [0.035, 0.37, 0.035], "round": 6, "turn": [90, 90, 0], "color": "#2c2d29", "mirror": true },
+    { "center": [0.805, 0.92, 0.68], "size": [0.035, 0.37, 0.035], "round": 6, "turn": [90, 90, 0], "color": "#2c2d29", "mirror": true },
+    { "center": [0.82, 0.8, -0.18], "size": [0.28, 0.32, 0.44], "color": "#6d6748", "mirror": true, "loose": true, "top": [0.9, 0.9] },
+    { "center": [0.82, 0.8, 0.34], "size": [0.17, 0.36, 0.34], "color": "#474f33", "mirror": true, "loose": true },
+    // Air-cooled engine in the open, with its fan, filter and pipes.
+    { "center": [0, 0.72, 1.35], "size": [0.5, 0.36, 0.6], "color": "#55564f", "solid": true },
+    { "center": [0.36, 0.74, 1.35], "size": [0.24, 0.2, 0.5], "color": "#6b6c65", "mirror": true, "top": [0.8, 0.95] },
+    { "center": [0.36, 0.66, 1.17], "size": [0.27, 0.23, 0.02], "color": "#17181a", "mirror": true, "repeat": 5, "step": [0, 0, 0.09] },
+    { "center": [0, 1, 1.35], "size": [0.36, 0.3, 0.36], "color": "#3a3c36", "round": 10, "turn": [90, 0, 0] },
+    { "center": [0, 1, 1.55], "size": [0.3, 0.03, 0.3], "color": "#17181a", "round": 10, "turn": [90, 0, 0] },
+    { "center": [0.3, 1.02, 1.32], "size": [0.18, 0.2, 0.18], "color": "#7a6a3c", "mirror": true, "loose": true, "round": 8 },
+    { "center": [0.24, 0.66, 1.765], "size": [0.06, 0.462, 0.06], "round": 6, "turn": [75, -15.6, 0], "color": "#5b5046", "mirror": true },
+    { "center": [0, 0.76, 2], "size": [0.6, 0.15, 0.15], "color": "#5b5046", "loose": true, "round": 8, "turn": [0, 0, 90] },
+    { "center": [0.23, 0.88, 2.05], "size": [0.07, 0.232, 0.07], "round": 6, "turn": [30.2, 31, 0], "color": "#5b5046", "mirror": true },
+    // Arms and shock absorbers.
+    { "center": [0.49, 0.5, -1.44], "size": [0.05, 0.585, 0.05], "round": 6, "turn": [105.9, 73.5, 0], "color": "#2c2d29", "mirror": true },
+    { "center": [0.51, 0.59, -1.28], "size": [0.05, 0.586, 0.05], "round": 6, "turn": [116.3, 107.7, 0], "color": "#2c2d29", "mirror": true },
+    { "center": [0.57, 0.54, 0.95], "size": [0.05, 0.625, 0.05], "round": 6, "turn": [104.8, 34.2, 0], "color": "#2c2d29", "mirror": true },
+    { "center": [0.52, 0.52, 1.26], "size": [0.05, 0.475, 0.05], "round": 6, "turn": [109.7, 100.3, 0], "color": "#2c2d29", "mirror": true },
+    { "center": [0.52, 0.74, -1.22], "size": [0.08, 0.625, 0.08], "round": 6, "turn": [140.2, 126.9, 0], "color": "#a3852a", "mirror": true },
+    { "center": [0.59, 0.785, 1.1], "size": [0.09, 0.594, 0.09], "round": 6, "turn": [153.1, 42, 0], "color": "#a3852a", "mirror": true },
+    // Lamps, whip antenna.
+    { "center": [0.38, 0.98, 1.92], "size": [0.12, 0.09, 0.05], "color": "#8e1410", "roughness": 0.3, "mirror": true, "loose": true },
+    { "center": [0.46, 2.435, 1.185], "size": [0.014, 0.939, 0.014], "round": 6, "turn": [8, 0, 0], "color": "#17181a", "loose": true }
+  ],
+  "seats": [
+    { "name": "Driver", "role": "driver", "hands": [-0.3, 1.09, -0.42], "floor": 0.92, "eye": [-0.3, 1.45, 0.08], "door": [-1.9, 0.5, 0] },
+    { "name": "Passenger 1", "role": "passenger", "floor": 0.92, "eye": [0.3, 1.45, 0.08], "door": [1.9, 0.5, 0] },
+    { "name": "Passenger 2", "role": "passenger", "eye": [0, 1.85, 0.68], "door": [-1.9, 0.5, 1] }
+  ]
+}

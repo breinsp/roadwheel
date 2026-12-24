@@ -113,7 +113,7 @@ public partial class Demo : Node3D {
     var files = DirAccess.GetFilesAt("res://demo/vehicles").Where(f => f.EndsWith(".json")).Order().ToArray();
     _message = "";
     for (var i = 0; i < files.Length; i++) {
-      var place = new Vector3(-16f + (i * 6.5f), 0.5f, -26f);
+      var place = new Vector3(-22f + (i * 6.5f), 0.5f, -26f);
       // Somebody sits in the old one.
       if (_configured.Exists(v => v == _rider?.Vehicle && v.GlobalPosition.DistanceTo(place) < 5f)) { continue; }
       try {
@@ -229,6 +229,8 @@ public partial class Demo : Node3D {
     }
   }
 
+  private static string Option(string name) => OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith(name))?[name.Length..] ?? "";
+
   private async void TakeShot(string view, string file) {
     var camera = new Camera3D { Fov = 50f, Far = 3000f, PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off };
     AddChild(camera);
@@ -240,8 +242,32 @@ public partial class Demo : Node3D {
       case "yard": look = () => Aim(new Vector3(-27f, 4.6f, -21f), new Vector3(-7f, 0.9f, -6f)); break;
       case "generated": look = () => Aim(new Vector3(-27f, 4.6f, 39f), new Vector3(-7f, 0.9f, 24f)); break;
       case "configs": LoadConfigs(); look = () => Aim(new Vector3(-13f, 5f, -47f), new Vector3(-5.5f, 0.6f, -26f)); break;
+      case "model":
+        // One file from any side: --model=lav-25 --from=-6,2,-7, in the space of the vehicle.
+        var model = Park(VehicleConfig.Load($"res://demo/vehicles/{Option("--model=")}.json"), new Vector3(60f, 0.3f, 0f), 0f);
+        var from = Option("--from=").Split(',').Select(n => n.ToFloat()).ToArray();
+        if (Option("--aim=").Split(',') is { Length: 3 } aim) { model.Aims[0] = new Vector3(aim[0].ToFloat(), aim[1].ToFloat(), aim[2].ToFloat()); }
+        // --broken=0.6 for wear, "wreck" or "off", then e.g. ,track0 ,wheel2 ,engine; --ticks=90 for how long ago.
+        if (Option("--broken=") is { Length: > 0 } broken) {
+          for (var i = 0; i < 90; i++) { await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }
+          var damage = VehicleDamage.None;
+          foreach (var word in broken.Split(',')) {
+            damage = word switch {
+              "wreck" => damage.Wrecked(model.Spec),
+              "off" => damage.Wrecked(model.Spec, turretsOff: true),
+              "engine" => damage.With(VehiclePart.Engine),
+              _ when word.StartsWith("track") => damage.With(VehiclePart.Track, word[5..].ToInt()),
+              _ when word.StartsWith("wheel") => damage.With(VehiclePart.Wheel, word[5..].ToInt()),
+              _ => damage with { Wear = word.ToFloat() },
+            };
+          }
+          model.Break(damage);
+        }
+        if (Option("--ticks=") is { Length: > 0 } wait) { ticks = wait.ToInt(); }
+        look = () => Follow(model, new Vector3(from[0], from[1], from[2]));
+        break;
       case "half-track":
-        var half = _configured[2];
+        var half = _configured.First(v => v.Spec.Name == "Half-track");
         half.Place(new Transform3D(Basis.Identity, new Vector3(33f, 0.3f, 13f)));
         half.Input = new VehicleInput(0.5f, 0f);
         ticks = 190;

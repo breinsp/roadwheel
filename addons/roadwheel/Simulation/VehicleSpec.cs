@@ -3,6 +3,7 @@ namespace Roadwheel;
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 /// <summary>One wheel. Forward is -Z, right is +X, and y = 0 is the ground of a vehicle at rest.</summary>
@@ -118,6 +119,9 @@ public sealed record SteeringSpec {
 
 public enum SeatRole { Driver, Gunner, Commander, Passenger }
 
+/// <summary>How somebody is in a seat: on it, on their feet, or behind plates where nobody sees them.</summary>
+public enum SeatPose { Sitting, Standing, Inside }
+
 public sealed record SeatSpec {
   public required string Name { get; init; }
   public required SeatRole Role { get; init; }
@@ -128,6 +132,14 @@ public sealed record SeatSpec {
   /// <summary>The turret that this seat aims, or that carries it, or -1.</summary>
   public int Turret { get; init; } = -1;
   public bool Aims { get; init; }
+  /// <summary>For whoever draws the people. The vehicle itself has no use for it, nor for what follows.</summary>
+  public SeatPose Pose { get; init; }
+  /// <summary>Which way the seat looks, degrees to the left of ahead: 90 for a bench on the right, 180 for backwards.</summary>
+  public float Facing { get; init; }
+  /// <summary>How far below the eyes the feet stand.</summary>
+  public float Floor { get; init; } = 1.05f;
+  /// <summary>The middle of what both hands hold, a wheel or the grips of a gun, in the space of <see cref="Eye"/>.</summary>
+  public Vector3? Hands { get; init; }
 }
 
 public sealed record TurretSpec {
@@ -147,16 +159,63 @@ public sealed record TurretSpec {
   public float Recoil { get; init; }
   public float ReloadTime { get; init; } = 4f;
   public IReadOnlyList<PartSpec> Parts { get; init; } = Array.Empty<PartSpec>();
+  /// <summary>What tilts with the gun, from its trunnion, instead of a plain barrel.</summary>
+  public IReadOnlyList<PartSpec> GunParts { get; init; } = Array.Empty<PartSpec>();
 }
 
-/// <summary>A box whose top may be smaller than its bottom and shifted: enough for a low-poly hull.</summary>
+/// <summary>
+/// A box whose top may be smaller than its bottom and shifted: enough for a low-poly hull. With
+/// <see cref="Round"/> it is a cylinder or a cone instead, and with <see cref="Outline"/> anything flat
+/// on both ends.
+/// </summary>
+/// <param name="Center">Its middle, in the space of the hull, the turret or the gun.</param>
+/// <param name="Size">Along x, y and z before it is turned, m.</param>
+/// <param name="Color">Without a color (alpha 0) it takes the paint of the vehicle. One can see through it with an alpha below 1.</param>
 public sealed record PartSpec(Vector3 Center, Vector3 Size, Color Color) {
   /// <summary>Size of the top relative to the bottom, along x and z.</summary>
   public Vector2 Top { get; init; } = Vector2.One;
   /// <summary>How far the top is moved along z, m.</summary>
   public float Lean { get; init; }
   public bool Solid { get; init; }
+  /// <summary>Not drawn: with <see cref="Solid"/>, what a hollow cab collides with.</summary>
+  public bool Hidden { get; init; }
+  internal bool IsClear => Color.A is > 0f and < 1f;
   public float Roughness { get; init; } = 0.75f;
+  /// <summary>Sides of a cylinder that stands on its lower end; 0 is a box.</summary>
+  public int Round { get; init; }
+  /// <summary>The shape seen from above as [x, z] from the center, m; convex. Then only the height of <see cref="Size"/> counts.</summary>
+  public IReadOnlyList<Vector2>? Outline { get; init; }
+  /// <summary>Turned about its center: degrees around x, y and z, applied z first.</summary>
+  public Vector3 Turn { get; init; }
+  /// <summary>Darker than its color below 1, lighter above.</summary>
+  public float Shade { get; init; } = 1f;
+  /// <summary>The same once more on the other side.</summary>
+  public bool Mirror { get; init; }
+  /// <summary>Comes off when the vehicle is damaged: lamps, boxes, plates. See <see cref="VehicleDamage"/>.</summary>
+  public bool Loose { get; init; }
+  /// <summary>How many there are in a row, each <see cref="Step"/> from the last.</summary>
+  public int Repeat { get; init; } = 1;
+  public Vector3 Step { get; init; }
+
+  /// <summary>Every single part, painted, with nothing left to repeat or mirror.</summary>
+  public static List<PartSpec> Expand(IEnumerable<PartSpec> parts, Color paint) {
+    var all = new List<PartSpec>();
+    foreach (var part in parts) {
+      var color = part.Color.A > 0f ? part.Color : paint;
+      color = part.Shade <= 1f ? color.Darkened(1f - part.Shade) : color.Lightened(part.Shade - 1f);
+      for (var i = 0; i < Math.Max(1, part.Repeat); i++) {
+        var one = part with { Center = part.Center + (part.Step * i), Color = color, Shade = 1f, Mirror = false, Repeat = 1, Step = Vector3.Zero };
+        all.Add(one);
+        if (!part.Mirror) { continue; }
+        all.Add(one with {
+          Center = one.Center * new Vector3(-1f, 1f, 1f),
+          Turn = one.Turn * new Vector3(1f, -1f, -1f),
+          Outline = one.Outline?.Select(p => p * new Vector2(-1f, 1f)).ToArray(),
+        });
+      }
+    }
+    return all;
+  }
 }
 
 /// <summary>Where the engine blows its smoke out.</summary>
@@ -192,6 +251,8 @@ public sealed record VehicleSpec {
   /// <summary>Where the engine is, for its sound and for smoke.</summary>
   public Vector3 EngineAt { get; init; }
   public Color Paint { get; init; } = Colors.Gray;
+  /// <summary>Of the wheels, inside the tires.</summary>
+  public Color Rims { get; init; } = new(0.46f, 0.46f, 0.44f);
   /// <summary>Length, height and width of the box around the vehicle, as x = width, y = height, z = length.</summary>
   public Vector3 Size { get; init; }
 

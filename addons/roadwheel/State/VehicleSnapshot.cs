@@ -23,7 +23,9 @@ public sealed record VehicleSnapshot(
   /// <summary>Who is in each seat, as in <see cref="Crew"/>.</summary>
   long[] Seats
 ) {
-  private const byte Version = 1;
+  private const byte Version = 2;
+
+  public VehicleDamage Damage { get; init; }
 
   public byte[] ToBytes() {
     using var stream = new MemoryStream(512);
@@ -66,6 +68,7 @@ public sealed record VehicleSnapshot(
       Write(Aims[i] ?? Vector3.Zero);
     }
     foreach (var seat in Seats) { to.Write(seat); }
+    to.Write(Damage.ToBits());
     to.Flush();
     return stream.ToArray();
 
@@ -104,7 +107,7 @@ public sealed record VehicleSnapshot(
         aims[i] = aimed ? aim : null;
       }
       for (var i = 0; i < seats.Length; i++) { seats[i] = from.ReadInt64(); }
-      return new VehicleSnapshot(transform, velocity, spin, input, drive, wheels, tracks, turrets, aims, seats);
+      return new VehicleSnapshot(transform, velocity, spin, input, drive, wheels, tracks, turrets, aims, seats) { Damage = VehicleDamage.FromBits(from.ReadUInt64()) };
     }
     catch (EndOfStreamException e) {
       throw new FormatException("This state is cut off.", e);

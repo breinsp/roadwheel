@@ -60,6 +60,8 @@ A gamepad works too, except for choosing a seat by number.
 - **Exhaust, dust and smoke** by engine load, ground, speed and slip, in one draw call a vehicle.
 - **Sound** worked out while it plays: cylinders that fire in turn, the length of the exhaust pipe, diesel knock,
   turbo or gas turbine, tires and track links. No recordings.
+- **Damage**: soot, dents, parts that fall off, thrown tracks, bare rims, a dead engine, and burnt wrecks without their turret.
+  All of it is eight bytes to send.
 - **Seats** for driver, gunner, commander and passengers. Change them while driving; nobody gets out
   into a wall.
 - **Turrets** that turn at their own rate, with recoil that rocks the vehicle.
@@ -131,7 +133,13 @@ var halfTrack = VehicleConfig.Load("res://vehicles/half-track.json").Build();
 
 <img src="docs/images/configs.png" alt="Five vehicles made from files: a trike, a loader with big front wheels, a half-track, a pickup with six wheels and a gun, and a flatbed truck" width="900">
 
-[All settings](docs/config.md), and the files of these five in [demo/vehicles](demo/vehicles).
+<img src="docs/images/m1a1.png" alt="An M1A1 Abrams, made of a hundred or so parts in a file" width="445"> <img src="docs/images/lav-25.png" alt="A LAV-25" width="445">
+
+<img src="docs/images/cars.png" alt="A pickup, a desert buggy, a Humvee with a machine gun and an M925 truck, with windows one can see through" width="900">
+
+<img src="docs/images/damage.png" alt="The Abrams with a thrown track, soot and plates on the ground, and burnt out with its turret beside it" width="900">
+
+[All settings](docs/config.md), and the files of all of these in [demo/vehicles](demo/vehicles).
 
 **Your own surface**
 

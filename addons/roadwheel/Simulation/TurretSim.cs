@@ -14,6 +14,13 @@ public sealed class TurretSim {
   /// <summary>Seconds until it can fire again.</summary>
   public float Reload { get; set; }
 
+  /// <summary>Neither turns nor tilts.</summary>
+  public bool Stuck { get; internal set; }
+  /// <summary>Does not fire.</summary>
+  public bool Silent { get; internal set; }
+  /// <summary>Nothing holds the barrel up.</summary>
+  internal bool Drops { get; set; }
+
   public TurretSim(TurretSpec spec) => Spec = spec;
 
   /// <summary>Unit direction of the barrel in the vehicle's space.</summary>
@@ -27,6 +34,8 @@ public sealed class TurretSim {
   /// <summary>Moves toward <paramref name="target"/> (in the vehicle's space); null holds still.</summary>
   public void Step(Vector3? target, float dt) {
     Reload = MathF.Max(0f, Reload - dt);
+    if (Drops) { Pitch = Mathf.MoveToward(Pitch, Spec.MinPitch, 0.6f * dt); }
+    if (Stuck) { return; }
     if (target is not { } to || to.LengthSquared() < 1e-6f) { return; }
     to = to.Normalized();
     var pitch = Math.Clamp(MathF.Asin(Math.Clamp(to.Y, -1f, 1f)), Spec.MinPitch, Spec.MaxPitch);
@@ -45,7 +54,7 @@ public sealed class TurretSim {
 
   /// <summary>True if a shot left the barrel; the reload starts.</summary>
   public bool TryFire() {
-    if (Reload > 0f) { return false; }
+    if (Reload > 0f || Silent) { return false; }
     Reload = Spec.ReloadTime;
     return true;
   }
