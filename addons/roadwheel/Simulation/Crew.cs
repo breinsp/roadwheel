@@ -55,6 +55,22 @@ public sealed class Crew {
     return true;
   }
 
+  /// <summary>
+  /// Someone who is in takes a seat in which somebody else is, who gets theirs. A free one they just take.
+  /// <see cref="Allow"/> is asked about both.
+  /// </summary>
+  public bool TrySwap(long occupant, int seat) {
+    var before = SeatOf(occupant);
+    if (before < 0 || seat < 0 || seat >= Count || seat == before) { return false; }
+    var other = _occupants[seat];
+    if (other == Nobody) { return TrySit(occupant, seat); }
+    if (Allow?.Invoke(occupant, before, seat) == false || Allow?.Invoke(other, seat, before) == false) { return false; }
+    (_occupants[before], _occupants[seat]) = (other, occupant);
+    Changed?.Invoke(occupant, before, seat);
+    Changed?.Invoke(other, seat, before);
+    return true;
+  }
+
   /// <summary>Gets someone into the first free seat.</summary>
   public bool TryEnter(long occupant) => SeatOf(occupant) < 0 && TrySit(occupant, FirstFree());
 

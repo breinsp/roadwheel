@@ -32,6 +32,7 @@ public sealed class VehiclePose {
   public readonly float[] Speeds;
   /// <summary>Yaw and pitch of each turret, radians.</summary>
   public readonly Vector2[] Turrets;
+  private readonly int _turning;
 
   public VehiclePose(VehicleSpec spec) {
     Spec = spec;
@@ -40,10 +41,11 @@ public sealed class VehiclePose {
     Hubs = new float[spec.Wheels.Count];
     Speeds = new float[spec.Tracks.Count + free];
     Turrets = new Vector2[spec.Turrets.Count];
+    foreach (var turret in spec.Turrets) { _turning += turret.Coaxial ? 0 : 1; }
   }
 
   /// <summary>The same for every pose of a vehicle.</summary>
-  public int ByteSize => FixedSize + Hubs.Length + (Speeds.Length * 2) + (Turrets.Length * 4);
+  public int ByteSize => FixedSize + Hubs.Length + (Speeds.Length * 2) + (_turning * 4);
 
   public Transform3D Transform => new(new Basis(Rotation), Position);
 
@@ -113,9 +115,10 @@ public sealed class VehiclePose {
       BinaryPrimitives.WriteHalfLittleEndian(to[at..], (Half)speed);
       at += 2;
     }
-    foreach (var turret in Turrets) {
-      BinaryPrimitives.WriteInt16LittleEndian(to[at..], Angle.Pack(turret.X));
-      BinaryPrimitives.WriteInt16LittleEndian(to[(at + 2)..], Angle.Pack(turret.Y));
+    for (var i = 0; i < Turrets.Length; i++) {
+      if (Spec.Turrets[i].Coaxial) { continue; }
+      BinaryPrimitives.WriteInt16LittleEndian(to[at..], Angle.Pack(Turrets[i].X));
+      BinaryPrimitives.WriteInt16LittleEndian(to[(at + 2)..], Angle.Pack(Turrets[i].Y));
       at += 4;
     }
   }
@@ -141,10 +144,12 @@ public sealed class VehiclePose {
     for (var i = 0; i < Hubs.Length; i++) { Hubs[i] = from[FixedSize + i] / 255f * Spec.Wheels[i].Travel; }
     for (var i = 0; i < Speeds.Length; i++) { Speeds[i] = (float)BinaryPrimitives.ReadHalfLittleEndian(wheels[(i * 2)..]); }
     var turrets = wheels[(Speeds.Length * 2)..];
-    for (var i = 0; i < Turrets.Length; i++) {
+    for (var (i, at) = (0, 0); i < Turrets.Length; i++) {
+      if (Spec.Turrets[i].Coaxial) { continue; }
       Turrets[i] = new Vector2(
-        Angle.Unpack(BinaryPrimitives.ReadInt16LittleEndian(turrets[(i * 4)..])),
-        Angle.Unpack(BinaryPrimitives.ReadInt16LittleEndian(turrets[((i * 4) + 2)..])));
+        Angle.Unpack(BinaryPrimitives.ReadInt16LittleEndian(turrets[at..])),
+        Angle.Unpack(BinaryPrimitives.ReadInt16LittleEndian(turrets[(at + 2)..])));
+      at += 4;
     }
     return true;
   }

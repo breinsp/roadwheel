@@ -148,7 +148,14 @@ public sealed record SeatSpec {
 }
 
 public sealed record TurretSpec {
-  /// <summary>Where the turret turns, in the vehicle's space.</summary>
+  /// <summary>The turret that carries this one, which has to come before it, or -1 for the hull.</summary>
+  public int On { get; init; } = -1;
+  /// <summary>
+  /// A second barrel beside the gun of the turret that carries it: it points where that one does, and whoever aims
+  /// that one fires it with their other trigger. <see cref="Pivot"/> is then from where that gun tilts.
+  /// </summary>
+  public bool Coaxial { get; init; }
+  /// <summary>Where the turret turns, in the space of what carries it.</summary>
   public required Vector3 Pivot { get; init; }
   /// <summary>Where the gun tilts, in the turret's space.</summary>
   public required Vector3 Trunnion { get; init; }
