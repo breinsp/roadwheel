@@ -4,6 +4,7 @@ namespace Roadwheel;
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using System.Threading.Tasks;
 using Godot;
 
 /// <summary>What one sees of a vehicle: hull, wheels, belts and turrets, built from its spec.</summary>
@@ -13,7 +14,8 @@ public partial class VehicleModel : Node3D {
   private const int Steps = 6;
 
   // Vehicles with the same parts share their meshes: one for each step of wear, and one burnt.
-  private static readonly ConditionalWeakTable<IReadOnlyList<PartSpec>, Dictionary<int, ArrayMesh>> _meshes = [];
+  private static readonly ConditionalWeakTable<IReadOnlyList<PartSpec>, Shapes> _shapes = [];
+  private static Task _workshop = Task.CompletedTask;
 
   private Vehicle _vehicle = null!;
   private MeshInstance3D[] _wheels = [];
@@ -63,17 +65,58 @@ public partial class VehicleModel : Node3D {
     return step > Steps ? luck < 0.85f : step / (float)Steps > 0.25f + (luck * 0.9f);
   }
 
-  private static ArrayMesh Hull(IReadOnlyList<PartSpec> parts, int step = 0) {
-    var known = _meshes.GetOrCreateValue(parts);
-    if (known.TryGetValue(step, out var mesh)) { return mesh; }
+  private readonly record struct Kits(MeshKit Paint, MeshKit Glass, MeshKit Clear);
+
+  /// <summary>
+  /// The meshes for a list of parts. Working out a worn one takes long enough to be felt, so another thread does
+  /// that ahead of the first hit, and only what is needed goes to the graphics card.
+  /// </summary>
+  private sealed class Shapes {
+    private readonly ArrayMesh?[] _made = new ArrayMesh?[Steps + 2];
+    private readonly Lazy<Kits>?[] _kits = new Lazy<Kits>?[Steps + 2];
+
+    public Shapes(IReadOnlyList<PartSpec> parts) {
+      for (var i = 0; i < _kits.Length; i++) {
+        var step = i;
+        _kits[i] = new Lazy<Kits>(() => WorkOut(parts, step));
+      }
+      // One after the other, and the wreck first: a single hit can lead there.
+      var ahead = (Lazy<Kits>?[])_kits.Clone();
+      _workshop = _workshop.ContinueWith(before => {
+        for (var i = ahead.Length - 1; i > 0; i--) { _ = ahead[i]!.Value; }
+      }, TaskScheduler.Default);
+    }
+
+    public ArrayMesh this[int step] {
+      get {
+        if (_made[step] is { } mesh) { return mesh; }
+        var (paint, glass, clear) = _kits[step]!.Value;
+        _kits[step] = null;
+        return _made[step] = clear.Build(0.1f, glass.Build(0.12f, paint.Build(step > Steps ? 0.95f : 0.7f)), clear: true);
+      }
+    }
+  }
+
+  private static ArrayMesh Hull(IReadOnlyList<PartSpec> parts, int step = 0) => _shapes.GetValue(parts, static parts => new Shapes(parts))[step];
+
+  private static Kits WorkOut(IReadOnlyList<PartSpec> parts, int step) {
     var paint = new MeshKit();
     var glass = new MeshKit();
+    var clear = new MeshKit();
+    // Glass does not last in a fire.
+    var burnt = step > Steps;
     for (var i = 0; i < parts.Count; i++) {
-      // Glass does not last in a fire.
-      if (!IsGone(parts[i], i, step)) { (parts[i].Roughness < 0.3f && step <= Steps ? glass : paint).Part(parts[i]); }
+      if (IsGone(parts[i], i, step) || parts[i].Hidden) { continue; }
+      if (parts[i].IsClear) {
+        if (!burnt) { clear.Part(parts[i]); }
+      }
+      else { (parts[i].Roughness < 0.3f && !burnt ? glass : paint).Part(parts[i]); }
     }
-    paint.Weather(MathF.Min(1f, step / (float)Steps), step > Steps);
-    return known[step] = glass.Build(0.12f, paint.Build(step > Steps ? 0.95f : 0.7f));
+    paint.Weather(MathF.Min(1f, step / (float)Steps), burnt);
+    paint.Trim();
+    glass.Trim();
+    clear.Trim();
+    return new Kits(paint, glass, clear);
   }
 
   /// <summary>Changes from one damage to another.</summary>
@@ -133,7 +176,7 @@ public partial class VehicleModel : Node3D {
   private void Shed(IReadOnlyList<PartSpec> parts, int from, int to, Transform3D space) {
     var random = new Random(to);
     for (var i = 0; i < parts.Count; i++) {
-      if (IsGone(parts[i], i, from) || !IsGone(parts[i], i, to)) { continue; }
+      if (parts[i].Hidden || IsGone(parts[i], i, from) || !IsGone(parts[i], i, to)) { continue; }
       var kit = new MeshKit();
       kit.Part(parts[i] with { Center = Vector3.Zero });
       kit.Weather(0.8f, to > Steps);

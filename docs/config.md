@@ -90,12 +90,13 @@ list says, and `axles`, `steeredAxles` and the vehicle's own `drive` do nothing.
 
 `parts` replaces the hull of the style, `details` adds to it, and `seats` replaces its seats. See
 [flatbed.json](../demo/vehicles/flatbed.json) for a simple one, and [m1a1.json](../demo/vehicles/m1a1.json)
-and [lav-25.json](../demo/vehicles/lav-25.json) for real vehicles with everything on them.
+and [lav-25.json](../demo/vehicles/lav-25.json) for real vehicles with everything on them, and
+[humvee.json](../demo/vehicles/humvee.json) for a hollow cab with an inside.
 
 | Part | |
 |---|---|
 | `center`, `size` | `[x, y, z]`, m |
-| `color`, `roughness` | `"paint"`, or no color, is the paint of the vehicle; below 0.3 it shines like glass |
+| `color`, `roughness` | `"paint"`, or no color, is the paint of the vehicle; below 0.3 it shines like glass. `"#10181e60"`, with two more digits, is a window one can see through |
 | `shade` | darker below 1, lighter above |
 | `round` | sides of a cylinder that stands upright, instead of a block |
 | `outline` | its shape from above, as `[x, z]` from the center; convex. Of `size`, only the height counts |
@@ -105,6 +106,7 @@ and [lav-25.json](../demo/vehicles/lav-25.json) for real vehicles with everythin
 | `top` | `[x, z]`, size of the upper side relative to the lower one |
 | `lean` | how far the upper side is moved back, m |
 | `solid` | collides |
+| `hidden` | is not drawn; with `solid`, what a cab of thin walls collides with |
 | `loose` | comes off when the vehicle is damaged |
 
 With `"turn": [0, 0, 90]` an `outline` becomes a side view: its first number is up, its second back, and
@@ -117,8 +119,13 @@ With `"turn": [0, 0, 90]` an `outline` becomes a side view: its first number is 
 | `eye` | where the camera is |
 | `door` | where one gets in and out |
 | `turret`, `aims` | 0 for a seat in the turret, true for the one that aims it |
+| `pose` | `sitting`, `standing` or `inside`, which is out of sight |
+| `facing` | degrees to the left of ahead: 90 for a bench on the right, 180 for backwards |
+| `floor` | m that the feet are below the eyes, 1.05 if not given |
+| `hands` | the middle of the wheel, or of the grips of a gun |
 
-`eye` is relative to the turret's `turretAt` for a seat in the turret.
+`eye` and `hands` are relative to the turret's `turretAt` for a seat in the turret. The last four are for a game that
+shows who sits there; the addon draws nobody.
 
 ## A turret of your own
 

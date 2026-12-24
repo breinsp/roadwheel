@@ -99,6 +99,6 @@ public static class VehicleConfig {
       return Color.HtmlIsValid(text) ? new Color(text) : throw new JsonException($"\"{text}\" is no color like \"#4a5d23\".");
     }
 
-    public override void Write(Utf8JsonWriter writer, Color value, JsonSerializerOptions options) => writer.WriteStringValue(value.A > 0f ? "#" + value.ToHtml(false) : "paint");
+    public override void Write(Utf8JsonWriter writer, Color value, JsonSerializerOptions options) => writer.WriteStringValue(value.A > 0f ? "#" + value.ToHtml(value.A < 1f) : "paint");
   }
 }

@@ -112,6 +112,9 @@ public sealed record SteeringSpec {
 
 public enum SeatRole { Driver, Gunner, Commander, Passenger }
 
+/// <summary>How somebody is in a seat: on it, on their feet, or behind plates where nobody sees them.</summary>
+public enum SeatPose { Sitting, Standing, Inside }
+
 public sealed record SeatSpec {
   public required string Name { get; init; }
   public required SeatRole Role { get; init; }
@@ -122,6 +125,14 @@ public sealed record SeatSpec {
   /// <summary>The turret that this seat aims, or that carries it, or -1.</summary>
   public int Turret { get; init; } = -1;
   public bool Aims { get; init; }
+  /// <summary>For whoever draws the people. The vehicle itself has no use for it, nor for what follows.</summary>
+  public SeatPose Pose { get; init; }
+  /// <summary>Which way the seat looks, degrees to the left of ahead: 90 for a bench on the right, 180 for backwards.</summary>
+  public float Facing { get; init; }
+  /// <summary>How far below the eyes the feet stand.</summary>
+  public float Floor { get; init; } = 1.05f;
+  /// <summary>The middle of what both hands hold, a wheel or the grips of a gun, in the space of <see cref="Eye"/>.</summary>
+  public Vector3? Hands { get; init; }
 }
 
 public sealed record TurretSpec {
@@ -152,13 +163,16 @@ public sealed record TurretSpec {
 /// </summary>
 /// <param name="Center">Its middle, in the space of the hull, the turret or the gun.</param>
 /// <param name="Size">Along x, y and z before it is turned, m.</param>
-/// <param name="Color">Without a color (alpha 0) it takes the paint of the vehicle.</param>
+/// <param name="Color">Without a color (alpha 0) it takes the paint of the vehicle. One can see through it with an alpha below 1.</param>
 public sealed record PartSpec(Vector3 Center, Vector3 Size, Color Color) {
   /// <summary>Size of the top relative to the bottom, along x and z.</summary>
   public Vector2 Top { get; init; } = Vector2.One;
   /// <summary>How far the top is moved along z, m.</summary>
   public float Lean { get; init; }
   public bool Solid { get; init; }
+  /// <summary>Not drawn: with <see cref="Solid"/>, what a hollow cab collides with.</summary>
+  public bool Hidden { get; init; }
+  internal bool IsClear => Color.A is > 0f and < 1f;
   public float Roughness { get; init; } = 0.75f;
   /// <summary>Sides of a cylinder that stands on its lower end; 0 is a box.</summary>
   public int Round { get; init; }
