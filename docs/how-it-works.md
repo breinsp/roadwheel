@@ -83,7 +83,7 @@ on the ground below its middle when it is at rest. Steering and curvature are po
 
 ## Exhaust, dust and smoke
 
-`vehicle.Model.Effects` keeps up to 240 puffs and draws them as one mesh, soft balls that face the camera and take the light
+`vehicle.Model.Effects` keeps up to 200 puffs and draws them as one mesh, solid balls with flat faces that take the light
 of the scene. Without puffs nothing is drawn, and far from the camera none are made (`VehicleEffects.SeenFrom`).
 
 - **Exhaust** comes out of the pipes in the spec while somebody is at the wheel, more and darker with the engine's load. Set
