@@ -6,7 +6,7 @@
   "mass": 12800, "powerKw": 205, "topSpeed": 27.8, "redlineRpm": 2800, "gears": 5,
   "gunCaliber": 25, "turretAt": [0, 1.86, 0.25],
   "paint": "#565c42", "rims": "#474c37",
-  "tread": 1, "diffLock": 0.5, "grip": 0.9, "sag": 0.14, "travel": 0.36,
+  "maxSteerDegrees": 40, "tread": 1, "diffLock": 0.5, "grip": 0.9, "sag": 0.14, "travel": 0.36,
   "wheels": [
     { "x": 1.09, "z": -2.02, "radius": 0.48, "width": 0.29, "steer": true, "drive": true },
     { "x": 1.09, "z": -0.92, "radius": 0.48, "width": 0.29, "steer": true, "drive": true },
@@ -99,12 +99,14 @@
     ]
   },
   "seats": [
-    { "name": "Driver", "role": "driver", "eye": [-0.52, 2.12, -1.05], "door": [-2.1, 0.5, -0.9] },
+    { "name": "Driver", "role": "driver", "eye": [-0.52, 2.08, -1.42], "door": [-2.1, 0.5, -0.9] },
     { "name": "Gunner", "role": "gunner", "turret": 0, "aims": true, "eye": [-0.4, 0.86, -0.7], "door": [-2.1, 0.5, 0.25] },
     { "name": "Commander", "role": "commander", "turret": 0, "eye": [0.36, 1.2, 0.25], "door": [2.1, 0.5, 0.25] },
-    { "name": "Scout 1", "role": "passenger", "eye": [-0.38, 2.35, 1.85], "door": [-0.4, 0.5, 4.1] },
-    { "name": "Scout 2", "role": "passenger", "eye": [0.38, 2.35, 1.85], "door": [0.4, 0.5, 4.1] },
-    { "name": "Scout 3", "role": "passenger", "eye": [-0.38, 2.35, 2.5], "door": [-0.4, 0.5, 4.8] },
-    { "name": "Scout 4", "role": "passenger", "eye": [0.38, 2.35, 2.5], "door": [0.4, 0.5, 4.8] }
+    { "name": "Scout 1", "role": "passenger", "eye": [-0.38, 2.35, 1.55], "door": [-0.4, 0.5, 4.1] },
+    { "name": "Scout 2", "role": "passenger", "eye": [0.38, 2.35, 1.55], "door": [0.4, 0.5, 4.1] },
+    { "name": "Scout 3", "role": "passenger", "eye": [-0.38, 2.35, 2.1], "door": [-0.4, 0.5, 4.8] },
+    { "name": "Scout 4", "role": "passenger", "eye": [0.38, 2.35, 2.1], "door": [0.4, 0.5, 4.8] },
+    { "name": "Scout 5", "role": "passenger", "eye": [-0.38, 2.35, 2.65], "door": [-0.4, 0.5, 5.5] },
+    { "name": "Scout 6", "role": "passenger", "eye": [0.38, 2.35, 2.65], "door": [0.4, 0.5, 5.5] }
   ]
 }
