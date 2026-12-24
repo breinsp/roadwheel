@@ -79,7 +79,7 @@ public sealed class VehicleVoice {
   private readonly Pipe[] _pipes;
   private readonly float[] _trim;
   private readonly bool _diesel, _turbine;
-  private readonly float _size, _link;
+  private readonly float _size, _link, _growl;
   private uint _seed = 2463534242;
   private readonly Ring[] _block;
   private Ring _metal, _plate;
@@ -103,16 +103,18 @@ public sealed class VehicleVoice {
     var cylinders = Math.Max(1, _engine.Cylinders);
     _size = Math.Clamp(MathF.Pow(_engine.PeakTorque / cylinders / 60f, 0.33f), 0.6f, 2.2f);
     _link = spec.IsTracked ? 0.16f : 0f;
-    var length = Math.Clamp(spec.Size.Z * 0.55f, 1f, 5f);
+    _growl = _engine.Growl;
+    var length = Math.Clamp(spec.Size.Z * 0.55f, 1f, 5f) * (1f + (0.7f * _growl));
     _pipes = new Pipe[cylinders >= 8 ? 2 : 1];
     // The second bank has a slightly longer way out.
     for (var i = 0; i < _pipes.Length; i++) { _pipes[i] = new Pipe((int)(length * (1f + (0.13f * i)) / HotGas * Rate)); }
     // No two cylinders are alike, which is what makes an engine sound like one.
     _trim = new float[cylinders];
     for (var i = 0; i < cylinders; i++) { _trim[i] = 1f + (Noise() * 0.13f); }
+    for (var i = 0; i < cylinders; i++) { _trim[i] *= 1f + (i % 2 == 0 ? 0.35f * _growl : -0.35f * _growl); }
     // The block, its covers and the sump, from a dull thud to the click of a valve.
     _block = new Ring[_tones.Length];
-    for (var i = 0; i < _tones.Length; i++) { _block[i] = Ring.At(_tones[i] / MathF.Sqrt(_size) * (1f + (0.06f * Noise())), 2.2f / _tones[i]); }
+    for (var i = 0; i < _tones.Length; i++) { _block[i] = Ring.At(_tones[i] / MathF.Sqrt(_size) / (1f + (0.45f * _growl)) * (1f + (0.06f * Noise())), 2.2f / _tones[i]); }
     (_metal, _plate) = (Ring.At(640f, 0.012f), Ring.At(2150f, 0.006f));
   }
 
@@ -145,7 +147,7 @@ public sealed class VehicleVoice {
     var slowFades = MathF.Exp(-turn / 0.075f);
     var fastFades = MathF.Exp(-turn / 0.018f);
     var share = Math.Clamp(rpm / _engine.RedlineRpm, 0f, 1.1f);
-    var opens = MathF.Min(0.9f, (0.07f + (0.1f * load) + (0.12f * share)) / _size);
+    var opens = MathF.Min(0.9f, (0.07f + (0.1f * load) + (0.12f * share)) / _size / (1f + (0.5f * _growl)));
     var spool = (_turbine ? MathF.Max(input.Running ? 0.34f : 0f, MathF.Max(load, share * 0.8f)) : _engine.Turbo ? load * share : 0f);
     var spools = 1f - MathF.Exp(-1f / (Rate * (_turbine ? 1.1f : 0.6f)));
     var grit = Math.Clamp(input.Grit, 0f, 1f);
@@ -160,7 +162,7 @@ public sealed class VehicleVoice {
         sound += 0.05f * Sine(_starter * 3f) + (0.03f * Sine(_starter * 8f));
       }
       sound += _link > 0f ? Tracks(noise) : Tires(noise, grit);
-      to[i] = MathF.Tanh(sound);
+      to[i] = MathF.Tanh(sound * (1f + (0.5f * _growl)));
     }
   }
 
@@ -171,7 +173,7 @@ public sealed class VehicleVoice {
     _cycle += step;
     if (_cycle >= 1f) {
       // Never quite on time. Coasting, what burns burns badly, and unevenly.
-      _cycle -= 1f + (Noise() * 0.05f);
+      _cycle -= 1f + (Noise() * 0.05f) + (_next % 2 == 0 ? 0.24f * _growl : -0.24f * _growl);
       var uneven = 0.14f + (0.2f * (1f - _load));
       var strength = fires * _trim[_next] * (0.3f + (0.7f * _load)) * (1f + (Noise() * uneven));
       _pipes[_next % _pipes.Length].Blow(strength);
@@ -194,7 +196,7 @@ public sealed class VehicleVoice {
     }
     _muffler += (pipes - _muffler) * opens;
     _muffler2 += (_muffler - _muffler2) * MathF.Min(0.95f, opens * 2.2f);
-    _rumbleSlow += (_muffler2 - _rumbleSlow) * 0.012f;
+    _rumbleSlow += (_muffler2 - _rumbleSlow) * (0.012f * (1f - (0.35f * _growl)));
     // The gas tears as it leaves: noise that comes in puffs.
     _rush += ((noise * MathF.Abs(flow)) - _rush) * 0.35f;
     _rushSlow += (_rush - _rushSlow) * 0.06f;
@@ -211,9 +213,9 @@ public sealed class VehicleVoice {
     var turbo = 0f;
     if (_spool > 0.02f) {
       _whine = Turn(_whine, 1900f + (4600f * _spool));
-      turbo = _spool * _spool * ((0.018f * Sine(_whine)) + (0.04f * (noise - _air)));
+      turbo = _spool * _spool * (1f - (0.75f * _growl)) * ((0.018f * Sine(_whine)) + (0.04f * (noise - _air)));
     }
-    return ((_muffler2 - _rumbleSlow) * ((_diesel ? 0.85f : 0.95f) + (0.45f * _load))) + ((_rush - _rushSlow) * (0.8f - (0.3f * _load))) + air + ring + turbo;
+    return ((_muffler2 - _rumbleSlow) * ((_diesel ? 0.85f : 0.95f) + (0.45f * _load)) * (1f + (0.6f * _growl))) + ((_rush - _rushSlow) * (0.8f - (0.3f * _load))) + air + ring + turbo;
   }
 
   [MethodImpl(MethodImplOptions.AggressiveOptimization)]

@@ -66,6 +66,7 @@ list says, and `axles`, `steeredAxles` and the vehicle's own `drive` do nothing.
 | `mass` | kg |
 | `powerKw`, `redlineRpm`, `gears` | engine and gearbox |
 | `engine`, `cylinders`, `turbo` | how it sounds: `petrol`, `diesel` or `turbine`; by default by `redlineRpm` and `powerKw` |
+| `growl` | 0 to 1, a deeper and rougher engine: it fires in uneven pairs |
 | `topSpeed` | what the highest gear is made for, m/s |
 | `axles`, `steeredAxles`, `drive` | without `wheels`; `drive` is `front`, `rear` or `all` |
 | `wheelRadius`, `wheelWidth`, `sag`, `travel` | for wheels that do not say otherwise |
