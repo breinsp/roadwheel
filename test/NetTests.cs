@@ -28,6 +28,8 @@ public static class NetTests {
     tests.Add("net", "Shown without physics interpolation too", () => Shown(Garage.Truck, false));
     tests.Add("net", "A shown vehicle can be taken over at speed", TakenOver);
     tests.Add("net", "The game allows or refuses shots", Shots);
+    tests.Add("net", "Second guns point and fire on their own", SecondGuns);
+    tests.Add("net", "Two people change places", Swaps);
     tests.Add("net", "Poses and playing them make no garbage", Garbage);
   }
 
@@ -376,6 +378,62 @@ public static class NetTests {
     Check(seen == 1 && shown.Turrets[0].Reload > 1f, "a shot from elsewhere is not seen");
     await _tests.Ticks(30);
     Check(shown.Turrets[0].Reload < spec.Turrets[0].ReloadTime - 0.3f, "never reloads");
+  }
+
+  private static async Task SecondGuns() {
+    var spec = VehicleConfig.Load("res://demo/vehicles/m1a1.json").Build();
+    var tank = Spawn(World(), spec);
+    await _tests.Ticks(120);
+    var fired = new List<int>();
+    var gunners = new List<long>();
+    tank.Fired += (turret, _) => fired.Add(turret);
+    for (var seat = 0; seat < 4; seat++) { tank.Crew.TrySit(20 + seat, seat); }
+    tank.AllowFire = (_, who) => { gunners.Add(who); return true; };
+    Check(tank.BesideGun(0) == 1 && tank.BesideGun(2) == -1, "the wrong gun is beside the cannon");
+    for (var i = 0; i < 300; i++) {
+      tank.Operate(0, new GunInput(Vector3.Right));
+      tank.Operate(2, new GunInput(Vector3.Forward));
+      tank.Operate(3, new GunInput(new Vector3(-1f, 0.3f, 0f)));
+      await _tests.Ticks(1);
+    }
+    Points(0, Vector3.Right);
+    Points(1, Vector3.Right);
+    Points(2, Vector3.Forward);
+    var beside = tank.GlobalTransform.AffineInverse() * tank.MuzzleTransform(1).Origin;
+    Check(beside.X > 1.5f && beside.Y > 1.5f && beside.Z > 0f, $"the muzzle beside the cannon is at {beside}");
+    // Its hatch lets it turn 110 degrees from where the turret points, and backward is further.
+    Check(MathF.Abs(tank.Turrets[3].Yaw) < Mathf.DegToRad(110.5f), $"the loader turned {tank.Turrets[3].Yaw} rad");
+    Check(tank.Operate(0, new GunInput(Vector3.Right, Second: true)) && fired.SequenceEqual([1]), "the second trigger does not fire the gun beside it");
+    Check(tank.Turrets[0].Reload == 0f && tank.Operate(0, new GunInput(Vector3.Right, true)) && fired.SequenceEqual([1, 0]), "the cannon waits for the other one");
+    Check(tank.Operate(2, new GunInput(Vector3.Forward, true)) && tank.Operate(3, new GunInput(null, true, true)), "those on top do not fire");
+    Check(gunners.SequenceEqual([21L, 21, 22, 23]), $"fired by {string.Join(", ", gunners)}");
+    tank.Break(VehicleDamage.None.With(VehiclePart.Gun));
+    await _tests.Ticks(30);
+    Check(!tank.TryFire(0) && tank.TryFire(1), "a broken cannon also stops the gun beside it, or fires");
+    tank.Break(VehicleDamage.None with { Lost = 1 });
+    await _tests.Ticks(30);
+    Check(!tank.TryFire(1) && !tank.TryFire(2) && !tank.TryFire(3), "a gun fires without the turret it was on");
+
+    void Points(int turret, Vector3 way) {
+      var off = Mathf.RadToDeg((-tank.MuzzleTransform(turret).Basis.Z).AngleTo(way));
+      Check(off < 1f, $"gun {turret} is {off} degrees off");
+    }
+  }
+
+  private static Task Swaps() {
+    var crew = new Crew([.. Garage.Truck.Build().Seats.Take(3)]);
+    crew.TrySit(5, 0);
+    crew.TrySit(-7, 1);
+    var log = new List<(long, int, int)>();
+    crew.Changed += (who, from, to) => log.Add((who, from, to));
+    crew.Allow = (who, _, _) => who != -7;
+    Check(!crew.TrySwap(5, 1) && crew[0] == 5 && crew[1] == -7 && log.Count == 0, "swapped with someone who may not");
+    crew.Allow = null;
+    Check(crew.TrySwap(5, 1) && crew[0] == -7 && crew[1] == 5, "did not swap");
+    Check(log.SequenceEqual([(5L, 0, 1), (-7L, 1, 0)]), $"changes: {string.Join(", ", log)}");
+    Check(crew.TrySwap(5, 2) && crew[2] == 5 && crew[1] == Crew.Nobody, "did not take a free one");
+    Check(!crew.TrySwap(9, 0) && !crew.TrySwap(5, 2) && !crew.TrySwap(5, 3), "swapped without a seat, with oneself or with no seat");
+    return Task.CompletedTask;
   }
 
   private static async Task Garbage() {

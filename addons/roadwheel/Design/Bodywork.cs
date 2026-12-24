@@ -328,8 +328,7 @@ internal sealed class Bodywork {
       YawRate = Mathf.DegToRad(caliber > 0.07f ? 36f : 60f),
       PitchRate = Mathf.DegToRad(caliber > 0.07f ? 18f : 45f),
       MaxPitch = Mathf.DegToRad(caliber > 0.07f ? 20f : 55f),
-      // Shell of 13 000 kg/m³ × caliber³ or so, at 900 m/s, and the gas behind it.
-      Recoil = 3000f * MathF.Pow(caliber, 3f) * 1300f * 2f,
+      Recoil = Blueprint.Recoil(caliber),
       ReloadTime = own.Reload ?? (caliber > 0.07f ? 5f : 0.35f),
       Parts = own.Parts ?? parts,
       GunParts = own.GunParts ?? [],

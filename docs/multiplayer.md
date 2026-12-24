@@ -25,7 +25,7 @@ input.Write(packet);                                    // VehicleInput.ByteSize
 Number the inputs, and send the last ten or so each time: then a lost packet does not matter. `Read`
 never gives values outside the limits, whatever the bytes are.
 
-A gunner has a `GunInput`: a direction in the world and the trigger. `vehicle.Operate(turret, input)`
+A gunner has a `GunInput`: a direction in the world, the trigger, and a second one for the gun beside it. `vehicle.Operate(turret, input)`
 applies it. The server has to check that the sender sits in that seat.
 
 ## Poses

@@ -134,7 +134,7 @@ public partial class Vehicle : RigidBody3D {
     for (var number = 0; number < spec.Turrets.Count; number++) {
       var turret = spec.Turrets[number];
       foreach (var part in turret.Parts) {
-        if (part.Solid) { _turretShapes.Add((number, AddShape(part, turret.Pivot))); }
+        if (part.Solid) { _turretShapes.Add((number, AddShape(part, TurretFrame(number).Origin))); }
       }
     }
 
@@ -225,8 +225,12 @@ public partial class Vehicle : RigidBody3D {
   }
 
   private void Simulate(float dt) {
+    var spec = Spec.Turrets;
     for (var i = 0; i < Turrets.Length; i++) {
-      Turrets[i].Step(Aims[i] is { } aim ? GlobalBasis.Transposed() * aim : null, dt);
+      var on = spec[i].On;
+      Turrets[i].Step(
+        Aims[i] is not { } aim || spec[i].Coaxial ? null
+        : on < 0 ? GlobalBasis.Transposed() * aim : (GlobalBasis * TurretFrame(on).Basis).Transposed() * aim, dt);
     }
     if (Sleeping) {
       if (Input.IsIdle && !Turning) {
@@ -349,26 +353,47 @@ public partial class Vehicle : RigidBody3D {
   public Transform3D SeatTransform(int seat) {
     var spec = Spec.Seats[seat];
     var local = spec.Turret >= 0
-      ? new Transform3D(new Basis(Vector3.Up, Turrets[spec.Turret].Yaw), Spec.Turrets[spec.Turret].Pivot)
+      ? TurretFrame(spec.Turret)
       : Transform3D.Identity;
     var body = IsInsideTree() ? GetGlobalTransformInterpolated() : Transform;
     return body * local * new Transform3D(Basis.Identity, spec.Eye);
   }
 
-  /// <summary>End of a barrel in the world, -Z along the shot.</summary>
-  public Transform3D MuzzleTransform(int turret) {
-    var sim = Turrets[turret];
-    var basis = new Basis(Vector3.Up, sim.Yaw) * new Basis(Vector3.Right, sim.Pitch);
-    return GlobalTransform * new Transform3D(basis, sim.Muzzle);
+  /// <summary>A turret as it is turned, in the vehicle's space.</summary>
+  private Transform3D TurretFrame(int turret) {
+    var spec = Spec.Turrets[turret];
+    var own = new Transform3D(new Basis(Vector3.Up, Turrets[turret].Yaw), spec.Pivot);
+    return spec.On < 0 ? own : (spec.Coaxial ? GunFrame(spec.On) : TurretFrame(spec.On)) * own;
   }
 
-  /// <summary>A gunner's tick: aims, and fires if the trigger is pulled and the gun may.</summary>
+  private Transform3D GunFrame(int turret) =>
+    TurretFrame(turret) * new Transform3D(new Basis(Vector3.Right, Turrets[turret].Pitch), Spec.Turrets[turret].Trunnion);
+
+  /// <summary>Where a gun tilts, in the world, -Z along its barrel: what a target has to be seen from to aim at it.</summary>
+  public Transform3D GunTransform(int turret) => GlobalTransform * GunFrame(turret);
+
+  /// <summary>End of a barrel in the world, -Z along the shot.</summary>
+  public Transform3D MuzzleTransform(int turret) =>
+    GlobalTransform * GunFrame(turret) * new Transform3D(Basis.Identity, Vector3.Forward * Spec.Turrets[turret].BarrelLength);
+
+  /// <summary>The barrel beside the gun of a turret, or -1.</summary>
+  public int BesideGun(int turret) {
+    for (var i = turret + 1; i < Spec.Turrets.Count; i++) {
+      if (Spec.Turrets[i].Coaxial && Spec.Turrets[i].On == turret) { return i; }
+    }
+    return -1;
+  }
+
+  /// <summary>A gunner's tick: aims, and fires what a trigger is pulled for and may. True if anything went off.</summary>
   public bool Operate(int turret, GunInput input) {
     Aims[turret] = input.Aim;
-    return input.Fire && TryFire(turret);
+    var fired = input.Fire && TryFire(turret);
+    return (input.Second && BesideGun(turret) is >= 0 and var beside && TryFire(beside)) || fired;
   }
 
-  private long GunnerOf(int turret) {
+  /// <summary>Whoever aims a turret, or the gun it is beside; <see cref="Crew.Nobody"/> if nobody does.</summary>
+  public long GunnerOf(int turret) {
+    if (Spec.Turrets[turret].Coaxial) { turret = Spec.Turrets[turret].On; }
     for (var seat = 0; seat < Spec.Seats.Count; seat++) {
       if (Spec.Seats[seat].Aims && Spec.Seats[seat].Turret == turret) { return Crew[seat]; }
     }
@@ -395,8 +420,7 @@ public partial class Vehicle : RigidBody3D {
     }
     Sleeping = false;
     _still = 0f;
-    var trunnion = GlobalTransform * (Spec.Turrets[turret].Pivot + Spec.Turrets[turret].Trunnion);
-    ApplyImpulse(muzzle.Basis.Z * Spec.Turrets[turret].Recoil, trunnion - GlobalPosition);
+    ApplyImpulse(muzzle.Basis.Z * Spec.Turrets[turret].Recoil, GunTransform(turret).Origin - GlobalPosition);
     Fired?.Invoke(turret, muzzle);
   }
 
@@ -440,6 +464,10 @@ public partial class Vehicle : RigidBody3D {
   /// </summary>
   /// <param name="sudden">It happens now, so parts fly off. False for someone who joins later.</param>
   public void Break(VehicleDamage damage, bool sudden = true) {
+    for (var i = 0; i < Turrets.Length; i++) {
+      // What a turret carries goes with it.
+      if (Spec.Turrets[i].On is >= 0 and var on && (damage.Lost & (1 << on)) != 0) { damage = damage with { Lost = (byte)(damage.Lost | (1 << i)) }; }
+    }
     var before = Sim.Damage;
     if (damage == before) { return; }
     Sim.Damage = damage;

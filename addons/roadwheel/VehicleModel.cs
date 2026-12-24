@@ -155,7 +155,8 @@ public partial class VehicleModel : Node3D {
     for (var t = 0; t < _turrets.Length; t++) {
       var off = (damage.Lost & (1 << t)) != 0;
       _turrets[t].Visible = !off;
-      if (off && (before.Lost & (1 << t)) == 0) { BlowOff(t, to, sudden); }
+      // What sits on another one goes with it.
+      if (off && (before.Lost & (1 << t)) == 0 && spec.Turrets[t].On < 0) { BlowOff(t, to, sudden); }
     }
     if (Effects is { } effects) {
       effects.Damage = damage.Wreck ? 1f : MathF.Max(damage.Engine ? 0.6f : 0f, Math.Clamp((damage.Wear - 0.5f) * 1.4f, 0f, 0.7f));
@@ -170,7 +171,7 @@ public partial class VehicleModel : Node3D {
     if (_wreckage is null) { return; }
     _wreckage.Clear();
     for (var t = 0; t < _turrets.Length; t++) {
-      if ((_vehicle.Damage.Lost & (1 << t)) != 0) { BlowOff(t, StepOf(_vehicle.Damage), sudden: false); }
+      if ((_vehicle.Damage.Lost & (1 << t)) != 0 && _vehicle.Spec.Turrets[t].On < 0) { BlowOff(t, StepOf(_vehicle.Damage), sudden: false); }
     }
   }
 
@@ -195,7 +196,6 @@ public partial class VehicleModel : Node3D {
   /// <summary>Where a turret lands follows from where it was, so it is much the same for everybody.</summary>
   private void BlowOff(int index, int step, bool sudden) {
     var spec = _vehicle.Spec.Turrets[index];
-    var body = Hull(spec.Parts, step);
     var solid = new Aabb(spec.Trunnion, Vector3.Zero);
     foreach (var part in spec.Parts) {
       if (!part.Solid) { continue; }
@@ -203,10 +203,11 @@ public partial class VehicleModel : Node3D {
     }
     var look = new Node3D();
     var middle = solid.GetCenter();
-    look.AddChild(new MeshInstance3D { Mesh = body, Position = -middle });
-    foreach (var child in _guns[index].GetChildren()) {
-      if (child is MeshInstance3D gun) {
-        look.AddChild(new MeshInstance3D { Mesh = gun.Mesh, Transform = new Transform3D(_guns[index].Basis, spec.Trunnion - middle) * gun.Transform });
+    Copy(_turrets[index], new Transform3D(Basis.Identity, -middle));
+    void Copy(Node from, Transform3D at) {
+      foreach (var child in from.GetChildren()) {
+        if (child is MeshInstance3D mesh) { look.AddChild(new MeshInstance3D { Mesh = mesh.Mesh, Transform = at * mesh.Transform }); }
+        else if (child is Node3D node) { Copy(node, at * node.Transform); }
       }
     }
     var random = new Random((int)(_vehicle.Mass / 10f) + index);
@@ -270,11 +271,12 @@ public partial class VehicleModel : Node3D {
       _turrets[t].AddChild(_turretBodies[t] = new MeshInstance3D { Mesh = Hull(turret.Parts) });
       _guns[t] = new Node3D { Name = "Gun", Position = turret.Trunnion };
       _turrets[t].AddChild(_guns[t]);
-      AddChild(_turrets[t]);
+      (turret.On < 0 ? this : turret.Coaxial ? _guns[turret.On] : _turrets[turret.On]).AddChild(_turrets[t]);
       if (turret.GunParts.Count > 0) {
         _guns[t].AddChild(_gunBodies[t] = new MeshInstance3D { Mesh = Hull(turret.GunParts) });
         continue;
       }
+      if (turret.Coaxial) { continue; }
       var barrel = new MeshKit();
       var paint = spec.Paint.Darkened(0.15f);
       var r = turret.BarrelRadius;

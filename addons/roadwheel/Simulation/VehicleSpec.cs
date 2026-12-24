@@ -70,6 +70,11 @@ public sealed record EngineSpec {
   public EngineKind Kind { get; init; } = EngineKind.Petrol;
   public int Cylinders { get; init; } = 4;
   public bool Turbo { get; init; }
+  /// <summary>
+  /// 0 fires evenly. Up to 1 it fires in uneven pairs through a longer, tighter exhaust: deeper and rougher, with less of a
+  /// whine from its turbo.
+  /// </summary>
+  public float Growl { get; init; }
   /// <summary>N·m at the best speed.</summary>
   public required float PeakTorque { get; init; }
   public required float IdleRpm { get; init; }
@@ -173,7 +178,14 @@ public sealed record SeatSpec {
 }
 
 public sealed record TurretSpec {
-  /// <summary>Where the turret turns, in the vehicle's space.</summary>
+  /// <summary>The turret that carries this one, which has to come before it, or -1 for the hull.</summary>
+  public int On { get; init; } = -1;
+  /// <summary>
+  /// A second barrel beside the gun of the turret that carries it: it points where that one does, and whoever aims
+  /// that one fires it with their other trigger. <see cref="Pivot"/> is then from where that gun tilts.
+  /// </summary>
+  public bool Coaxial { get; init; }
+  /// <summary>Where the turret turns, in the space of what carries it.</summary>
   public required Vector3 Pivot { get; init; }
   /// <summary>Where the gun tilts, in the turret's space.</summary>
   public required Vector3 Trunnion { get; init; }

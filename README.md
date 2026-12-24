@@ -64,7 +64,7 @@ A gamepad works too, except for choosing a seat by number.
   All of it is eight bytes to send.
 - **Seats** for driver, gunner, commander and passengers. Change them while driving; nobody gets out
   into a wall.
-- **Turrets** that turn at their own rate, with recoil that rocks the vehicle.
+- **Turrets** that turn at their own rate, with recoil that rocks the vehicle, a machine gun beside the cannon, and more guns on top of them.
 - **Roads** along a curve, banked in their bends, with markings and collision, and a helper that cuts
   your terrain to fit.
 - **A player** who walks, drives and shoots, and **a driver** that follows a road by itself.
