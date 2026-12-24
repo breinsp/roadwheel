@@ -13,6 +13,13 @@ public sealed class MeshKit {
 
   public bool IsEmpty => _points.Count == 0;
 
+  /// <summary>For one that is kept for later: no more memory than it needs.</summary>
+  internal void Trim() {
+    _points.TrimExcess();
+    _normals.TrimExcess();
+    _colors.TrimExcess();
+  }
+
   public static StandardMaterial3D Material(float roughness, float metallic = 0f) => new() {
     VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = roughness, Metallic = metallic,
   };
