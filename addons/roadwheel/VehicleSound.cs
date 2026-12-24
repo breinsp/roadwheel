@@ -42,6 +42,9 @@ public partial class VehicleSound : AudioStreamPlayer3D, IThreadPoolWorkItem {
     Stream = new AudioStreamGenerator { MixRate = VehicleVoice.Rate, BufferLength = Ahead },
     UnitSize = Math.Clamp(4f * MathF.Pow(vehicle.Spec.Engine.PeakTorque / 300f, 0.3f), 3f, 14f),
     MaxDistance = 400f,
+    // By default a vehicle ten metres off already sounds as if behind a wall.
+    AttenuationFilterCutoffHz = 9000f,
+    AttenuationFilterDb = -14f,
     AttenuationModel = AttenuationModelEnum.InverseDistance,
   };
 
