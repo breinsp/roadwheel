@@ -49,6 +49,12 @@ public sealed record Blueprint {
   /// <summary>m/s.</summary>
   public float TopSpeed { get; init; } = 45f;
   public float RedlineRpm { get; init; } = 5500f;
+  /// <summary>For the sound. By default slow engines are diesels.</summary>
+  public EngineKind? Engine { get; init; }
+  /// <summary>For the sound; by default as many as the power needs.</summary>
+  public int? Cylinders { get; init; }
+  /// <summary>Whether a turbo can be heard; by default in diesels.</summary>
+  public bool? Turbo { get; init; }
   public int Gears { get; init; } = 5;
   /// <summary>Axles, or road wheels on each side of a tracked vehicle.</summary>
   public int Axles { get; init; } = 2;
@@ -130,6 +136,7 @@ public sealed record Blueprint {
       ratios[gear] = top * MathF.Pow(spread, Gears - 1 - gear);
     }
 
+    var kind = Engine ?? (RedlineRpm < 3500f ? EngineKind.Diesel : EngineKind.Petrol);
     var body = Bodywork.Of(this, places);
     return new VehicleSpec {
       Name = Name,
@@ -140,6 +147,11 @@ public sealed record Blueprint {
       Wheels = wheels,
       Tracks = belts,
       Engine = new EngineSpec {
+        Kind = kind,
+        Cylinders = Cylinders ?? (kind == EngineKind.Diesel
+          ? PowerKw switch { < 120f => 4, < 370f => 6, < 650f => 8, _ => 12 }
+          : PowerKw switch { < 115f => 4, < 200f => 6, _ => 8 }),
+        Turbo = Turbo ?? kind == EngineKind.Diesel,
         PeakTorque = peakTorque,
         IdleRpm = MathF.Max(600f, RedlineRpm * 0.15f),
         RedlineRpm = RedlineRpm,

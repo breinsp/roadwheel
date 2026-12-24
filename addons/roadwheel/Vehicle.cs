@@ -72,6 +72,15 @@ public partial class Vehicle : RigidBody3D {
   /// <summary>Where the poses for <see cref="DisplayOnly"/> go.</summary>
   public PoseTimeline Timeline { get; private set; } = null!;
 
+  /// <summary>When the engine is on, for its sound and exhaust. By default while somebody is at the wheel.</summary>
+  public Func<bool>? Running { get; set; }
+
+  /// <summary>Whether the engine is on.</summary>
+  public bool EngineRuns => Running?.Invoke() ?? Crew.Driver != Crew.Nobody;
+
+  /// <summary>Engine, wheels and tracks to be heard; null if made without.</summary>
+  public VehicleSound? Sound { get; private set; }
+
   /// <summary>A gun fired: turret, and the end of its barrel with -Z along the shot.</summary>
   public event Action<int, Transform3D>? Fired;
 
@@ -85,13 +94,14 @@ public partial class Vehicle : RigidBody3D {
 
   /// <param name="visuals">False on a dedicated server: no meshes are made.</param>
   /// <param name="effects">Exhaust, dust and smoke; only with visuals.</param>
-  public static Vehicle Create(VehicleSpec spec, bool visuals = true, bool effects = true) {
+  /// <param name="sound">Engine, wheels and tracks; only with visuals.</param>
+  public static Vehicle Create(VehicleSpec spec, bool visuals = true, bool effects = true, bool sound = true) {
     var vehicle = new Vehicle { Name = "Vehicle" };
-    vehicle.Setup(spec, visuals, effects);
+    vehicle.Setup(spec, visuals, effects, sound);
     return vehicle;
   }
 
-  private void Setup(VehicleSpec spec, bool visuals, bool effects) {
+  private void Setup(VehicleSpec spec, bool visuals, bool effects, bool sound) {
     Spec = spec;
     Sim = new VehicleSim(spec);
     Crew = new Crew(spec.Seats);
@@ -136,6 +146,7 @@ public partial class Vehicle : RigidBody3D {
     if (visuals) {
       _model = VehicleModel.Create(this, effects);
       AddChild(_model);
+      if (sound) { AddChild(Sound = VehicleSound.Create(this)); }
     }
   }
 

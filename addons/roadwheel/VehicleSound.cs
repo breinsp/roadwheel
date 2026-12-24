@@ -1,0 +1,134 @@
+#nullable enable
+namespace Roadwheel;
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using Godot;
+
+/// <summary>
+/// Plays the <see cref="VehicleVoice"/> of a vehicle where its engine is. It is made while it plays, a
+/// few milliseconds ahead, and only within <see cref="AudioStreamPlayer3D.MaxDistance"/> of the
+/// listener. Bus and volume are those of the player.
+/// </summary>
+public partial class VehicleSound : AudioStreamPlayer3D, IThreadPoolWorkItem {
+  private const float Ahead = 0.15f;  // s, longer than two slow frames
+  private const int Piece = 256;
+
+  private static readonly List<VehicleSound> _playing = [];
+
+  /// <summary>How many vehicles can be heard at once; the nearest are.</summary>
+  public static int Most { get; set; } = 12;
+
+  private readonly float[] _piece = new float[Piece];
+  private readonly Vector2[] _frames = new Vector2[Piece * 12];
+  private Vehicle _vehicle = null!;
+  private VehicleVoice _voice = null!;
+  private AudioStreamGeneratorPlayback? _playback;
+  private VoiceInput _input;
+  private float _inside, _lets, _away;
+  private int _ready, _wanted;
+  private long _made;
+  private volatile bool _working;
+
+  /// <summary>0 outside, 1 for a listener shut in a cab: only the deep part gets through.</summary>
+  public float Muffled { get; set; }
+
+  public static VehicleSound Create(Vehicle vehicle) => new() {
+    Name = "Sound",
+    _vehicle = vehicle,
+    _voice = new VehicleVoice(vehicle.Spec),
+    Position = vehicle.Spec.EngineAt,
+    Stream = new AudioStreamGenerator { MixRate = VehicleVoice.Rate, BufferLength = Ahead },
+    UnitSize = Math.Clamp(4f * MathF.Pow(vehicle.Spec.Engine.PeakTorque / 300f, 0.3f), 3f, 14f),
+    MaxDistance = 400f,
+    AttenuationModel = AttenuationModelEnum.InverseDistance,
+  };
+
+  public override void _ExitTree() => Hush();
+
+  public override void _Process(double delta) {
+    var ear = GetViewport().GetCamera3D();
+    var away = ear?.GlobalPosition.DistanceTo(GlobalPosition) ?? float.MaxValue;
+    if (away > MaxDistance) {
+      Hush();
+      return;
+    }
+
+    var input = Listen();
+    if (_playback is null && ((!input.Running && input.Speed < 0.3f) || !Begin(away))) { return; }
+    _away = away;
+    if (_working) { return; }
+    // What was made since the last frame goes out, and the next piece is made meanwhile, on another thread.
+    if (_ready > 0) {
+      _playback!.PushBuffer(_ready == _frames.Length ? _frames : _frames[.._ready]);
+      _ready = 0;
+    }
+    if (_voice.IsSilent && !input.Running && input.Speed < 0.3f && _made > 0) {
+      Hush();
+      return;
+    }
+    var room = Math.Min(_playback!.GetFramesAvailable(), _frames.Length) / Piece * Piece;
+    if (room == 0) { return; }
+    (_input, _wanted, _lets) = (input, room, Mathf.Lerp(1f, 0.09f, Math.Clamp(Muffled, 0f, 1f)));
+    _working = true;
+    ThreadPool.UnsafeQueueUserWorkItem(this, preferLocal: false);
+  }
+
+  void IThreadPoolWorkItem.Execute() {
+    for (var at = 0; at < _wanted; at += Piece) {
+      _voice.Render(_piece, _input);
+      for (var i = 0; i < Piece; i++) {
+        _inside += (_piece[i] - _inside) * _lets;
+        _frames[at + i] = new Vector2(_inside, _inside);
+      }
+    }
+    (_ready, _made) = (_wanted, _made + _wanted);
+    _working = false;
+  }
+
+  private bool Begin(float away) {
+    if (_playing.Count >= Most) {
+      var farthest = _playing[0];
+      foreach (var other in _playing) {
+        if (other._away > farthest._away) { farthest = other; }
+      }
+      if (farthest._away < away * 1.2f) { return false; }
+      farthest.Hush();
+    }
+    Play();
+    _playback = GetStreamPlayback() as AudioStreamGeneratorPlayback;
+    if (_playback is null) { return false; }
+    _made = 0;
+    _playing.Add(this);
+    return true;
+  }
+
+  private void Hush() {
+    if (_playback is null) { return; }
+    _playback = null;
+    _playing.Remove(this);
+    Stop();
+  }
+
+  internal VoiceInput Listen() {
+    var (sim, spec) = (_vehicle.Sim, _vehicle.Spec);
+    var speed = 0f;
+    if (spec.IsTracked) {
+      for (var i = 0; i < sim.TrackSpeeds.Length; i++) { speed = MathF.Max(speed, MathF.Abs(sim.TrackSpeeds[i]) * spec.Tracks[i].SprocketRadius); }
+    }
+    else { speed = _vehicle.Velocity.Length(); }
+    var (slip, grit) = (0f, 0f);
+    // Only one wheel is asked: a vehicle that is only shown has to look for its ground.
+    if (speed > 0.5f && _vehicle.GroundUnder(spec.Wheels.Count - 1) is { } ground) {
+      var spray = ground.Surface.Spray;
+      grit = spray.Weight < 0.5f ? spray.Amount : 0f;
+      if (spray.Amount <= 0f && !spec.IsTracked) {
+        var sideways = MathF.Abs(_vehicle.Velocity.Dot(_vehicle.GlobalBasis.X));
+        var spins = MathF.Abs((sim.Wheels[^1].Speed * spec.Wheels[^1].Radius) - _vehicle.Speed);
+        slip = Math.Clamp((MathF.Max(sideways, spins) - 2.5f) / 6f, 0f, 1f);
+      }
+    }
+    return new VoiceInput(_vehicle.EngineRuns, sim.EngineRpm, sim.Load, speed, slip, grit);
+  }
+}

@@ -65,6 +65,7 @@ list says, and `axles`, `steeredAxles` and the vehicle's own `drive` do nothing.
 | `length`, `width`, `height`, `clearance` | the hull, m; `clearance` is the gap below it |
 | `mass` | kg |
 | `powerKw`, `redlineRpm`, `gears` | engine and gearbox |
+| `engine`, `cylinders`, `turbo` | how it sounds: `petrol`, `diesel` or `turbine`; by default by `redlineRpm` and `powerKw` |
 | `topSpeed` | what the highest gear is made for, m/s |
 | `axles`, `steeredAxles`, `drive` | without `wheels`; `drive` is `front`, `rear` or `all` |
 | `wheelRadius`, `wheelWidth`, `sag`, `travel` | for wheels that do not say otherwise |

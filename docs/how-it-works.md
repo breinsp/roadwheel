@@ -87,7 +87,7 @@ on the ground below its middle when it is at rest. Steering and curvature are po
 of the scene. Without puffs nothing is drawn, and far from the camera none are made (`VehicleEffects.SeenFrom`).
 
 - **Exhaust** comes out of the pipes in the spec while somebody is at the wheel, more and darker with the engine's load. Set
-  `Running` if your engines start by other rules.
+  `vehicle.Running` if your engines start by other rules.
 - **Dust and drops** are up to the ground: every `Surface` has a `Spray` with a color, an amount, and a weight from dust that hangs to
   water that falls. For rain, return surfaces with another one from `SurfaceAt`: `Surface.Dirt with { Spray = ... }`.
 - **Damage** and **Fire** are yours to set, from 0 to 1.
@@ -95,3 +95,16 @@ of the scene. Without puffs nothing is drawn, and far from the camera none are m
 
 `Vehicle.Create(spec, effects: false)` makes a vehicle without any. A vehicle that is only shown has them too; the load of its
 engine is part of its pose.
+
+## Sound
+
+`VehicleVoice` makes the sound, sample by sample, from the speed of the crankshaft, the load, the speed over the ground and what the
+ground is. Each cylinder that fires pushes a pulse into its exhaust pipe. The pulse runs to the open end and is thrown back upside
+down, so a long pipe sounds deeper than a short one. No two cylinders are equally strong, and they burn less evenly when the pedal is
+up. Diesels knock, turbos follow the load with a delay, and a turbine whines and roars instead of firing.
+
+`vehicle.Sound` plays it. It is an `AudioStreamPlayer3D`, so bus, volume and distance are set there. `Muffled` is for a listener in a
+closed cab. The nearest 12 vehicles can be heard (`VehicleSound.Most`), and their sound is made on other threads.
+
+`engine`, `cylinders` and `turbo` in a vehicle's file change it. `tools/test.sh listen` drives each preset for 24 seconds and writes
+what that sounds like to `artifacts/voices`.

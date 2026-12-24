@@ -61,7 +61,14 @@ public sealed record TrackSpec {
   public required float BrakeTorque { get; init; }
 }
 
+/// <summary>What burns in an engine, and how. A turbine has no cylinders.</summary>
+public enum EngineKind { Petrol, Diesel, Turbine }
+
 public sealed record EngineSpec {
+  // How it sounds; what it can do is in the rest.
+  public EngineKind Kind { get; init; } = EngineKind.Petrol;
+  public int Cylinders { get; init; } = 4;
+  public bool Turbo { get; init; }
   /// <summary>N·m at the best speed.</summary>
   public required float PeakTorque { get; init; }
   public required float IdleRpm { get; init; }

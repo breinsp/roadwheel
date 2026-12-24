@@ -58,6 +58,8 @@ A gamepad works too, except for choosing a seat by number.
   slope without creeping, and slide when asked for too much. Coarse treads hold better on soft ground.
 - **Engine and gearbox**: torque curve, clutch, automatic gears, engine braking.
 - **Exhaust, dust and smoke** by engine load, ground, speed and slip, in one draw call a vehicle.
+- **Sound** worked out while it plays: cylinders that fire in turn, the length of the exhaust pipe, diesel knock,
+  turbo or gas turbine, tires and track links. No recordings.
 - **Seats** for driver, gunner, commander and passengers. Change them while driving; nobody gets out
   into a wall.
 - **Turrets** that turn at their own rate, with recoil that rocks the vehicle.
@@ -193,7 +195,7 @@ simplified:
 - The gearbox and differentials are simple, and there is no manual shifting.
 - Suspension moves straight up and down.
 
-**Not there yet:** aircraft, trailers, damage, sound, crossings between roads, and vehicles you can
+**Not there yet:** aircraft, trailers, damage, crossings between roads, and vehicles you can
 edit in the inspector.
 
 ## Tests
