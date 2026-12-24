@@ -117,6 +117,36 @@ public sealed record SteeringSpec {
   public float TrackTorque { get; init; }
 }
 
+/// <summary>A rotor that carries a vehicle, and the small one at the tail that keeps it from turning.</summary>
+public sealed record RotorSpec {
+  /// <summary>Where the blades meet, in the vehicle's space.</summary>
+  public required Vector3 Hub { get; init; }
+  public required float Radius { get; init; }
+  public int Blades { get; init; } = 4;
+  /// <summary>Width of a blade, m.</summary>
+  public float Chord { get; init; } = 0.5f;
+  /// <summary>rad/s, always the same while it flies: only the angle of the blades changes.</summary>
+  public required float Speed { get; init; }
+  /// <summary>The most it can push at full speed, N.</summary>
+  public required float Lift { get; init; }
+  /// <summary>Seconds from standing still to full speed. Coming to a stop takes twice as long.</summary>
+  public float SpoolTime { get; init; } = 7f;
+  /// <summary>How far it leans to speed up, radians.</summary>
+  public float MaxTilt { get; init; } = Mathf.DegToRad(20f);
+  /// <summary>How far it leans into a bend at speed, radians.</summary>
+  public float MaxBank { get; init; } = Mathf.DegToRad(38f);
+  /// <summary>m/s.</summary>
+  public float ClimbRate { get; init; } = 9f;
+  /// <summary>m/s, less close to the ground.</summary>
+  public float SinkRate { get; init; } = 8f;
+  /// <summary>Turning on the spot, rad/s.</summary>
+  public float TurnRate { get; init; } = 0.9f;
+  public Vector3 TailHub { get; init; }
+  /// <summary>0 is none.</summary>
+  public float TailRadius { get; init; }
+  public int TailBlades { get; init; } = 4;
+}
+
 public enum SeatRole { Driver, Gunner, Commander, Passenger }
 
 /// <summary>How somebody is in a seat: on it, on their feet, or behind plates where nobody sees them.</summary>
@@ -238,6 +268,8 @@ public sealed record VehicleSpec {
   public required EngineSpec Engine { get; init; }
   public required GearboxSpec Gearbox { get; init; }
   public required SteeringSpec Steering { get; init; }
+  /// <summary>What it flies with; null for what stays on the ground.</summary>
+  public RotorSpec? Rotor { get; init; }
   /// <summary>Eases the throttle when driven wheels spin. Wheeled vehicles only.</summary>
   public bool TractionControl { get; init; }
   /// <summary>Share of the brakes that comes on by itself while no pedal is pressed, so that it does not roll on forever.</summary>

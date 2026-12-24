@@ -60,6 +60,20 @@ which is why a tank slows down in a tight turn.
 The visible belt is laid around the wheels every tick: an outer tangent from each to the next, an arc
 around it where the belt bends inward.
 
+## Flying
+
+A rotor pushes along the up axis of its vehicle and does nothing else. To go forward a helicopter has to
+lean forward, and to stop it has to lean back. The push goes with the square of the rotor's speed, which
+takes some seconds to build up, and is a quarter stronger just above the ground.
+
+A stabilizer does what makes real ones hard to fly. From `Climb`, `Drive`, `Side` and `Steer` it works out
+how fast to rise and where the top of the rotor should point, and turns the body there. Left alone it stops
+and holds its height. At speed, `Side` and `Steer` both fly a bend: it leans as much as it turns, so it does
+not slide sideways. The last meters down are slower by themselves, for which it looks at the ground below.
+
+Without an engine the air from below turns the rotor, enough to come down at about 8 m/s. Without anybody in
+the pilot's seat the engine is off, so a helicopter that is left in the air comes down that way too.
+
 ## Blueprints
 
 `Blueprint.Build` turns wishes into parts:

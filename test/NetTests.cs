@@ -76,7 +76,7 @@ public static class NetTests {
     Check(MathF.Abs(back.Drive - 0.5f) < 0.005f && back.Steer == -1f && MathF.Abs(back.Brake - 0.25f) < 0.003f && back.Handbrake, $"{back}");
     Check(back.Rounded() == back && VehicleInput.Parked.Rounded() == VehicleInput.Parked, "changes each time");
     Check(new VehicleInput(float.NaN, float.PositiveInfinity, float.NaN).Rounded() == default, "lets nonsense through");
-    Check(VehicleInput.Read([0x80, 0x7f, 0xff, 0xff]) is { Drive: -1f, Steer: 1f, Brake: 1f }, "leaves its limits");
+    Check(VehicleInput.Read([0x80, 0x7f, 0xff, 0xff, 0x80, 0x7f]) is { Drive: -1f, Steer: 1f, Brake: 1f, Climb: -1f, Side: 1f }, "leaves its limits");
 
     var random = new Random(4);
     for (var i = 0; i < 500; i++) {
@@ -103,7 +103,7 @@ public static class NetTests {
 
   private static void Poses() {
     var random = new Random(1);
-    foreach (var blueprint in Garage.All) {
+    foreach (var blueprint in Garage.All.Append(Garage.Helicopter)) {
       var spec = blueprint.Build();
       var back = new VehiclePose(spec);
       for (var i = 0; i < 300; i++) {
@@ -295,15 +295,15 @@ public static class NetTests {
       }
       var input = (now < 700 ? new VehicleInput(client.Speed < 9f ? 1f : 0f, MathF.Sin(now / 35f) * 0.7f) : VehicleInput.Parked).Rounded();
       client.Input = input;
-      var run = new byte[4 * 12];
-      for (var i = 0; i < 12; i++) { (i == 0 ? input : _sent.GetValueOrDefault((uint)Math.Max(0, now - i), VehicleInput.Parked)).Write(run.AsSpan(i * 4)); }
+      var run = new byte[VehicleInput.ByteSize * 12];
+      for (var i = 0; i < 12; i++) { (i == 0 ? input : _sent.GetValueOrDefault((uint)Math.Max(0, now - i), VehicleInput.Parked)).Write(run.AsSpan(i * VehicleInput.ByteSize)); }
       _sent[(uint)now] = input;
       up.Send(now, (uint)now, run);
 
       // The server does what it has inputs for.
       foreach (var (tick, bytes) in up.Receive(now)) {
         for (var i = 0u; i < 12 && i < tick; i++) {
-          if (tick - i > acknowledged) { waiting[tick - i] = VehicleInput.Read(bytes.AsSpan((int)i * 4)); }
+          if (tick - i > acknowledged) { waiting[tick - i] = VehicleInput.Read(bytes.AsSpan((int)i * VehicleInput.ByteSize)); }
         }
       }
       if (waiting.Count > (acknowledged == 0 ? 3 : 0)) {

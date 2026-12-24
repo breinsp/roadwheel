@@ -28,6 +28,8 @@ public partial class VehicleModel : Node3D {
   private MeshInstance3D?[] _gunBodies = [];
   private ArrayMesh[] _tires = [];
   private Wreckage? _wreckage;
+  private Node3D? _rotor, _tailRotor;
+  private float _turned;
 
   private sealed class Belt {
     public required TrackBelt Path;
@@ -280,7 +282,34 @@ public partial class VehicleModel : Node3D {
       barrel.Lathe([new(0f, 0f), new(0f, r * 1.7f), new(l * 0.18f, r * 1.6f), new(l * 0.18f, r), new(l * 0.5f, r), new(l * 0.5f, r * 1.4f), new(l * 0.62f, r * 1.4f), new(l * 0.62f, r * 0.9f), new(l, r * 0.85f), new(l, 0f)], 10, paint);
       _guns[t].AddChild(new MeshInstance3D { Mesh = barrel.Build(0.6f), Rotation = new Vector3(0f, MathF.PI / 2f, 0f) });
     }
+    if (spec.Rotor is { } rotor) {
+      AddChild(_rotor = new MeshInstance3D { Name = "Rotor", Position = rotor.Hub, Mesh = Blades(rotor.Radius, rotor.Blades, rotor.Chord, rotor.Radius * 0.018f) });
+      if (rotor.TailRadius > 0f) {
+        // On its side, so that it pushes across.
+        AddChild(_tailRotor = new Node3D { Name = "TailRotor", Position = rotor.TailHub, Rotation = new Vector3(0f, 0f, MathF.PI / 2f) });
+        _tailRotor.AddChild(new MeshInstance3D { Mesh = Blades(rotor.TailRadius, rotor.TailBlades, rotor.Chord * 0.5f, 0f) });
+      }
+    }
     Refresh(0f);
+  }
+
+  /// <param name="droop">How far the tips hang down, m.</param>
+  private static ArrayMesh Blades(float radius, int count, float chord, float droop) {
+    var kit = new MeshKit();
+    var dark = new Color(0.12f, 0.12f, 0.12f);
+    kit.Box(Vector3.Zero, new Vector3(chord * 1.6f, chord * 0.5f, chord * 1.6f), dark.Lightened(0.08f));
+    var root = radius * 0.06f;
+    for (var i = 0; i < count; i++) {
+      var turn = new Vector3(0f, 360f * i / count, 0f);
+      var way = new Basis(Vector3.Up, MathF.Tau * i / count);
+      // Two pieces, the outer one lower: enough to look heavy.
+      var (inner, outer) = (radius * 0.55f, radius);
+      kit.Part(new PartSpec(way * new Vector3((root + inner) / 2f, 0f, 0f), new Vector3(inner - root, 0.05f, chord), dark) { Turn = turn });
+      kit.Part(new PartSpec(way * new Vector3((inner + outer) / 2f, droop * -0.4f, 0f), new Vector3(outer - inner, 0.045f, chord), dark) {
+        Turn = turn with { Z = -Mathf.RadToDeg(droop * 0.8f / (outer - inner)) },
+      });
+    }
+    return kit.Build(0.6f);
   }
 
   private Belt MakeBelt(VehicleSpec spec, int index) {
@@ -327,6 +356,13 @@ public partial class VehicleModel : Node3D {
       // The outside of the mesh is at +x.
       if (wheel.Mount.X < 0f) { turn *= new Basis(Vector3.Up, MathF.PI); }
       _wheels[i].Transform = new Transform3D(turn, hub);
+    }
+    if (_rotor is not null) {
+      _turned = Mathf.PosMod(_turned + (sim.Drive.RotorSpeed * dt), MathF.Tau);
+      _rotor.Rotation = new Vector3(0f, _turned, 0f);
+      if (_tailRotor?.GetChild(0) is Node3D blades) { blades.Rotation = new Vector3(0f, Mathf.PosMod(_turned * 5f, MathF.Tau), 0f); }
+      _rotor.Visible = !_vehicle.Damage.Wreck;
+      if (_tailRotor is not null) { _tailRotor.Visible = !_vehicle.Damage.Wreck; }
     }
     for (var t = 0; t < _belts.Length; t++) {
       RefreshBelt(_belts[t], spec.Tracks[t], sim.TrackSpeeds[t], dt);

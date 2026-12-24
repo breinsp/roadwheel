@@ -18,6 +18,7 @@ public partial class Vehicle : RigidBody3D {
   private Surface[] _surfaces = [];
   private RigidBody3D?[] _movingGround = [];
   private VehicleModel? _model;
+  private RayCast3D? _altimeter;
   private float _still;
   private bool _displayOnly;
   private readonly List<(int Turret, CollisionShape3D Shape)> _turretShapes = [];
@@ -146,6 +147,10 @@ public partial class Vehicle : RigidBody3D {
     for (var i = 0; i < count; i++) {
       _rays[i] = MakeRays(spec.Wheels[i]);
     }
+    if (spec.Rotor is not null) {
+      _altimeter = new RayCast3D { Enabled = false, Position = Vector3.Up, TargetPosition = Vector3.Down * 60f, CollisionMask = CollisionMask };
+      AddChild(_altimeter);
+    }
     if (visuals) {
       _model = VehicleModel.Create(this, effects);
       AddChild(_model);
@@ -185,6 +190,7 @@ public partial class Vehicle : RigidBody3D {
         ray.CollisionMask = mask;
       }
     }
+    if (_altimeter is { } altimeter) { altimeter.CollisionMask = mask; }
   }
 
   // Only needed while it is shown and not simulated.
@@ -223,7 +229,7 @@ public partial class Vehicle : RigidBody3D {
       Turrets[i].Step(Aims[i] is { } aim ? GlobalBasis.Transposed() * aim : null, dt);
     }
     if (Sleeping) {
-      if (Input.IsIdle) {
+      if (Input.IsIdle && !Turning) {
         if (Turrets.Length > 0) { _model?.Refresh(0f); }
         return;
       }
@@ -242,6 +248,12 @@ public partial class Vehicle : RigidBody3D {
       Velocity = LinearVelocity,
       Spin = AngularVelocity,
     };
+    if (_altimeter is { } altimeter) {
+      Sim.Powered = EngineRuns;
+      altimeter.TargetPosition = altimeter.Basis.Inverse() * (at.Basis.Transposed() * (Vector3.Down * 60f));
+      altimeter.ForceRaycastUpdate();
+      Sim.Height = altimeter.IsColliding() ? at.Origin.Y + at.Basis.Y.Y - altimeter.GetCollisionPoint().Y - 1f : 60f;
+    }
     var linear = Sim.Step(ref body, Input, GetGravity(), dt, out var angular);
     ApplyCentralImpulse(linear);
     ApplyTorqueImpulse(angular);
@@ -255,8 +267,11 @@ public partial class Vehicle : RigidBody3D {
     _model?.Refresh(dt);
   }
 
+  /// <summary>Whether a rotor turns, or is about to.</summary>
+  private bool Turning => Spec.Rotor is not null && (EngineRuns || Sim.Drive.RotorSpeed > 0f);
+
   private void Rest(float dt) {
-    var still = Input.IsIdle && LinearVelocity.LengthSquared() < 0.0025f && AngularVelocity.LengthSquared() < 0.0025f;
+    var still = Input.IsIdle && !Turning && LinearVelocity.LengthSquared() < 0.0025f && AngularVelocity.LengthSquared() < 0.0025f;
     foreach (var ground in _movingGround) {
       still &= ground is null;
     }

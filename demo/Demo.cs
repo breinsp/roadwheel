@@ -203,6 +203,7 @@ public partial class Demo : Node3D {
     _status.Text = text.ToString();
     _help.Text = vehicle.Spec.Seats[_rider.Seat].Aims
       ? "Mouse aim, left button fire, F next seat, 1-9 seat, V view, E get out"
+      : vehicle.Spec.Rotor is not null && _rider.Seat == 0 ? "W and S forward and back, A and D turn, Space up, Shift down, F next seat, 1-9 seat, V view, E get out"
       : "WASD drive, Space handbrake, F next seat, 1-9 seat, V view, R put back on its wheels, E get out";
   }
 
@@ -264,6 +265,13 @@ public partial class Demo : Node3D {
           model.Break(damage);
         }
         if (Option("--ticks=") is { Length: > 0 } wait) { ticks = wait.ToInt(); }
+        // --fly=20 for how many meters up it goes first.
+        if (Option("--fly=") is { Length: > 0 } fly) {
+          model.Crew.TrySit(-52, 0);
+          model.Input = new VehicleInput(0f, 0f, Climb: 1f);
+          while (model.GlobalPosition.Y < fly.ToFloat()) { await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }
+          model.Input = new VehicleInput(1f, 0f, Side: Option("--side=") is { Length: > 0 } side ? side.ToFloat() : 0f);
+        }
         look = () => Follow(model, new Vector3(from[0], from[1], from[2]));
         break;
       case "half-track":

@@ -70,6 +70,10 @@ public struct DriveState {
   public float SinceShift;
   /// <summary>Where the steering is, -1 to 1. It follows the input at a limited rate.</summary>
   public float Steer;
+  /// <summary>rad/s.</summary>
+  public float RotorSpeed;
+  /// <summary>How hard the rotor pushes, N.</summary>
+  public float Lift;
 }
 
 /// <summary>
@@ -85,7 +89,7 @@ public struct DriveState {
 /// proportional to the slip; past the peak it slides.
 /// </para>
 /// </summary>
-public sealed class VehicleSim {
+public sealed partial class VehicleSim {
   public const int Substeps = 8;
   private const float RpmPerRad = 60f / MathF.Tau;
   private const float AirDensity = 1.2f;
@@ -282,7 +286,15 @@ public sealed class VehicleSim {
     var ahead = -body.Rotation.Z;
     var speed = body.Velocity.Dot(ahead);
 
-    PrepareControls(input, speed, dt, out var throttle, out var brake);
+    // On the ground a helicopter only rolls: it has brakes, and steers in the air.
+    var pedals = Spec.Rotor is null ? input : new VehicleInput(0f, input.Steer, input.Brake, input.Handbrake);
+    PrepareControls(pedals, speed, dt, out var throttle, out var brake);
+    var (lift, hold, wanted) = (Vector3.Zero, 0f, Vector3.Zero);
+    if (Spec.Rotor is { } rotor) {
+      throttle = Powered ? Math.Clamp(((Spec.Engine.RedlineRpm * 0.95f) - EngineRpm) / (Spec.Engine.RedlineRpm * 0.1f), 0f, 1f) : 0f;
+      lift = Fly(rotor, input, body, dt, out hold, out wanted);
+    }
+    var work = Load;
     // Sliding sideways is speed too, or a vehicle that slides would be asked to turn even faster.
     var course = body.Velocity - (up * body.Velocity.Dot(up));
     AimWheels(speed, course.Length(), body.Velocity.Dot(body.Rotation.X), -body.Spin.Dot(up), dt);
@@ -307,8 +319,8 @@ public sealed class VehicleSim {
     }
 
     for (var step = 0; step < Substeps; step++) {
-      var force = -0.5f * AirDensity * Spec.DragArea * body.Velocity.Length() * body.Velocity;
-      var torque = Vector3.Zero;
+      var force = lift - (0.5f * AirDensity * Spec.DragArea * body.Velocity.Length() * body.Velocity);
+      var torque = hold > 0f ? Stabilize(body, wanted, hold) : Vector3.Zero;
       Array.Clear(_torque);
       Array.Clear(_tireTorque);
       Array.Clear(_stiffness);
@@ -345,6 +357,7 @@ public sealed class VehicleSim {
       body.Spin += body.Rotation * (local * inverseInertia) * h;
     }
 
+    if (Spec.Rotor is not null) { Load = work; }
     StoreSpinners();
     for (var i = 0; i < Wheels.Length; i++) {
       ref var wheel = ref Wheels[i];
@@ -361,6 +374,7 @@ public sealed class VehicleSim {
   internal void ReadInto(VehiclePose pose) {
     (pose.Steer, pose.EngineSpeed, pose.Gear, pose.Load) = (Drive.Steer, Drive.EngineSpeed, Drive.Gear, Load);
     TrackSpeeds.CopyTo(pose.Speeds, 0);
+    if (Spec.Rotor is not null) { pose.Speeds[^1] = Drive.RotorSpeed; }
     for (var i = 0; i < Wheels.Length; i++) {
       pose.Hubs[i] = Wheels[i].Hub;
       if (Spec.Wheels[i].Track < 0) { pose.Speeds[_spinnerOf[i]] = Wheels[i].Speed; }
@@ -370,6 +384,7 @@ public sealed class VehicleSim {
   /// <summary>Looks like a pose, without simulating anything.</summary>
   internal void Show(VehiclePose pose) {
     (Drive.Steer, Drive.EngineSpeed, Drive.Gear, Load) = (pose.Steer, pose.EngineSpeed, pose.Gear, pose.Load);
+    if (Spec.Rotor is { } rotor) { (Drive.RotorSpeed, Drive.Lift) = (pose.Speeds[^1], pose.Load * rotor.Lift); }
     var speed = pose.Velocity.Dot(pose.Rotation * Vector3.Forward);
     AimWheels(speed, MathF.Abs(speed), 0f, 0f, 0f);
     for (var t = 0; t < TrackSpeeds.Length; t++) { TrackSpeeds[t] = pose.Speeds[t]; }

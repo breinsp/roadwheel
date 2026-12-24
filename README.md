@@ -166,7 +166,7 @@ vehicle.Input = driver.Drive(vehicle);           // every physics tick
 Roadwheel sends nothing by itself, but everything a server that decides needs is there. More in
 [docs/multiplayer.md](docs/multiplayer.md).
 
-- **Input** is small: 4 bytes a tick for a driver (`VehicleInput`), 5 for a gunner (`GunInput`).
+- **Input** is small: 6 bytes a tick for a driver (`VehicleInput`), 5 for a gunner (`GunInput`).
 - **Seats and shots** are asked for: `Crew.Allow` and `Vehicle.AllowFire` can refuse.
 - **Other players** see a vehicle with `DisplayOnly`. It is not simulated, but follows poses of about 50
   bytes and smooths over late and lost ones.
