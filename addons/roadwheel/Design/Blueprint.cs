@@ -92,6 +92,11 @@ public sealed record Blueprint {
   /// <summary>Seats by hand, instead of the ones of the style. The first is the first to be taken.</summary>
   public IReadOnlyList<SeatSpec>? Seats { get; init; }
 
+  /// <summary>Exhaust pipes by hand, instead of the ones of the style. An empty list is an electric one.</summary>
+  public IReadOnlyList<ExhaustSpec>? Exhausts { get; init; }
+  /// <summary>Where the engine is, for its sound and for smoke; by default where the style has it.</summary>
+  public Vector3? EngineAt { get; init; }
+
   public bool IsTracked => Wheels is null ? Style == BodyStyle.Tank : Wheels.Any(w => w.Track);
 
   /// <exception cref="ArgumentException">The wheels cannot carry or drive a vehicle; the message says why.</exception>
@@ -161,6 +166,8 @@ public sealed record Blueprint {
       Seats = Seats ?? body.Seats,
       Turrets = body.Turrets,
       Parts = Parts ?? body.Parts,
+      Exhausts = Exhausts ?? body.Exhausts,
+      EngineAt = EngineAt ?? body.EngineAt,
       Paint = Paint,
       Size = new Vector3(Width, Height, Length),
     };

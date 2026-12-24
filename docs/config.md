@@ -81,6 +81,8 @@ list says, and `axles`, `steeredAxles` and the vehicle's own `drive` do nothing.
 | `gunCaliber` | mm; 0 is no turret |
 | `turretAt` | `[x, y, z]`, if not where the style puts it |
 | `paint` | `"#4a5d23"` |
+| `exhausts` | pipes, if not those of the style: `[{ "place": [x, y, z], "direction": [0, 0, 1], "radius": 0.05 }]`; `[]` is none |
+| `engineAt` | `[x, y, z]`, where it smokes when damaged |
 
 ## A hull and seats of your own
 

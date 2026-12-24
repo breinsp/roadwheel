@@ -152,6 +152,12 @@ public sealed record PartSpec(Vector3 Center, Vector3 Size, Color Color) {
   public float Roughness { get; init; } = 0.75f;
 }
 
+/// <summary>Where the engine blows its smoke out.</summary>
+/// <param name="Place">The end of the pipe, in the vehicle's space.</param>
+/// <param name="Direction">Which way it blows, of length 1.</param>
+/// <param name="Radius">Of the pipe, m.</param>
+public sealed record ExhaustSpec(Vector3 Place, Vector3 Direction, float Radius);
+
 /// <summary>A whole vehicle as plain data. <see cref="Blueprint"/> works one out from a few numbers.</summary>
 public sealed record VehicleSpec {
   public required string Name { get; init; }
@@ -175,6 +181,9 @@ public sealed record VehicleSpec {
   public IReadOnlyList<SeatSpec> Seats { get; init; } = Array.Empty<SeatSpec>();
   public IReadOnlyList<TurretSpec> Turrets { get; init; } = Array.Empty<TurretSpec>();
   public IReadOnlyList<PartSpec> Parts { get; init; } = Array.Empty<PartSpec>();
+  public IReadOnlyList<ExhaustSpec> Exhausts { get; init; } = Array.Empty<ExhaustSpec>();
+  /// <summary>Where the engine is, for its sound and for smoke.</summary>
+  public Vector3 EngineAt { get; init; }
   public Color Paint { get; init; } = Colors.Gray;
   /// <summary>Length, height and width of the box around the vehicle, as x = width, y = height, z = length.</summary>
   public Vector3 Size { get; init; }

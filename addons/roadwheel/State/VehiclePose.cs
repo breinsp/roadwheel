@@ -11,7 +11,7 @@ using Godot;
 /// nothing here makes garbage.
 /// </summary>
 public sealed class VehiclePose {
-  private const int FixedSize = 12 + 6 + 6 + 6 + 1 + 2 + 1;
+  private const int FixedSize = 12 + 6 + 6 + 6 + 1 + 2 + 1 + 1;
   private const float SmallestThree = 23169f; // 2^14 * sqrt(2)
 
   public VehicleSpec Spec { get; }
@@ -24,6 +24,8 @@ public sealed class VehiclePose {
   /// <summary>rad/s, for the sound.</summary>
   public float EngineSpeed;
   public int Gear;
+  /// <summary>How hard the engine works, 0 to 1, for its sound and smoke.</summary>
+  public float Load;
   /// <summary>Height of each hub above full droop, m.</summary>
   public readonly float[] Hubs;
   /// <summary>rad/s of each track's sprocket, then of each wheel that is in no track.</summary>
@@ -47,7 +49,7 @@ public sealed class VehiclePose {
 
   public void CopyFrom(VehiclePose other) {
     (Position, Rotation, Velocity, Spin) = (other.Position, other.Rotation, other.Velocity, other.Spin);
-    (Steer, EngineSpeed, Gear) = (other.Steer, other.EngineSpeed, other.Gear);
+    (Steer, EngineSpeed, Gear, Load) = (other.Steer, other.EngineSpeed, other.Gear, other.Load);
     other.Hubs.CopyTo(Hubs, 0);
     other.Speeds.CopyTo(Speeds, 0);
     other.Turrets.CopyTo(Turrets, 0);
@@ -66,6 +68,7 @@ public sealed class VehiclePose {
     Steer = Mathf.Lerp(a.Steer, b.Steer, s);
     EngineSpeed = Mathf.Lerp(a.EngineSpeed, b.EngineSpeed, s);
     Gear = s < 0.5f ? a.Gear : b.Gear;
+    Load = Mathf.Lerp(a.Load, b.Load, s);
     for (var i = 0; i < Hubs.Length; i++) { Hubs[i] = Mathf.Lerp(a.Hubs[i], b.Hubs[i], s); }
     for (var i = 0; i < Speeds.Length; i++) { Speeds[i] = Mathf.Lerp(a.Speeds[i], b.Speeds[i], s); }
     for (var i = 0; i < Turrets.Length; i++) {
@@ -102,6 +105,7 @@ public sealed class VehiclePose {
     BinaryPrimitives.WriteHalfLittleEndian(to[at..], (Half)EngineSpeed);
     at += 2;
     to[at++] = (byte)(sbyte)Gear;
+    to[at++] = (byte)MathF.Round(Math.Clamp(Load, 0f, 1f) * 255f);
     for (var i = 0; i < Hubs.Length; i++) {
       to[at++] = (byte)MathF.Round(Math.Clamp(Hubs[i] / Spec.Wheels[i].Travel, 0f, 1f) * 255f);
     }
@@ -133,6 +137,7 @@ public sealed class VehiclePose {
     Rotation = ReadRotation(from[12..]);
     Steer = MathF.Max(-1f, (sbyte)from[30] / 127f);
     Gear = (sbyte)from[33];
+    Load = from[34] / 255f;
     for (var i = 0; i < Hubs.Length; i++) { Hubs[i] = from[FixedSize + i] / 255f * Spec.Wheels[i].Travel; }
     for (var i = 0; i < Speeds.Length; i++) { Speeds[i] = (float)BinaryPrimitives.ReadHalfLittleEndian(wheels[(i * 2)..]); }
     var turrets = wheels[(Speeds.Length * 2)..];

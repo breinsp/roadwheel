@@ -71,7 +71,6 @@ public partial class Demo : Node3D {
     vehicle.Fired += (turret, muzzle) => {
       var caliber = vehicle.Spec.Turrets[turret].BarrelRadius;
       AddChild(Shell.Create(muzzle, vehicle, caliber));
-      AddChild(Puff.Create(muzzle.Origin, caliber * 12f, new Color(0.9f, 0.75f, 0.5f)));
     };
     AddChild(vehicle);
     return vehicle;
@@ -248,6 +247,31 @@ public partial class Demo : Node3D {
         ticks = 190;
         look = () => Follow(half, new Vector3(-6f, 1.7f, -4.5f));
         break;
+      case "dust":
+        var carrier = _parked[4];
+        carrier.Crew.TrySit(-50, 0);
+        carrier.Place(new Transform3D(new Basis(Vector3.Up, 0.6f), new Vector3(20f, 0.4f, 60f)));
+        carrier.SurfaceAt = _ => Surface.Dirt;
+        carrier.Input = new VehicleInput(1f, 0f);
+        ticks = 260;
+        look = () => Follow(carrier, new Vector3(-9f, 3.2f, 15f));
+        break;
+      case "exhaust":
+        tank.Crew.TrySit(-51, 0);
+        tank.Input = new VehicleInput(1f, 0f);
+        ticks = 55;
+        look = () => Follow(tank, new Vector3(-6f, 3f, 11f));
+        break;
+      case "burning":
+        tank.Model!.Effects!.Damage = 1f;
+        tank.Model.Effects.Fire = 1f;
+        _parked[3].Model!.Effects!.Damage = 0.4f;
+        ticks = 300;
+        look = () => Aim(tank.Position + new Vector3(-9f, 4f, 13f), tank.Position + new Vector3(-2f, 2.4f, 0f));
+        break;
+      case "shot":
+        look = () => Aim(tank.Position + new Vector3(-9f, 3f, -9f), tank.Position + new Vector3(0f, 1.6f, -4f));
+        break;
       case "road":
         ticks = 420;
         look = () => Follow(_traffic[2].Vehicle, new Vector3(-3.6f, 1.9f, -7.5f));
@@ -283,6 +307,7 @@ public partial class Demo : Node3D {
     for (var i = 0; i < ticks; i++) {
       await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
       if (look is not null) { camera.Current = true; look(); }
+      if (view == "shot" && i == ticks - 8) { tank.Fire(0); }
     }
     foreach (var _ in new int[3]) { await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); }
     var image = GetViewport().GetTexture().GetImage();

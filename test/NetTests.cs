@@ -93,7 +93,7 @@ public static class NetTests {
       Position = new Vector3(Some(9000f), Some(300f), Some(9000f)),
       Rotation = new Quaternion(Some(1f), Some(1f), Some(1f), Some(1f)).Normalized(),
       Velocity = new Vector3(Some(40f), Some(40f), Some(40f)), Spin = new Vector3(Some(6f), Some(6f), Some(6f)),
-      Steer = Some(1f), EngineSpeed = random.NextSingle() * 700f, Gear = random.Next(-1, 7),
+      Steer = Some(1f), EngineSpeed = random.NextSingle() * 700f, Gear = random.Next(-1, 7), Load = random.NextSingle(),
     };
     for (var i = 0; i < pose.Hubs.Length; i++) { pose.Hubs[i] = random.NextSingle() * spec.Wheels[i].Travel; }
     for (var i = 0; i < pose.Speeds.Length; i++) { pose.Speeds[i] = Some(120f); }
@@ -110,6 +110,7 @@ public static class NetTests {
         var pose = Any(spec, random);
         Check(back.TryRead(Bytes(pose)), "is refused");
         Check(back.Position == pose.Position && back.Gear == pose.Gear, "is somewhere else");
+        Check(MathF.Abs(back.Load - pose.Load) < 0.003f, "works harder or less");
         Check(back.TurnedFrom(pose) < 0.0003f, $"turned by {back.TurnedFrom(pose)}");
         Check(back.Velocity.DistanceTo(pose.Velocity) < 0.03f && back.Spin.DistanceTo(pose.Spin) < 0.004f, $"{pose.Velocity} became {back.Velocity}");
         Check(pose.Hubs.Zip(back.Hubs).All(h => MathF.Abs(h.First - h.Second) < 0.002f), "hubs are off");

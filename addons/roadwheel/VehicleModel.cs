@@ -27,9 +27,13 @@ public partial class VehicleModel : Node3D {
     public float Angle;
   }
 
-  public static VehicleModel Create(Vehicle vehicle) {
+  /// <summary>Exhaust, dust and smoke; null if made without.</summary>
+  public VehicleEffects? Effects { get; private set; }
+
+  public static VehicleModel Create(Vehicle vehicle, bool effects = true) {
     var model = new VehicleModel { Name = "Model", _vehicle = vehicle };
     model.Build(vehicle.Spec);
+    if (effects) { model.AddChild(model.Effects = VehicleEffects.Create(vehicle)); }
     return model;
   }
 

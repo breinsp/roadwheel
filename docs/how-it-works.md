@@ -80,3 +80,18 @@ more power and gets another axle once there is room.
 
 Meters, kilograms, seconds, newtons and radians. Forward is -Z and right is +X. A vehicle's origin is
 on the ground below its middle when it is at rest. Steering and curvature are positive to the right.
+
+## Exhaust, dust and smoke
+
+`vehicle.Model.Effects` keeps up to 200 puffs and draws them as one mesh, solid balls with flat faces that take the light
+of the scene. Without puffs nothing is drawn, and far from the camera none are made (`VehicleEffects.SeenFrom`).
+
+- **Exhaust** comes out of the pipes in the spec while somebody is at the wheel, more and darker with the engine's load. Set
+  `Running` if your engines start by other rules.
+- **Dust and drops** are up to the ground: every `Surface` has a `Spray` with a color, an amount, and a weight from dust that hangs to
+  water that falls. For rain, return surfaces with another one from `SurfaceAt`: `Surface.Dirt with { Spray = ... }`.
+- **Damage** and **Fire** are yours to set, from 0 to 1.
+- `VehicleEffects.Wind` is where it all drifts.
+
+`Vehicle.Create(spec, effects: false)` makes a vehicle without any. A vehicle that is only shown has them too; the load of its
+engine is part of its pose.

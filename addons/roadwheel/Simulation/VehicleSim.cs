@@ -198,6 +198,9 @@ public sealed class VehicleSim {
 
   public float EngineRpm => Drive.EngineSpeed * RpmPerRad;
 
+  /// <summary>How hard the engine works, 0 to 1: how far the throttle is open.</summary>
+  public float Load { get; private set; }
+
   /// <summary>Back to standing still with the engine idling.</summary>
   public void Reset() {
     Drive = new DriveState { EngineSpeed = Spec.Engine.IdleRpm / RpmPerRad, Gear = 1, SinceShift = 10f };
@@ -323,7 +326,7 @@ public sealed class VehicleSim {
 
   /// <summary>Writes what one sees of the wheels and the engine. The hull is not known here.</summary>
   internal void ReadInto(VehiclePose pose) {
-    (pose.Steer, pose.EngineSpeed, pose.Gear) = (Drive.Steer, Drive.EngineSpeed, Drive.Gear);
+    (pose.Steer, pose.EngineSpeed, pose.Gear, pose.Load) = (Drive.Steer, Drive.EngineSpeed, Drive.Gear, Load);
     TrackSpeeds.CopyTo(pose.Speeds, 0);
     for (var i = 0; i < Wheels.Length; i++) {
       pose.Hubs[i] = Wheels[i].Hub;
@@ -333,7 +336,7 @@ public sealed class VehicleSim {
 
   /// <summary>Looks like a pose, without simulating anything.</summary>
   internal void Show(VehiclePose pose) {
-    (Drive.Steer, Drive.EngineSpeed, Drive.Gear) = (pose.Steer, pose.EngineSpeed, pose.Gear);
+    (Drive.Steer, Drive.EngineSpeed, Drive.Gear, Load) = (pose.Steer, pose.EngineSpeed, pose.Gear, pose.Load);
     var speed = pose.Velocity.Dot(pose.Rotation * Vector3.Forward);
     AimWheels(speed, MathF.Abs(speed), 0f, 0f, 0f);
     for (var t = 0; t < TrackSpeeds.Length; t++) { TrackSpeeds[t] = pose.Speeds[t]; }
@@ -497,6 +500,7 @@ public sealed class VehicleSim {
     var rpm = EngineRpm;
     // The idle governor opens the throttle by itself.
     var governed = MathF.Max(throttle, Math.Clamp((engine.IdleRpm - rpm) / (engine.IdleRpm * 0.2f), 0f, 1f));
+    Load = Drive.ShiftLeft > 0f ? 0f : throttle;
     var torque = (governed * engine.TorqueAt(rpm)) - ((1f - governed) * engine.Friction * rpm / engine.RedlineRpm);
 
     float mean = 0f, inertia = 0f;

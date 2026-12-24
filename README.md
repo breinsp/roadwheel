@@ -57,6 +57,7 @@ A gamepad works too, except for choosing a seat by number.
 - **Friction** for asphalt, gravel, dirt, grass, mud, sand, snow, ice and what you add. Tires hold on a
   slope without creeping, and slide when asked for too much. Coarse treads hold better on soft ground.
 - **Engine and gearbox**: torque curve, clutch, automatic gears, engine braking.
+- **Exhaust, dust and smoke** by engine load, ground, speed and slip, in one draw call a vehicle.
 - **Seats** for driver, gunner, commander and passengers. Change them while driving; nobody gets out
   into a wall.
 - **Turrets** that turn at their own rate, with recoil that rocks the vehicle.
@@ -65,6 +66,8 @@ A gamepad works too, except for choosing a seat by number.
 - **A player** who walks, drives and shoots, and **a driver** that follows a road by itself.
 
 <img src="docs/images/traffic.png" alt="A 6×6 truck driving itself through a bend of a banked road between hills" width="900">
+
+<img src="docs/images/dust.png" alt="An eight-wheeled carrier pulls away and leaves a trail of dust" width="900">
 
 ## Quick start
 
