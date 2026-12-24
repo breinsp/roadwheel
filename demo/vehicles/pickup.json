@@ -119,11 +119,11 @@
     { "center": [0, 0.39, 1.46], "size": [0.28, 0.28, 0.3], "color": "#26271f", "top": [0.8, 0.8] }
   ],
   "seats": [
-    { "name": "Driver", "role": "driver", "eye": [-0.38, 1.5, -0.28], "door": [-1.75, 0.4, -0.4] },
+    { "name": "Driver", "role": "driver", "hands": [-0.38, 1.15, -0.6], "eye": [-0.38, 1.5, -0.28], "door": [-1.75, 0.4, -0.4] },
     { "name": "Passenger 1", "role": "passenger", "eye": [0.38, 1.5, -0.28], "door": [1.75, 0.4, -0.4] },
     { "name": "Passenger 2", "role": "passenger", "eye": [-0.38, 1.5, 0.42], "door": [-1.75, 0.4, 0.5] },
     { "name": "Passenger 3", "role": "passenger", "eye": [0.38, 1.5, 0.42], "door": [1.75, 0.4, 0.5] },
-    { "name": "On the bed 1", "role": "passenger", "eye": [-0.42, 1.85, 1.75], "door": [-0.4, 0.4, 3.5] },
-    { "name": "On the bed 2", "role": "passenger", "eye": [0.42, 1.85, 1.75], "door": [0.4, 0.4, 3.5] }
+    { "name": "On the bed 1", "role": "passenger", "facing": 180, "floor": 0.95, "eye": [-0.42, 1.85, 1.35], "door": [-0.4, 0.4, 3.5] },
+    { "name": "On the bed 2", "role": "passenger", "facing": 180, "floor": 0.95, "eye": [0.42, 1.85, 1.35], "door": [0.4, 0.4, 3.5] }
   ]
 }

@@ -97,8 +97,8 @@
     { "center": [0.46, 2.435, 1.185], "size": [0.014, 0.939, 0.014], "round": 6, "turn": [8, 0, 0], "color": "#17181a", "loose": true }
   ],
   "seats": [
-    { "name": "Driver", "role": "driver", "eye": [-0.3, 1.45, 0.08], "door": [-1.9, 0.5, 0] },
-    { "name": "Passenger 1", "role": "passenger", "eye": [0.3, 1.45, 0.08], "door": [1.9, 0.5, 0] },
+    { "name": "Driver", "role": "driver", "hands": [-0.3, 1.09, -0.42], "floor": 0.92, "eye": [-0.3, 1.45, 0.08], "door": [-1.9, 0.5, 0] },
+    { "name": "Passenger 1", "role": "passenger", "floor": 0.92, "eye": [0.3, 1.45, 0.08], "door": [1.9, 0.5, 0] },
     { "name": "Passenger 2", "role": "passenger", "eye": [0, 1.85, 0.68], "door": [-1.9, 0.5, 1] }
   ]
 }

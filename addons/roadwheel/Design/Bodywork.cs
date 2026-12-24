@@ -234,7 +234,7 @@ internal sealed class Bodywork {
     EngineAt = new Vector3(_w * 0.2f, roof, -0.2f * _l);
     Lamps((-_l * 0.5f) - 0.01f, (_l * 0.5f) + 0.01f, waist + 0.08f, _w);
     Seats.Add(new SeatSpec {
-      Name = "Driver", Role = SeatRole.Driver, Eye = new Vector3(0f, roof + 0.16f, -0.3f * _l), Door = new Vector3(-(_w / 2f) - 0.8f, _c, -0.3f * _l),
+      Name = "Driver", Role = SeatRole.Driver, Pose = SeatPose.Inside, Eye = new Vector3(0f, roof + 0.16f, -0.3f * _l), Door = new Vector3(-(_w / 2f) - 0.8f, _c, -0.3f * _l),
     });
     if (_b.GunCaliber > 0f) { Turret(roof, 0.02f * _l, _w * 0.52f, _l * 0.24f, commander: true); }
     Passengers(0, roof - 0.35f, 0.12f * _l, 0.45f * _l, _w * 0.26f);
@@ -257,7 +257,7 @@ internal sealed class Bodywork {
     EngineAt = new Vector3(0f, roof, _l * 0.33f);
     Lamps(-_l * 0.475f, _l * 0.495f, sponson + 0.1f, _w * 0.9f);
     Seats.Add(new SeatSpec {
-      Name = "Driver", Role = SeatRole.Driver, Eye = new Vector3(0f, roof + 0.14f, -0.27f * _l), Door = new Vector3(-(_w / 2f) - 0.9f, _c, -0.2f * _l),
+      Name = "Driver", Role = SeatRole.Driver, Pose = SeatPose.Inside, Eye = new Vector3(0f, roof + 0.14f, -0.27f * _l), Door = new Vector3(-(_w / 2f) - 0.9f, _c, -0.2f * _l),
     });
     if (_b.GunCaliber > 0f) { Turret(roof, -0.03f * _l, _w * 0.66f, _l * 0.42f, commander: true); }
     Passengers(0, roof + 0.7f, 0.3f * _l, 0.45f * _l, _w * 0.25f);
@@ -308,12 +308,12 @@ internal sealed class Bodywork {
     });
     var door = new Vector3((_w / 2f) + 0.9f, _c, pivot.Z);
     Seats.Add(new SeatSpec {
-      Name = "Gunner", Role = SeatRole.Gunner, Turret = index, Aims = true,
+      Name = "Gunner", Role = SeatRole.Gunner, Turret = index, Aims = true, Pose = commander ? SeatPose.Inside : SeatPose.Standing,
       Eye = new Vector3(width * 0.2f, height + 0.32f, -length * 0.2f), Door = door,
     });
     if (commander) {
       Seats.Add(new SeatSpec {
-        Name = "Commander", Role = SeatRole.Commander, Turret = index,
+        Name = "Commander", Role = SeatRole.Commander, Turret = index, Pose = SeatPose.Inside,
         Eye = new Vector3(-width * 0.18f, height + 0.62f, length * 0.12f), Door = door with { X = -door.X },
       });
     }

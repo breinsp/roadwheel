@@ -124,17 +124,17 @@
     { "center": [-1, 2.8, -0.51], "size": [0.016, 1.615, 0.016], "round": 6, "turn": [7.8, 0, 0], "color": "#17181a", "loose": true }
   ],
   "seats": [
-    { "name": "Driver", "role": "driver", "eye": [-0.62, 2.4, -1.05], "door": [-2.1, 0.6, -1.2] },
-    { "name": "Passenger 1", "role": "passenger", "eye": [0.62, 2.38, -1.1], "door": [2.1, 0.6, -1.2] },
-    { "name": "Passenger 2", "role": "passenger", "eye": [-0.86, 2.72, 0.55], "door": [-0.5, 0.5, 5.1] },
-    { "name": "Passenger 3", "role": "passenger", "eye": [0.86, 2.72, 0.55], "door": [0.5, 0.5, 5.1] },
-    { "name": "Passenger 4", "role": "passenger", "eye": [-0.86, 2.72, 1.31], "door": [-0.5, 0.5, 5.7] },
-    { "name": "Passenger 5", "role": "passenger", "eye": [0.86, 2.72, 1.31], "door": [0.5, 0.5, 5.7] },
-    { "name": "Passenger 6", "role": "passenger", "eye": [-0.86, 2.72, 2.07], "door": [-0.5, 0.5, 6.3] },
-    { "name": "Passenger 7", "role": "passenger", "eye": [0.86, 2.72, 2.07], "door": [0.5, 0.5, 6.3] },
-    { "name": "Passenger 8", "role": "passenger", "eye": [-0.86, 2.72, 2.83], "door": [-0.5, 0.5, 6.9] },
-    { "name": "Passenger 9", "role": "passenger", "eye": [0.86, 2.72, 2.83], "door": [0.5, 0.5, 6.9] },
-    { "name": "Passenger 10", "role": "passenger", "eye": [-0.86, 2.72, 3.59], "door": [-0.5, 0.5, 7.5] },
-    { "name": "Passenger 11", "role": "passenger", "eye": [0.86, 2.72, 3.59], "door": [0.5, 0.5, 7.5] }
+    { "name": "Driver", "role": "driver", "hands": [-0.62, 1.99, -1.42], "floor": 1.15, "eye": [-0.62, 2.4, -1.05], "door": [-2.1, 0.6, -1.2] },
+    { "name": "Passenger 1", "role": "passenger", "floor": 1.15, "eye": [0.62, 2.38, -1.1], "door": [2.1, 0.6, -1.2] },
+    { "name": "Passenger 2", "role": "passenger", "facing": -90, "floor": 1.2, "eye": [-0.74, 2.72, 0.55], "door": [-0.5, 0.5, 5.1] },
+    { "name": "Passenger 3", "role": "passenger", "facing": 90, "floor": 1.2, "eye": [0.74, 2.72, 0.55], "door": [0.5, 0.5, 5.1] },
+    { "name": "Passenger 4", "role": "passenger", "facing": -90, "floor": 1.2, "eye": [-0.74, 2.72, 1.31], "door": [-0.5, 0.5, 5.7] },
+    { "name": "Passenger 5", "role": "passenger", "facing": 90, "floor": 1.2, "eye": [0.74, 2.72, 1.31], "door": [0.5, 0.5, 5.7] },
+    { "name": "Passenger 6", "role": "passenger", "facing": -90, "floor": 1.2, "eye": [-0.74, 2.72, 2.07], "door": [-0.5, 0.5, 6.3] },
+    { "name": "Passenger 7", "role": "passenger", "facing": 90, "floor": 1.2, "eye": [0.74, 2.72, 2.07], "door": [0.5, 0.5, 6.3] },
+    { "name": "Passenger 8", "role": "passenger", "facing": -90, "floor": 1.2, "eye": [-0.74, 2.72, 2.83], "door": [-0.5, 0.5, 6.9] },
+    { "name": "Passenger 9", "role": "passenger", "facing": 90, "floor": 1.2, "eye": [0.74, 2.72, 2.83], "door": [0.5, 0.5, 6.9] },
+    { "name": "Passenger 10", "role": "passenger", "facing": -90, "floor": 1.2, "eye": [-0.74, 2.72, 3.59], "door": [-0.5, 0.5, 7.5] },
+    { "name": "Passenger 11", "role": "passenger", "facing": 90, "floor": 1.2, "eye": [0.74, 2.72, 3.59], "door": [0.5, 0.5, 7.5] }
   ]
 }

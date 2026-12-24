@@ -26,6 +26,7 @@ public static class ConfigTests {
     tests.Add("config", "Real vehicles have their real size", RealSizes);
     tests.Add("config", "Cars and trucks after real ones have their size", RealCarSizes);
     tests.Add("config", "Windows are see-through, and what is hidden still collides", Windows);
+    tests.Add("config", "A seat says how somebody is in it", Seats);
   }
 
   private static void Drives(Blueprint blueprint) {
@@ -186,6 +187,13 @@ public static class ConfigTests {
       Check(MathF.Abs(size.X - width) < 0.12f && MathF.Abs(size.Z - length) < 0.12f, $"{file} is {size.Z:0.00} m long and {size.X:0.00} m wide");
       Check(MathF.Abs(hull.Max(c => c.Y) - height) < 0.1f, $"the roof of {file} is {hull.Max(c => c.Y):0.00} m high");
     }
+  }
+
+  private static void Seats() {
+    var humvee = VehicleConfig.Parse(VehicleConfig.Write(VehicleConfig.Load("res://demo/vehicles/humvee.json"))).Build();
+    Check(humvee.Seats[0] is { Pose: SeatPose.Sitting, Hands: not null } && humvee.Seats[1].Pose == SeatPose.Standing, "the driver sits at a wheel, the gunner stands");
+    Check(VehicleConfig.Load("res://demo/vehicles/m925.json").Build().Seats[^1].Facing == 90f, "the bench on the right looks to the left");
+    Check(VehicleConfig.Load("res://demo/vehicles/m1a1.json").Build().Seats.All(s => s.Pose == SeatPose.Inside), "nobody sees the crew of a tank");
   }
 
   private static void Windows() {

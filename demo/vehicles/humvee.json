@@ -146,8 +146,8 @@
     ]
   },
   "seats": [
-    { "name": "Driver", "role": "driver", "eye": [-0.55, 1.55, -0.22], "door": [-1.95, 0.5, -0.25] },
-    { "name": "Gunner", "role": "gunner", "turret": 0, "aims": true, "eye": [0, 0.78, 0.24], "door": [1.95, 0.5, 0.95] },
+    { "name": "Driver", "role": "driver", "hands": [-0.58, 1.23, -0.55], "eye": [-0.55, 1.55, -0.22], "door": [-1.95, 0.5, -0.25] },
+    { "name": "Gunner", "role": "gunner", "turret": 0, "aims": true, "pose": "standing", "floor": 1.6, "hands": [0, 0.42, 0], "eye": [0, 0.78, 0.24], "door": [1.95, 0.5, 0.95] },
     { "name": "Commander", "role": "commander", "eye": [0.55, 1.55, -0.22], "door": [1.95, 0.5, -0.25] },
     { "name": "Passenger 1", "role": "passenger", "eye": [-0.55, 1.55, 0.66], "door": [-1.95, 0.5, 0.68] },
     { "name": "Passenger 2", "role": "passenger", "eye": [0.55, 1.55, 0.66], "door": [1.95, 0.5, 1.6] }

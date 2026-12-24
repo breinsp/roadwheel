@@ -112,6 +112,9 @@ public sealed record SteeringSpec {
 
 public enum SeatRole { Driver, Gunner, Commander, Passenger }
 
+/// <summary>How somebody is in a seat: on it, on their feet, or behind plates where nobody sees them.</summary>
+public enum SeatPose { Sitting, Standing, Inside }
+
 public sealed record SeatSpec {
   public required string Name { get; init; }
   public required SeatRole Role { get; init; }
@@ -122,6 +125,14 @@ public sealed record SeatSpec {
   /// <summary>The turret that this seat aims, or that carries it, or -1.</summary>
   public int Turret { get; init; } = -1;
   public bool Aims { get; init; }
+  /// <summary>For whoever draws the people. The vehicle itself has no use for it, nor for what follows.</summary>
+  public SeatPose Pose { get; init; }
+  /// <summary>Which way the seat looks, degrees to the left of ahead: 90 for a bench on the right, 180 for backwards.</summary>
+  public float Facing { get; init; }
+  /// <summary>How far below the eyes the feet stand.</summary>
+  public float Floor { get; init; } = 1.05f;
+  /// <summary>The middle of what both hands hold, a wheel or the grips of a gun, in the space of <see cref="Eye"/>.</summary>
+  public Vector3? Hands { get; init; }
 }
 
 public sealed record TurretSpec {

@@ -119,8 +119,13 @@ With `"turn": [0, 0, 90]` an `outline` becomes a side view: its first number is 
 | `eye` | where the camera is |
 | `door` | where one gets in and out |
 | `turret`, `aims` | 0 for a seat in the turret, true for the one that aims it |
+| `pose` | `sitting`, `standing` or `inside`, which is out of sight |
+| `facing` | degrees to the left of ahead: 90 for a bench on the right, 180 for backwards |
+| `floor` | m that the feet are below the eyes, 1.05 if not given |
+| `hands` | the middle of the wheel, or of the grips of a gun |
 
-`eye` is relative to the turret's `turretAt` for a seat in the turret.
+`eye` and `hands` are relative to the turret's `turretAt` for a seat in the turret. The last four are for a game that
+shows who sits there; the addon draws nobody.
 
 ## A turret of your own
 
