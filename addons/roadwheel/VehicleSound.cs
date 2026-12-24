@@ -40,8 +40,9 @@ public partial class VehicleSound : AudioStreamPlayer3D, IThreadPoolWorkItem {
     _voice = new VehicleVoice(vehicle.Spec),
     Position = vehicle.Spec.EngineAt,
     Stream = new AudioStreamGenerator { MixRate = VehicleVoice.Rate, BufferLength = Ahead },
-    UnitSize = Math.Clamp(4f * MathF.Pow(vehicle.Spec.Engine.PeakTorque / 300f, 0.3f), 3f, 14f),
-    MaxDistance = 400f,
+    UnitSize = vehicle.Spec.Rotor is not null ? 26f : Math.Clamp(4f * MathF.Pow(vehicle.Spec.Engine.PeakTorque / 300f, 0.3f), 3f, 14f),
+    // One hears a helicopter long before one sees it.
+    MaxDistance = vehicle.Spec.Rotor is null ? 400f : 1800f,
     // By default a vehicle ten metres off already sounds as if behind a wall.
     AttenuationFilterCutoffHz = 9000f,
     AttenuationFilterDb = -14f,
@@ -59,7 +60,7 @@ public partial class VehicleSound : AudioStreamPlayer3D, IThreadPoolWorkItem {
     }
 
     var input = Listen();
-    if (_playback is null && ((!input.Running && input.Speed < 0.3f) || !Begin(away))) { return; }
+    if (_playback is null && ((!input.Running && input.Speed < 0.3f && input.Rotor < 0.02f) || !Begin(away))) { return; }
     _away = away;
     if (_working) { return; }
     // What was made since the last frame goes out, and the next piece is made meanwhile, on another thread.
@@ -67,7 +68,7 @@ public partial class VehicleSound : AudioStreamPlayer3D, IThreadPoolWorkItem {
       _playback!.PushBuffer(_ready == _frames.Length ? _frames : _frames[.._ready]);
       _ready = 0;
     }
-    if (_voice.IsSilent && !input.Running && input.Speed < 0.3f && _made > 0) {
+    if (_voice.IsSilent && !input.Running && input.Speed < 0.3f && input.Rotor < 0.02f && _made > 0) {
       Hush();
       return;
     }
@@ -131,6 +132,12 @@ public partial class VehicleSound : AudioStreamPlayer3D, IThreadPoolWorkItem {
         var spins = MathF.Abs((sim.Wheels[^1].Speed * spec.Wheels[^1].Radius) - _vehicle.Speed);
         slip = Math.Clamp((MathF.Max(sideways, spins) - 2.5f) / 6f, 0f, 1f);
       }
+    }
+    if (spec.Rotor is not null) {
+      var (velocity, up) = (_vehicle.Velocity, _vehicle.GlobalBasis.Y);
+      var sinks = Math.Clamp((-velocity.Y - 1f) / 6f, 0f, 1f) * Math.Clamp(velocity.Length() / 12f, 0.3f, 1f);
+      var bends = Math.Clamp((0.94f - up.Y) / 0.16f, 0f, 1f) * Math.Clamp(velocity.Length() / 40f, 0f, 1f);
+      return new VoiceInput(_vehicle.EngineRuns, sim.EngineRpm, sim.Load, 0f, 0f, 0f, sim.RotorShare, MathF.Max(sinks, bends));
     }
     return new VoiceInput(_vehicle.EngineRuns, sim.EngineRpm, sim.Load, speed, slip, grit);
   }

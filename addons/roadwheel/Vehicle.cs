@@ -341,6 +341,21 @@ public partial class Vehicle : RigidBody3D {
     return found.Touching ? (found.Surface, found.Point) : null;
   }
 
+  /// <summary>
+  /// The ground a rotor blows at, however far below, and how far the wheels are above it. Looks for it anew
+  /// each time.
+  /// </summary>
+  internal (Surface Surface, Vector3 Point, float Height)? GroundBelow() {
+    if (_altimeter is not { } altimeter) { return null; }
+    var at = GlobalTransform;
+    altimeter.TargetPosition = at.Basis.Transposed() * (Vector3.Down * 60f);
+    altimeter.ForceRaycastUpdate();
+    if (!altimeter.IsColliding()) { return null; }
+    var point = altimeter.GetCollisionPoint();
+    var surface = SurfaceAt?.Invoke(point) ?? Surface.Of(altimeter.GetCollider());
+    return (surface, point, at.Origin.Y - point.Y);
+  }
+
   private void OnCrewChanged(long occupant, int before, int after) {
     if (before >= 0) {
       var seat = Spec.Seats[before];

@@ -29,6 +29,7 @@ public partial class VehicleModel : Node3D {
   private ArrayMesh[] _tires = [];
   private Wreckage? _wreckage;
   private Node3D? _rotor, _tailRotor;
+  private MeshInstance3D? _sweep, _tailSweep;
   private float _turned;
 
   private sealed class Belt {
@@ -286,13 +287,36 @@ public partial class VehicleModel : Node3D {
     }
     if (spec.Rotor is { } rotor) {
       AddChild(_rotor = new MeshInstance3D { Name = "Rotor", Position = rotor.Hub, Mesh = Blades(rotor.Radius, rotor.Blades, rotor.Chord, rotor.Radius * 0.018f) });
+      _rotor.AddChild(_sweep = Sweep(rotor.Radius, rotor.Blades, rotor.Speed / 50f, rotor.Radius * -0.012f));
       if (rotor.TailRadius > 0f) {
         // On its side, so that it pushes across.
         AddChild(_tailRotor = new Node3D { Name = "TailRotor", Position = rotor.TailHub, Rotation = new Vector3(0f, 0f, MathF.PI / 2f) });
         _tailRotor.AddChild(new MeshInstance3D { Mesh = Blades(rotor.TailRadius, rotor.TailBlades, rotor.Chord * 0.5f, 0f) });
+        _tailRotor.GetChild(0).AddChild(_tailSweep = Sweep(rotor.TailRadius, rotor.TailBlades, MathF.Tau / rotor.TailBlades, 0f));
       }
     }
     Refresh(0f);
+  }
+
+  /// <summary>What the eye sees of blades that are too fast for it: a shade that trails behind each.</summary>
+  /// <param name="angle">How far it trails, radians.</param>
+  private static MeshInstance3D Sweep(float radius, int count, float angle, float height) {
+    const int Pieces = 5;
+    var kit = new MeshKit();
+    angle = MathF.Min(angle, MathF.Tau / count);
+    for (var i = 0; i < count; i++) {
+      for (var p = 0; p < Pieces; p++) {
+        var (a, b) = ((MathF.Tau * i / count) - (angle * p / Pieces), (MathF.Tau * i / count) - (angle * (p + 1) / Pieces));
+        // The same way as the blades turn: around the up axis.
+        Vector3 At(float turn, float far) => new(MathF.Cos(turn) * far, height, -MathF.Sin(turn) * far);
+        kit.Quad(At(a, radius * 0.08f), At(a, radius), At(b, radius), At(b, radius * 0.08f), Vector3.Down * 9f, new Color(0.13f, 0.13f, 0.13f, 0.34f * (1f - (p / (float)Pieces))));
+      }
+    }
+    var mesh = kit.Build(1f, clear: true);
+    if (mesh.SurfaceGetMaterial(0) is StandardMaterial3D shade) {
+      (shade.CullMode, shade.ShadingMode) = (BaseMaterial3D.CullModeEnum.Disabled, BaseMaterial3D.ShadingModeEnum.Unshaded);
+    }
+    return new MeshInstance3D { Name = "Sweep", Mesh = mesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
   }
 
   /// <param name="droop">How far the tips hang down, m.</param>
@@ -364,7 +388,12 @@ public partial class VehicleModel : Node3D {
       _rotor.Rotation = new Vector3(0f, _turned, 0f);
       if (_tailRotor?.GetChild(0) is Node3D blades) { blades.Rotation = new Vector3(0f, Mathf.PosMod(_turned * 5f, MathF.Tau), 0f); }
       _rotor.Visible = !_vehicle.Damage.Wreck;
-      if (_tailRotor is not null) { _tailRotor.Visible = !_vehicle.Damage.Wreck; }
+      if (_tailRotor is not null) { _tailRotor.Visible = !_vehicle.Damage.Has(VehiclePart.TailRotor); }
+      // Slow blades can be seen as they are.
+      var blur = Math.Clamp((sim.RotorShare - 0.35f) / 0.5f, 0f, 1f);
+      foreach (var sweep in (ReadOnlySpan<MeshInstance3D?>)[_sweep, _tailSweep]) {
+        if (sweep is not null) { (sweep.Visible, sweep.Transparency) = (blur > 0f, 1f - blur); }
+      }
     }
     for (var t = 0; t < _belts.Length; t++) {
       RefreshBelt(_belts[t], spec.Tracks[t], sim.TrackSpeeds[t], dt);

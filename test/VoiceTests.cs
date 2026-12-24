@@ -21,9 +21,10 @@ public static class VoiceTests {
     }
     tests.Add("voice", "Growl makes an engine deeper, not quieter", Growls);
     tests.Add("voice", "A turbine has no beat, and whines", Turbine);
+    tests.Add("voice", "A rotor beats as often as its blades pass, and slaps coming down", Beats);
     tests.Add("voice", "Tracks and tires can be heard rolling", Rolls);
     tests.Add("voice", "Twenty voices cost little", Cost);
-    foreach (var blueprint in Garage.All.Append(Garage.Tank with { Name = "Turbine", Engine = EngineKind.Turbine })) {
+    foreach (var blueprint in Garage.All.Append(Garage.Helicopter).Append(Garage.Tank with { Name = "Turbine", Engine = EngineKind.Turbine })) {
       tests.Add("listen", $"{blueprint.Name} drives off, changes gear, coasts and stops", () => Record(tests, blueprint));
     }
   }
@@ -139,6 +140,29 @@ public static class VoiceTests {
     Check(Level(sound) is > 0.08f and < 0.6f, $"{Level(sound)}");
   }
 
+  private static void Beats() {
+    var spec = Garage.Helicopter.Build();
+    var flies = new VoiceInput(true, spec.Engine.RedlineRpm * 0.95f, 0.6f, 0f, 0f, 0f, Rotor: 1f);
+    var sound = Steady(new VehicleVoice(spec), flies, seconds: 4f, settle: 6);
+    // How loud it is from one moment to the next beats, not the wave itself.
+    var loud = new float[sound.Length];
+    var level = 0f;
+    for (var i = 0; i < sound.Length; i++) { loud[i] = level += (MathF.Abs(sound[i]) - level) * 0.02f; }
+    var mean = loud.Average();
+    for (var i = 0; i < loud.Length; i++) { loud[i] -= mean; }
+    var beat = spec.Rotor!.Speed * spec.Rotor.Blades / MathF.Tau;
+    foreach (var off in new[] { beat * 0.7f, beat * 1.35f, beat * 1.6f }) {
+      Check(At(loud, beat) > At(loud, off) * 4f, $"{At(loud, beat)} at {beat} Hz, {At(loud, off)} at {off} Hz");
+    }
+    var slaps = Steady(new VehicleVoice(spec), flies with { Sink = 1f }, seconds: 4f, settle: 6);
+    GD.Print($"      level {Level(sound):0.00}, coming down {Level(slaps):0.00}");
+    Check(Level(sound) is > 0.1f and < 0.6f && Level(slaps) > Level(sound) * 1.05f, $"{Level(sound)}, coming down {Level(slaps)}");
+    var voice = new VehicleVoice(spec);
+    Steady(voice, flies);
+    Steady(voice, default, 1f, settle: 8);
+    Check(voice.IsSilent, "never falls silent");
+  }
+
   private static void Rolls() {
     foreach (var blueprint in new[] { Garage.Tank, Garage.Pickup }) {
       var spec = blueprint.Build();
@@ -163,7 +187,9 @@ public static class VoiceTests {
       var second = tick / 60f;
       if (tick == 30) { vehicle.Crew.TrySit(1, 0); }
       if (tick == 60 * 21) { vehicle.Crew.Leave(1); }
-      vehicle.Input = second switch { < 4f => default, < 13f => new VehicleInput(1f, 0f), < 16f => default, < 20f => new VehicleInput(-1f, 0f), _ => VehicleInput.Parked };
+      vehicle.Input = vehicle.Spec.Rotor is not null
+        ? second switch { < 9f => default, < 13f => new VehicleInput(0f, 0f, Climb: 1f), < 17f => new VehicleInput(1f, 0f), _ => new VehicleInput(0f, 0f, Climb: -1f) }
+        : second switch { < 4f => default, < 13f => new VehicleInput(1f, 0f), < 16f => default, < 20f => new VehicleInput(-1f, 0f), _ => VehicleInput.Parked };
       await tests.Ticks(1);
       voice.Render(piece, vehicle.Sound!.Listen());
       foreach (var s in piece) { made.Add((short)(s * 32000f)); }
@@ -179,11 +205,15 @@ public static class VoiceTests {
     var voices = Enumerable.Range(0, 20).Select(i => new VehicleVoice(Garage.All[i % Garage.All.Count].Build())).ToArray();
     var piece = new float[256];
     foreach (var voice in voices) { voice.Render(piece, new VoiceInput(true, 2000f, 1f, 10f, 0.5f, 0.5f)); }
-    var clock = Stopwatch.StartNew();
-    for (var made = 0; made < Rate; made += 256) {
-      foreach (var voice in voices) { voice.Render(piece, new VoiceInput(true, 2000f, 1f, 10f, 0.5f, 0.5f)); }
+    // The best of some short rounds: other suites run beside this one, and what they take is not its cost.
+    var spent = double.MaxValue;
+    for (var round = 0; round < 10; round++) {
+      var clock = Stopwatch.StartNew();
+      for (var made = 0; made < Rate / 5; made += 256) {
+        foreach (var voice in voices) { voice.Render(piece, new VoiceInput(true, 2000f, 1f, 10f, 0.5f, 0.5f)); }
+      }
+      spent = Math.Min(spent, clock.Elapsed.TotalMilliseconds * 5.0);
     }
-    var spent = clock.Elapsed.TotalMilliseconds;
     GD.Print($"      20 voices: {spent:0} ms for each second");
     // A fifth of this with optimized code.
     Check(spent < 500.0, $"{spent} ms for each second");

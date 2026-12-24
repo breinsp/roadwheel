@@ -23,6 +23,9 @@ public static class FlightTests {
     tests.Add("flight", "Wild sticks do not turn it over", Wild);
     tests.Add("flight", "Without its engine it sinks, and can still be landed", EngineOut);
     tests.Add("flight", "A burnt one falls", Falls);
+    tests.Add("flight", "Without its tail rotor it whirls on the spot, and can still fly fast", NoTail);
+    tests.Add("flight", "With a broken rotor it cannot stay up", BrokenRotor);
+    tests.Add("flight", "A hit finds the rotors", FindsRotors);
     tests.Add("flight", "Too little power is an error that says so", Weak);
     tests.Add("flight", "200 of them from seeds all fly", Seeds);
     tests.Add("flight", "Every file with a rotor flies, and lands on its wheels", Files);
@@ -169,6 +172,36 @@ public static class FlightTests {
     bench.Sim.Damage = VehicleDamage.None.Wrecked(bench.Spec);
     bench.Run(3f, _up);
     Check(bench.Body.Velocity.Y < -20f, $"{bench.Body.Velocity.Y} m/s after 3 s");
+  }
+
+  private static void NoTail() {
+    var bench = Flying(Garage.Helicopter.Build(), 120f);
+    bench.Sim.Damage = VehicleDamage.None.With(VehiclePart.TailRotor);
+    var turned = 0f;
+    bench.Run(6f, b => { turned += MathF.Abs(b.Body.Spin.Y) * Bench.Tick; return _hover; });
+    Check(turned > MathF.Tau, $"turned only {Mathf.RadToDeg(turned):0}°");
+    var fast = Flying(Garage.Helicopter.Build(), 120f);
+    fast.Run(25f, _ahead);
+    fast.Sim.Damage = VehicleDamage.None.With(VehiclePart.TailRotor);
+    var (height, slow) = (fast.Height, 0f);
+    fast.Run(6f, b => { slow += MathF.Abs(b.Body.Spin.Y) * Bench.Tick; return _ahead; });
+    Check(slow < turned * 0.4f && fast.Height > height - 15f, $"turned {Mathf.RadToDeg(slow):0}° at speed, from {height} to {fast.Height} m");
+  }
+
+  private static void BrokenRotor() {
+    var bench = Flying(Garage.Helicopter.Build(), 60f);
+    bench.Sim.Damage = VehicleDamage.None.With(VehiclePart.Rotor);
+    bench.Run(4f, _up);
+    Check(bench.Body.Velocity.Y is < -2.5f and > -12f, $"{bench.Body.Velocity.Y} m/s after 4 s");
+  }
+
+  private static void FindsRotors() {
+    var spec = VehicleConfig.Load("res://demo/vehicles/uh-60.json").Build();
+    Check(VehicleDamage.PartAt(spec, new(0.2f, 3.5f, -2.3f)).Part == VehiclePart.Rotor, "not the mast");
+    Check(VehicleDamage.PartAt(spec, new(0.2f, 3.2f, 7.3f)).Part == VehiclePart.TailRotor, "not the tail rotor");
+    Check(VehicleDamage.PartAt(spec, new(0.9f, 2.7f, -0.9f)).Part == VehiclePart.Engine, "not the engine");
+    Check(VehicleDamage.PartAt(spec, new(0.4f, 1.6f, 3.5f)).Part == VehiclePart.Hull, "not the boom");
+    Check(spec.Size.X is > 2.2f and < 4.6f && spec.Size.Z is > 14.5f and < 17f, $"it is {spec.Size}");
   }
 
   private static void Weak() {

@@ -11,7 +11,9 @@ using System.Runtime.CompilerServices;
 /// <param name="Speed">Of wheels or tracks over the ground, m/s.</param>
 /// <param name="Slip">0 to 1, how much the tires squeal.</param>
 /// <param name="Grit">0 is a smooth road, 1 loose stones.</param>
-public readonly record struct VoiceInput(bool Running, float Rpm, float Load, float Speed, float Slip, float Grit);
+/// <param name="Rotor">0 to 1, how fast its rotor turns.</param>
+/// <param name="Sink">0 to 1, how much its blades cut through their own wake: coming down, or in a tight bend.</param>
+public readonly record struct VoiceInput(bool Running, float Rpm, float Load, float Speed, float Slip, float Grit, float Rotor = 0f, float Sink = 0f);
 
 /// <summary>
 /// The sound of a vehicle, worked out from what makes it. Cylinders fire in turn and push a pulse into
@@ -87,6 +89,9 @@ public sealed class VehicleVoice {
   private int _next;
   private float _muffler, _muffler2, _rumbleSlow, _rush, _rushSlow, _air, _airSlow, _hit, _untilClatter;
   private float _roar, _roarSlow, _hiss, _wander, _tire, _tireSlow;
+  private readonly float _blades, _tailBlades;
+  private Ring _thump, _slap;
+  private float _rotor, _sink, _blade, _tail, _beats = 1f, _wash, _washSlow;
   private float _whine, _whine2, _starter, _squeal, _links;
 
   /// <summary>Speed of the crankshaft as it sounds: it takes a moment to start and to stop.</summary>
@@ -115,13 +120,18 @@ public sealed class VehicleVoice {
     // The block, its covers and the sump, from a dull thud to the click of a valve.
     _block = new Ring[_tones.Length];
     for (var i = 0; i < _tones.Length; i++) { _block[i] = Ring.At(_tones[i] / MathF.Sqrt(_size) / (1f + (0.45f * _growl)) * (1f + (0.06f * Noise())), 2.2f / _tones[i]); }
+    if (spec.Rotor is { } rotor) {
+      // Blades that pass in a second, at full speed.
+      (_blades, _tailBlades) = (rotor.Speed * rotor.Blades / MathF.Tau, rotor.TailRadius > 0f ? rotor.Speed * 5f * rotor.TailBlades / MathF.Tau : 0f);
+      (_thump, _slap) = (Ring.At(62f * MathF.Sqrt(8f / rotor.Radius), 0.02f), Ring.At(210f * MathF.Sqrt(8f / rotor.Radius), 0.007f));
+    }
     (_metal, _plate) = (Ring.At(640f, 0.012f), Ring.At(2150f, 0.006f));
   }
 
   /// <summary>Makes the next piece, about -1 to 1.</summary>
   [MethodImpl(MethodImplOptions.AggressiveOptimization)]
   public void Render(Span<float> to, in VoiceInput input) {
-    IsSilent = !input.Running && _rpm < 40f && input.Speed < 0.3f && _speed < 0.3f && _spool < 0.02f;
+    IsSilent = !input.Running && _rpm < 40f && input.Speed < 0.3f && _speed < 0.3f && _spool < 0.02f && (_blades == 0f || (input.Rotor < 0.02f && _rotor < 0.02f));
     if (IsSilent || to.Length == 0) {
       to.Clear();
       (_rpm, _starting) = (0f, 0f);
@@ -140,6 +150,8 @@ public sealed class VehicleVoice {
     var (rpmStep, loadStep) = ((rpm - _rpm) / to.Length, (load - _load) / to.Length);
     var speedStep = (MathF.Abs(input.Speed) - _speed) / to.Length;
     var slipStep = (Math.Clamp(input.Slip, 0f, 1f) - _slip) / to.Length;
+    var rotorStep = (Math.Clamp(input.Rotor, 0f, 1.2f) - _rotor) / to.Length;
+    var sinkStep = (Math.Clamp(input.Sink, 0f, 1f) - _sink) / to.Length;
     var fires = input.Running && !cranks ? 1f : 0.16f;
 
     // Gas leaves a cylinder during part of a turn, so the pulses get shorter with the speed.
@@ -161,7 +173,12 @@ public sealed class VehicleVoice {
         _starter = Turn(_starter, 95f + (0.45f * _rpm));
         sound += 0.05f * Sine(_starter * 3f) + (0.03f * Sine(_starter * 8f));
       }
-      sound += _link > 0f ? Tracks(noise) : Tires(noise, grit);
+      if (_blades > 0f) {
+        (_rotor, _sink) = (_rotor + rotorStep, _sink + sinkStep);
+        // The turbines are far above, and the blades louder than they are.
+        sound = (sound * 0.55f) + Rotor(noise);
+      }
+      else { sound += _link > 0f ? Tracks(noise) : Tires(noise, grit); }
       to[i] = MathF.Tanh(sound * (1f + (0.5f * _growl)));
     }
   }
@@ -231,6 +248,32 @@ public sealed class VehicleVoice {
     var whine = (0.02f * Sine(_whine)) + (0.045f * Sine(_whine2)) + (0.02f * Sine(_whine2 * 2f));
     var burns = (_roar - _roarSlow) * (0.6f + (1.1f * _load)) * (1f + (9f * _wander));
     return ((whine + burns) * (0.3f + (0.7f * _spool))) + ((_hiss - _roar) * _spool * 0.045f);
+  }
+
+  /// <summary>
+  /// Each blade pushes a wave of air ahead of it: a thump as it passes, with a rush of air behind it. One
+  /// that meets the wake of the blade before slaps.
+  /// </summary>
+  [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+  private float Rotor(float noise) {
+    if (_rotor < 0.02f) { return 0f; }
+    var strong = _rotor * _rotor * (0.35f + (0.65f * MathF.Min(1f, _load * 1.3f)));
+    _blade += _blades * _rotor / Rate;
+    var hit = 0f;
+    if (_blade >= 1f) {
+      _blade -= 1f;
+      _beats = 1f + (0.16f * Noise());
+      hit = _beats;
+    }
+    // Strongest just as it passes, then it dies away until the next.
+    var passes = (1f - _blade) * (1f - _blade);
+    _wash += (noise - _wash) * 0.09f;
+    _washSlow += (_wash - _washSlow) * 0.02f;
+    var air = (_wash - _washSlow) * (0.25f + (1.5f * passes * passes * _beats));
+    var push = MathF.Sin(MathF.PI * MathF.Min(1f, _blade * 4f)) * _beats;
+    _tail = Turn(_tail, _tailBlades * _rotor);
+    var tail = (0.05f * Sine(_tail)) + (0.03f * Sine(_tail * 2f)) + (0.015f * Sine(_tail * 3f));
+    return strong * ((push * 0.2f) + (_thump.Next(hit * 4f) * 0.5f) + (_slap.Next(hit * 4f) * (0.1f + (1.7f * _sink))) + (air * 0.9f) + tail);
   }
 
   [MethodImpl(MethodImplOptions.AggressiveOptimization)]

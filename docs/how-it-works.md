@@ -74,6 +74,9 @@ not slide sideways. The last meters down are slower by themselves, for which it 
 Without an engine the air from below turns the rotor, enough to come down at about 8 m/s. Without anybody in
 the pilot's seat the engine is off, so a helicopter that is left in the air comes down that way too.
 
+`VehiclePart.TailRotor` and `VehiclePart.Rotor` can break. Without the small one it turns against its main rotor,
+fast on the spot and little at speed. A broken main rotor carries a bit less than the weight.
+
 ## Blueprints
 
 `Blueprint.Build` turns wishes into parts:
@@ -147,6 +150,9 @@ Half of what one hears of an engine is not its beat. Gas tears as it rushes out,
 six frequencies, and the fan and the intake hiss. No two strokes are alike in time or strength. How much of each there is was set by
 measuring recordings of trucks, a car and a tank with a gas turbine: the share of each third of an octave, how sharp the peaks are,
 and how much one turn of the camshaft resembles the next.
+
+A rotor thumps as each blade passes, with a rush of air behind it, and slaps when it comes down through its own wake or
+flies a tight bend. The small one hums. Helicopters can be heard at 1.8 km.
 
 `vehicle.Sound` plays it. It is an `AudioStreamPlayer3D`, so bus, volume and distance are set there. `Muffled` is for a listener in a
 closed cab. The nearest 12 vehicles can be heard (`VehicleSound.Most`), and their sound is made on other threads.

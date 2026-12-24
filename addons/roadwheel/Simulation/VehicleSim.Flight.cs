@@ -20,6 +20,11 @@ public sealed partial class VehicleSim {
   /// <summary>How much better it carries just above the ground, where the air cannot get away.</summary>
   private const float Cushion = 0.25f;
 
+  /// <summary>What a broken rotor still carries, as a share of the weight.</summary>
+  private const float Limp = 0.88f;
+  /// <summary>Without its tail rotor it turns this fast on the spot, and at speed, rad/s.</summary>
+  private const float Whirl = 2.4f, WhirlFast = 0.35f;
+
   /// <summary>Whether the engine is on, for a rotor. Wheels do not ask.</summary>
   public bool Powered { get; set; } = true;
 
@@ -47,6 +52,7 @@ public sealed partial class VehicleSim {
     Drive.RotorSpeed = Mathf.MoveToward(Drive.RotorSpeed, wanted, change * dt);
     var share = RotorShare;
     var most = rotor.Lift * share * share * (1f + (Cushion * Math.Clamp(1f - (Height / rotor.Radius), 0f, 1f)));
+    if (_damage.Rotor) { most = MathF.Min(most, weight * Limp); }
 
     // Up and down.
     var climb = Math.Clamp(input.Climb, -1f, 1f);
@@ -80,6 +86,8 @@ public sealed partial class VehicleSim {
     turn = Math.Clamp(turn, -tightest, tightest);
     var across = (lean * bank) + (turn * speed) - (side * 0.8f * (lean == 0f ? 1f : fast));
     turn += fast * lean * bank / (speed < 0f ? MathF.Min(speed, -8f) : MathF.Max(speed, 8f));
+    // Whatever the pilot does: it turns against its rotor, the more that has to carry.
+    if (_damage.TailRotor && rotor.TailRadius > 0f) { turn = Mathf.Lerp(Whirl, WhirlFast, fast) * Math.Clamp(Drive.Lift / weight, 0f, 1.2f); }
     // Both at once would lean it further than its rotor can carry it.
     var pull = new Vector2(along, Math.Clamp(across, -bank * 1.05f, bank * 1.05f)).LimitLength(MathF.Max(steepest * 1.4f, bank * 1.05f));
 
