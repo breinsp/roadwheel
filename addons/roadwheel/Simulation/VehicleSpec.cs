@@ -24,6 +24,8 @@ public sealed record WheelSpec {
   /// <summary>kg·m². For wheels in a track, the track's <see cref="TrackSpec.Inertia"/> counts instead.</summary>
   public float Inertia { get; init; } = 1f;
   public float Grip { get; init; } = 1f;
+  /// <summary>0 is a road tire, 1 a coarse one, which holds better on soft ground: see <see cref="Surface.Bite"/>.</summary>
+  public float Tread { get; init; }
   /// <summary>Sideways grip relative to <see cref="Grip"/>. Tracks have less, or they could not turn.</summary>
   public float SideGrip { get; init; } = 1f;
   /// <summary>Slip ratio, or tangent of the slip angle, at which the tire grips best on asphalt.</summary>
@@ -91,8 +93,16 @@ public sealed record SteeringSpec {
   public float MaxAngle { get; init; } = Mathf.DegToRad(34f);
   /// <summary>Straight ahead to full lock per second. The way back is half as fast again.</summary>
   public float Rate { get; init; } = 3f;
-  /// <summary>Full steering asks for no more than this sideways acceleration, m/s².</summary>
+  /// <summary>
+  /// Full steering asks for no more than this sideways acceleration, m/s², and for less where the ground
+  /// under the wheels gives less.
+  /// </summary>
   public float MaxLateral { get; init; } = 13f;
+  /// <summary>
+  /// How firmly the steering makes the vehicle turn as fast as was asked, 0 to 3: more angle when it pushes
+  /// straight on, less or the other way when its back comes around. 0 leaves all of that to who drives.
+  /// </summary>
+  public float Assist { get; init; }
   /// <summary>Tracked: turning rate on the spot, rad/s.</summary>
   public float PivotRate { get; init; } = 0.8f;
   /// <summary>Tracked: what the steering gear can shift from one side to the other, N·m.</summary>
@@ -158,6 +168,10 @@ public sealed record VehicleSpec {
   public required SteeringSpec Steering { get; init; }
   /// <summary>Eases the throttle when driven wheels spin. Wheeled vehicles only.</summary>
   public bool TractionControl { get; init; }
+  /// <summary>Share of the brakes that comes on by itself while no pedal is pressed, so that it does not roll on forever.</summary>
+  public float CoastBrake { get; init; }
+  /// <summary>Lets go of a brake before its wheels lock, so that it still steers. The handbrake locks them all the same.</summary>
+  public bool AntiLock { get; init; }
   public IReadOnlyList<SeatSpec> Seats { get; init; } = Array.Empty<SeatSpec>();
   public IReadOnlyList<TurretSpec> Turrets { get; init; } = Array.Empty<TurretSpec>();
   public IReadOnlyList<PartSpec> Parts { get; init; } = Array.Empty<PartSpec>();

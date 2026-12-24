@@ -62,9 +62,16 @@ public sealed record Blueprint {
   /// <summary>1 is critically damped.</summary>
   public float Damping { get; init; } = 0.4f;
   public float Grip { get; init; } = 1f;
+  /// <summary>0 is a road tire, 1 a coarse one for soft ground. Tracks always count as coarse.</summary>
+  public float Tread { get; init; } = 0.3f;
   /// <summary>How much the driven wheels are held at one speed, 0 to 1.</summary>
   public float DiffLock { get; init; } = 0.3f;
   public bool TractionControl { get; init; } = true;
+  public bool AntiLock { get; init; } = true;
+  /// <summary>How much it brakes by itself while no pedal is pressed, 0 to 1. Heavy vehicles have retarders for that.</summary>
+  public float CoastBrake { get; init; } = 0.1f;
+  /// <summary>How firmly the steering corrects pushing straight on and sliding out, 0 to 3.</summary>
+  public float SteerAssist { get; init; } = 1.5f;
   public float MaxSteerDegrees { get; init; } = 34f;
   public int Passengers { get; init; } = 1;
   /// <summary>Barrel caliber in mm; 0 is no turret.</summary>
@@ -142,10 +149,13 @@ public sealed record Blueprint {
         Lock = DiffLock * weight * Grip * WheelRadius / wheels.Count,
       },
       TractionControl = TractionControl,
+      AntiLock = AntiLock,
+      CoastBrake = CoastBrake,
       Steering = new SteeringSpec {
         MaxAngle = Mathf.DegToRad(MaxSteerDegrees),
         Rate = Mass > 5000f ? 4f : 6f,
         MaxLateral = MathF.Min((steersByTracks ? 5f : IsTracked ? 7f : 11f) * Grip, safe.Side),
+        Assist = SteerAssist,
         TrackTorque = weight * sprocket * 0.8f,
       },
       Seats = Seats ?? body.Seats,
@@ -303,6 +313,7 @@ public sealed record Blueprint {
         Rebound = damping * 1.2f,
         RestLoad = load,
         Grip = Grip,
+        Tread = w.Track ? 1f : Tread,
       };
       if (w.Track) {
         // The outer road wheels carry the dampers, which keeps the hull from pitching.

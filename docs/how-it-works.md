@@ -43,6 +43,13 @@ While rolling, this gives the well-known curve of force over slip. Standing stil
 the tire is a spring, so a parked vehicle stays where it is. Braking and steering share one bend and
 one limit, so a locked wheel does not steer.
 
+## Steering
+
+Full steering is not an angle but a circle: the tightest one that the ground under the wheels allows at this
+speed. Wheels turned further than that would only slide. `SteerAssist` then compares how fast the vehicle turns
+with how fast it should. If it pushes straight on, the wheels turn further, but never past the angle at which
+their tires grip best; if its back comes around, they turn against it. Tracks do the same with their speeds.
+
 ## Tracks
 
 A track is one turning thing with many contacts. Its road wheels are springs and tires like any others,

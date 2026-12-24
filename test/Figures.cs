@@ -12,6 +12,7 @@ public static class Figures {
     foreach (var blueprint in Garage.All) {
       tests.Add("figures", blueprint.Name, () => Print(blueprint));
       tests.Add("feel", $"{blueprint.Name} steers", () => Steering(blueprint));
+      tests.Add("grip", $"{blueprint.Name} on soft ground", () => OnGround(blueprint));
       tests.Add("feel", $"{blueprint.Name} over beams", () => Beams(tests, blueprint));
     }
   }
@@ -24,7 +25,7 @@ public static class Figures {
     var fleet = new Vehicle[60];
     for (var i = 0; i < fleet.Length; i++) {
       fleet[i] = Vehicle.Create(Garage.All[i % 6].Build(), visuals: false);
-      fleet[i].Position = new Vector3((i % 10 * 40f) - 200f, 0.2f, i / 10 * 40f);
+      fleet[i].Position = new Vector3((i % 10 * 150f) - 750f, 0.2f, (i / 10 * 150f) - 400f);
       tests.AddChild(fleet[i]);
     }
     await tests.Ticks(120);
@@ -36,12 +37,14 @@ public static class Figures {
       await tests.Ticks(300);
       var all = wall.Elapsed.TotalMilliseconds / 300d;
       bytes = GC.GetTotalAllocatedBytes() - bytes;
-      // The vehicles alone, without the physics engine's own work.
+      // The vehicles alone, without the physics engine's own work. A hundred pushes in one tick would throw them about.
+      var states = Array.ConvertAll(fleet, vehicle => vehicle.Capture());
       var own = Stopwatch.StartNew();
       for (var i = 0; i < 100; i++) {
         foreach (var vehicle in fleet) { vehicle._PhysicsProcess(Bench.Tick); }
       }
       var script = own.Elapsed.TotalMilliseconds / 100d;
+      for (var i = 0; i < fleet.Length; i++) { fleet[i].Restore(states[i]); }
       await tests.Ticks(1);
       GD.Print($"60 vehicles {(pass == 0 ? "driving" : "parked")}: {all:0.00} ms a tick, {script:0.00} ms of it in vehicles, {bytes / 300} bytes of garbage");
     }
@@ -67,6 +70,44 @@ public static class Figures {
       line += $" | {speed,2} m/s: in {(into + 1) / 60f:0.00} s, out {back / 60f:0.00} s, {yaw[14]:0.00} rad/s after 0.25 s, {steady:0.00} after 2 s at {bench.Speed:0.0} m/s";
     }
     GD.Print(line);
+  }
+
+  /// <summary>Full steering at a held speed and with the pedal down, on three kinds of ground.</summary>
+  private static void OnGround(Blueprint blueprint) {
+    foreach (var surface in new[] { Surface.Asphalt, Surface.Dirt, Surface.Grass, Surface.Mud }) {
+      var line = $"{blueprint.Name,-12} {surface.Name,-8}";
+      foreach (var (speed, floored) in new[] { (6f, false), (11f, false), (16f, false), (11f, true) }) {
+        var bench = new Bench(blueprint.Build()) { Surface = surface };
+        while (bench.Speed < speed && bench.Time < 60f) { bench.Run(Bench.Tick, new VehicleInput(1f, 0f)); }
+        var (turned, quarter, most, slide) = (0f, 0f, 0f, 0f);
+        var from = bench.Time;
+        bench.Run(8f, b => {
+          turned -= b.Body.Spin.Y * Bench.Tick;
+          if (quarter == 0f && turned > MathF.PI / 2f) { quarter = b.Time - from; }
+          most = MathF.Max(most, Slip(b));
+          slide += Slip(b) / 480f;
+          return new VehicleInput(floored ? 1f : Math.Clamp((speed - b.Speed) * 0.5f, 0f, 1f), 1f);
+        });
+        var g = MathF.Abs(bench.Body.Velocity.Length() * bench.Body.Spin.Y) / 9.8f;
+        line += $" | {(floored ? "floored" : $"{speed} m/s")}: 90° in {quarter:0.0} s, {g:0.00} g, slides {slide:0}° (most {most:0}°), {bench.Speed:0.0} m/s";
+      }
+      foreach (var (what, input) in new[] { ("braking in a bend", new VehicleInput(-1f, 1f)), ("rolling out", default) }) {
+        var bench = new Bench(blueprint.Build()) { Surface = surface };
+        while (bench.Speed < 14f && bench.Time < 60f) { bench.Run(Bench.Tick, new VehicleInput(1f, 0f)); }
+        var (from, at, turned) = (bench.Time, bench.Body.Center, 0f);
+        while (bench.Speed > 3f && bench.Time - from < 60f) {
+          bench.Run(Bench.Tick, b => { turned -= b.Body.Spin.Y * Bench.Tick; return input; });
+        }
+        line += $" | {what}: {bench.Time - from:0.0} s, {(bench.Body.Center - at).Length():0} m, {Mathf.RadToDeg(turned):0}°";
+      }
+      GD.Print(line);
+    }
+
+    // The angle between where it points and where it goes.
+    static float Slip(Bench b) {
+      var flat = b.Body.Velocity;
+      return flat.Length() < 1f ? 0f : Mathf.RadToDeg(MathF.Abs(MathF.Atan2(flat.Dot(b.Body.Rotation.X), flat.Dot(b.Ahead))));
+    }
   }
 
   /// <summary>The largest move of a wheel against the hull in a tick, and the largest change of that move.</summary>

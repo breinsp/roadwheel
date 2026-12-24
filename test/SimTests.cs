@@ -19,10 +19,18 @@ public static class SimTests {
       tests.Add("sim", $"{name} stops as its grip allows", () => Stops(spec, blueprint));
       tests.Add("sim", $"{name} turns the way it is steered, on its wheels", () => Turns(spec));
       tests.Add("sim", $"{name} drives backward, after it has stopped", () => Reverses(spec));
+      tests.Add("sim", $"{name} stays on its wheels when it is stopped in a bend", () => StopsInBend(spec));
       tests.Add("sim", $"{name} climbs", () => Climbs(spec));
     }
     tests.Add("sim", "Ice takes far longer to stop on than asphalt", Ice);
     tests.Add("sim", "A locked wheel does not steer", LockedWheel);
+    foreach (var blueprint in Garage.All) {
+      foreach (var surface in new[] { Surface.Asphalt, Surface.Dirt, Surface.Grass }) {
+        tests.Add("sim", $"{blueprint.Name} goes through a bend on {surface.Name} without sliding out", () => Bend(blueprint, surface));
+      }
+    }
+    tests.Add("sim", "A coarse tread holds better on grass, a smooth one on asphalt", Treads);
+    tests.Add("sim", "It rolls out once no pedal is pressed", RollsOut);
     tests.Add("sim", "The handbrake lets the back out", Handbrake);
     tests.Add("sim", "A tank turns on the spot", Pivot);
     tests.Add("sim", "The same input gives the same drive, bit for bit", SameTwice);
@@ -100,6 +108,21 @@ public static class SimTests {
     Check(bench.Sim.Drive.Gear == -1, $"gear {bench.Sim.Drive.Gear}");
   }
 
+  private static void StopsInBend(VehicleSpec spec) {
+    foreach (var (what, stop) in new[] { ("handbrake", VehicleInput.Parked), ("brake", _stop), ("other way", new VehicleInput(1f, -1f)), ("handbrake and other way", new VehicleInput(0f, -1f, 0f, true)) }) {
+      foreach (var steer in new[] { 0.3f, 1f }) {
+        foreach (var speed in new[] { 12f, 18f, 24f }) {
+          var bench = new Bench(spec);
+          bench.Run(1f, VehicleInput.Parked);
+          bench.Run(25f, b => new VehicleInput(b.Speed < speed ? 1f : 0f, b.Time > 20f ? steer : 0f));
+          var (least, from) = (1f, bench.Body.Velocity.Length());
+          bench.Run(6f, b => { least = MathF.Min(least, b.Body.Rotation.Y.Y); return stop; });
+          Check(least > 0.94f, $"{what}: leaned {Mathf.RadToDeg(MathF.Acos(least)):0}° from {from:0} m/s, steering {steer}");
+        }
+      }
+    }
+  }
+
   private static void Climbs(VehicleSpec spec) {
     var bench = new Bench(spec, 0.3f);
     bench.Run(1f, VehicleInput.Parked);
@@ -124,18 +147,57 @@ public static class SimTests {
   }
 
   private static void LockedWheel() {
-    var spec = Garage.Pickup.Build();
-    // Brakes strong enough to lock on ice at once.
-    float Turned(VehicleInput input) {
-      var bench = new Bench(spec);
+    // Brakes strong enough to lock on snow at once.
+    float Turned(VehicleInput input, bool antiLock) {
+      var bench = new Bench((Garage.Pickup with { AntiLock = antiLock }).Build());
       while (bench.Speed < 15f && bench.Time < 60f) { bench.Run(0.1f, _go); }
       bench.Surface = Surface.Snow;
       var turned = 0f;
       bench.Run(1.5f, b => { turned -= b.Body.Spin.Y * Bench.Tick; return input; });
       return MathF.Abs(turned);
     }
-    var (rolling, locked) = (Turned(new VehicleInput(0f, 0.5f)), Turned(new VehicleInput(0f, 0.5f, 1f)));
+    var (rolling, locked) = (Turned(new VehicleInput(0f, 1f), false), Turned(new VehicleInput(0f, 1f, 1f), false));
+    var kept = Turned(new VehicleInput(0f, 1f, 1f), true);
     Check(rolling > 0.1f && locked < rolling * 0.35f, $"turned {rolling} rad rolling, {locked} rad locked");
+    Check(kept > locked * 2f && kept > rolling * 0.4f, $"turned {kept} rad braking without locking, {rolling} rad rolling");
+  }
+
+  /// <summary>Full steering at speed: it has to turn about as fast as its tires allow, and its back has to stay behind it.</summary>
+  private static void Bend(Blueprint blueprint, Surface surface) {
+    var spec = blueprint.Build();
+    var bench = new Bench(spec) { Surface = surface };
+    while (bench.Speed < 14f && bench.Time < 60f) { bench.Run(Bench.Tick, _go); }
+    float turned = 0f, slide = 0f;
+    bench.Run(5f, b => {
+      turned -= b.Body.Spin.Y * Bench.Tick;
+      var way = b.Body.Velocity.Normalized();
+      slide = MathF.Max(slide, MathF.Abs(MathF.Atan2(way.Dot(b.Body.Rotation.X), way.Dot(b.Ahead))));
+      return new VehicleInput(Math.Clamp((14f - b.Speed) * 0.5f, 0f, 1f), 1f);
+    });
+    var wheel = spec.Wheels[0];
+    var g = turned / 5f * 14f / 9.8f / (surface.GripFor(wheel.Tread) * wheel.Grip * wheel.SideGrip);
+    Check(g > 0.55f, $"turned {Mathf.RadToDeg(turned):0}° in 5 s, {g * 100f:0} % of what its tires allow");
+    Check(slide < 0.45f, $"slid {Mathf.RadToDeg(slide):0}°");
+  }
+
+  private static void Treads() {
+    (float Asphalt, float Grass) Stop(float tread) {
+      var spec = (Garage.Pickup with { Tread = tread }).Build();
+      return (StopFrom(spec, Surface.Asphalt, 15f), StopFrom(spec, Surface.Grass, 15f));
+    }
+    var (smooth, coarse) = (Stop(0f), Stop(1f));
+    Check(coarse.Grass < smooth.Grass * 0.9f && coarse.Asphalt > smooth.Asphalt, $"smooth {smooth}, coarse {coarse} m");
+  }
+
+  private static void RollsOut() {
+    foreach (var blueprint in Garage.All) {
+      var bench = new Bench(blueprint.Build());
+      while (bench.Speed < 14f && bench.Time < 60f) { bench.Run(Bench.Tick, _go); }
+      var at = bench.Body.Center;
+      bench.Run(30f, default(VehicleInput));
+      var distance = (bench.Body.Center - at).Length();
+      Check(bench.Speed < 0.1f && distance is > 40f and < 160f, $"{blueprint.Name} rolls {distance:0} m, still {bench.Speed:0.0} m/s");
+    }
   }
 
   private static void Handbrake() {

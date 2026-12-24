@@ -34,7 +34,7 @@ public sealed class RoadDriver {
     Error = (place - here.Position).Dot(here.Right) - Lane;
 
     // Pure pursuit: the circle that meets the lane some way ahead.
-    var look = 4f + (vehicle.Spec.Size.Z * 0.5f) + (MathF.Abs(speed) * 0.55f);
+    var look = 4f + (vehicle.Spec.Size.Z * 0.5f) + (MathF.Abs(speed) * 0.45f);
     var goal = _path.Sample(_at.Value + look);
     var target = goal.Position + (goal.Right * Lane) - place;
     var local = vehicle.GlobalBasis.Transposed() * target;
