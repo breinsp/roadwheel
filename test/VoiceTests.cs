@@ -1,0 +1,174 @@
+namespace Roadwheel.Test;
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+using static Tests;
+
+/// <summary>What a vehicle sounds like, measured: nobody listens in here.</summary>
+public static class VoiceTests {
+  private const int Rate = VehicleVoice.Rate;
+
+  public static void Register(Tests tests) {
+    foreach (var blueprint in Garage.All) {
+      tests.Add("voice", $"{blueprint.Name} fires as often as it turns", () => Fires(blueprint));
+      tests.Add("voice", $"{blueprint.Name} is louder and brighter with the pedal down", () => Load(blueprint));
+      tests.Add("voice", $"{blueprint.Name} is as uneven and as rich as a real engine", () => IsAlive(blueprint));
+      tests.Add("voice", $"{blueprint.Name} starts, idles and stops", () => StartsAndStops(blueprint));
+    }
+    tests.Add("voice", "A turbine has no beat, and whines", Turbine);
+    tests.Add("voice", "Tracks and tires can be heard rolling", Rolls);
+    tests.Add("voice", "Twenty voices cost little", Cost);
+    foreach (var blueprint in Garage.All.Append(Garage.Tank with { Name = "Turbine", Engine = EngineKind.Turbine })) {
+      tests.Add("listen", $"{blueprint.Name} drives off, changes gear, coasts and stops", () => Record(tests, blueprint));
+    }
+  }
+
+  /// <summary>After a second to settle, `seconds` of a steady state.</summary>
+  private static float[] Steady(VehicleVoice voice, VoiceInput input, float seconds = 1f, int settle = 2) {
+    var piece = new float[256];
+    for (var t = 0; t < settle * Rate / 256; t++) { voice.Render(piece, input); }
+    var made = new float[(int)(seconds * Rate) / 256 * 256];
+    for (var i = 0; i < made.Length; i += 256) { voice.Render(made.AsSpan(i, 256), input); }
+    return made;
+  }
+
+  private static float Level(float[] sound) => MathF.Sqrt(sound.Average(s => s * s));
+
+  /// <summary>How much of a frequency there is.</summary>
+  private static float At(float[] sound, float hertz) {
+    var (re, im) = (0.0, 0.0);
+    for (var i = 0; i < sound.Length; i++) {
+      var window = 0.5 - (0.5 * Math.Cos(Math.Tau * i / sound.Length));
+      var turn = Math.Tau * hertz * i / Rate;
+      re += sound[i] * window * Math.Cos(turn);
+      im += sound[i] * window * Math.Sin(turn);
+    }
+    return (float)(Math.Sqrt((re * re) + (im * im)) / sound.Length);
+  }
+
+  private static void Fires(Blueprint blueprint) {
+    var spec = blueprint.Build();
+    var rpm = spec.Engine.RedlineRpm * 0.6f;
+    var sound = Steady(new VehicleVoice(spec), new VoiceInput(true, rpm, 1f, 0f, 0f, 0f));
+    var beat = rpm / 120f * spec.Engine.Cylinders;
+    var on = MathF.Max(At(sound, beat), At(sound, beat * 2f));
+    foreach (var off in new[] { beat * 0.83f, beat * 1.21f, beat * 1.37f }) {
+      Check(on > At(sound, off) * 4f, $"{on} at {beat} Hz, {At(sound, off)} at {off} Hz");
+    }
+    Check(sound.All(s => float.IsFinite(s) && MathF.Abs(s) <= 1f), "leaves its range");
+  }
+
+  private static void Load(Blueprint blueprint) {
+    var spec = blueprint.Build();
+    var rpm = spec.Engine.RedlineRpm * 0.6f;
+    var (coasts, pulls) = (Steady(new VehicleVoice(spec), new VoiceInput(true, rpm, 0f, 0f, 0f, 0f)), Steady(new VehicleVoice(spec), new VoiceInput(true, rpm, 1f, 0f, 0f, 0f)));
+    Check(Level(pulls) > Level(coasts) * 1.6f, $"{Level(coasts)} coasting, {Level(pulls)} pulling");
+    Check(Level(pulls) is > 0.08f and < 0.6f, $"{Level(pulls)} pulling");
+  }
+
+  /// <summary>
+  /// Recorded engines repeat one turn of the camshaft by 15 to 55 percent, and have a tenth or more of their
+  /// strength in each octave between 500 Hz and 3 kHz.
+  /// </summary>
+  private static void IsAlive(Blueprint blueprint) {
+    var spec = blueprint.Build();
+    foreach (var (rpm, load) in new[] { (spec.Engine.IdleRpm, 0.05f), (spec.Engine.RedlineRpm * 0.7f, 1f) }) {
+      var sound = Steady(new VehicleVoice(spec), new VoiceInput(true, rpm, load, 0f, 0f, 0f), seconds: 2f);
+      var turn = 120f / rpm * Rate;
+      var most = 0f;
+      for (var lag = (int)(turn * 0.96f); lag < turn * 1.04f; lag++) {
+        var sum = 0f;
+        for (var i = lag; i < sound.Length; i++) { sum += sound[i] * sound[i - lag]; }
+        most = MathF.Max(most, sum);
+      }
+      most /= sound.Sum(s => s * s);
+      Check(most < 0.8f, $"repeats itself by {most} at {rpm}");
+
+      var (low, high, middle) = (0f, 0f, 0f);
+      foreach (var s in sound) {
+        low += (s - low) * 0.13f;
+        high += (s - high) * 0.57f;
+        middle += (high - low) * (high - low);
+      }
+      Check(MathF.Sqrt(middle / sound.Length) > Level(sound) * 0.35f, $"has {MathF.Sqrt(middle / sound.Length)} of {Level(sound)} in the middle at {rpm}");
+    }
+  }
+
+  private static void StartsAndStops(Blueprint blueprint) {
+    var spec = blueprint.Build();
+    var voice = new VehicleVoice(spec);
+    var piece = new float[256];
+    voice.Render(piece, default);
+    Check(voice.IsSilent && piece.All(s => s == 0f), "sounds while off");
+    var on = new VoiceInput(true, spec.Engine.IdleRpm, 0f, 0f, 0f, 0f);
+    voice.Render(piece, on);
+    Check(voice.Rpm < spec.Engine.IdleRpm * 0.5f, "is at once at its speed");
+    var idle = Steady(voice, on);
+    Check(MathF.Abs(voice.Rpm - spec.Engine.IdleRpm) < 30f, $"idles at {voice.Rpm}");
+    Check(Level(idle) is > 0.015f and < 0.3f, $"idles at a level of {Level(idle)}");
+    Steady(voice, default, 3f);
+    Check(voice.IsSilent, $"still turns with {voice.Rpm}");
+  }
+
+  private static void Turbine() {
+    var spec = (Garage.Tank with { Engine = EngineKind.Turbine }).Build();
+    var sound = Steady(new VehicleVoice(spec), new VoiceInput(true, 2000f, 1f, 0f, 0f, 0f), settle: 9);
+    var high = Enumerable.Range(-20, 41).Max(i => At(sound, 4480f + i));
+    Check(high > At(sound, 200f), $"{high} high up, {At(sound, 200f)} at 200 Hz");
+    Check(Level(sound) is > 0.08f and < 0.6f, $"{Level(sound)}");
+  }
+
+  private static void Rolls() {
+    foreach (var blueprint in new[] { Garage.Tank, Garage.Pickup }) {
+      var spec = blueprint.Build();
+      var (slow, fast) = (Level(Steady(new VehicleVoice(spec), new VoiceInput(false, 0f, 0f, 3f, 0f, 0f))), Level(Steady(new VehicleVoice(spec), new VoiceInput(false, 0f, 0f, 14f, 0f, 0f))));
+      Check(slow > 0.0005f && fast > slow * 1.5f && fast < 0.4f, $"{blueprint.Name}: {slow} slow, {fast} fast");
+    }
+  }
+
+  /// <summary>Drives a while and writes what that sounds like to artifacts/voices, for somebody with ears.</summary>
+  private static async Task Record(Tests tests, Blueprint blueprint) {
+    var floor = new StaticBody3D();
+    floor.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(4000f, 2f, 4000f) }, Position = Vector3.Down });
+    tests.AddChild(floor);
+    var vehicle = Vehicle.Create(blueprint.Build());
+    vehicle.Position = Vector3.Up * 0.3f;
+    tests.AddChild(vehicle);
+    var voice = new VehicleVoice(vehicle.Spec);
+    var made = new List<short>();
+    var piece = new float[Rate / 60];
+    await tests.Ticks(30);
+    for (var tick = 0; tick < 60 * 24; tick++) {
+      var second = tick / 60f;
+      if (tick == 30) { vehicle.Crew.TrySit(1, 0); }
+      if (tick == 60 * 21) { vehicle.Crew.Leave(1); }
+      vehicle.Input = second switch { < 4f => default, < 13f => new VehicleInput(1f, 0f), < 16f => default, < 20f => new VehicleInput(-1f, 0f), _ => VehicleInput.Parked };
+      await tests.Ticks(1);
+      voice.Render(piece, vehicle.Sound!.Listen());
+      foreach (var s in piece) { made.Add((short)(s * 32000f)); }
+    }
+    var bytes = new byte[made.Count * 2];
+    Buffer.BlockCopy(made.ToArray(), 0, bytes, 0, bytes.Length);
+    DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath("res://artifacts/voices"));
+    using var wav = new AudioStreamWav { Data = bytes, Format = AudioStreamWav.FormatEnum.Format16Bits, MixRate = (piece.Length * 60) };
+    Check(wav.SaveToWav($"res://artifacts/voices/{blueprint.Name.Split(' ')[0].ToLowerInvariant()}.wav") == Error.Ok, "cannot be written");
+  }
+
+  private static void Cost() {
+    var voices = Enumerable.Range(0, 20).Select(i => new VehicleVoice(Garage.All[i % Garage.All.Count].Build())).ToArray();
+    var piece = new float[256];
+    foreach (var voice in voices) { voice.Render(piece, new VoiceInput(true, 2000f, 1f, 10f, 0.5f, 0.5f)); }
+    var clock = Stopwatch.StartNew();
+    for (var made = 0; made < Rate; made += 256) {
+      foreach (var voice in voices) { voice.Render(piece, new VoiceInput(true, 2000f, 1f, 10f, 0.5f, 0.5f)); }
+    }
+    var spent = clock.Elapsed.TotalMilliseconds;
+    GD.Print($"      20 voices: {spent:0} ms for each second");
+    // A fifth of this with optimized code.
+    Check(spent < 500.0, $"{spent} ms for each second");
+  }
+}

@@ -54,9 +54,6 @@ public partial class VehicleEffects : Node3D {
   /// <summary>Flames from the engine, 0 to 1.</summary>
   public float Fire { get; set; }
 
-  /// <summary>Whether the engine runs, and smokes. By default while somebody is at the wheel.</summary>
-  public Func<bool>? Running { get; set; }
-
   public static VehicleEffects Create(Vehicle vehicle) {
     var spec = vehicle.Spec;
     var effects = new VehicleEffects {
@@ -103,7 +100,7 @@ public partial class VehicleEffects : Node3D {
 
   private void Exhaust(in Transform3D at, float dt) {
     var spec = _vehicle.Spec;
-    if (spec.Exhausts.Count == 0 || _vehicle.Damage.Engine || !(Running?.Invoke() ?? _vehicle.Crew.Driver != Crew.Nobody)) {
+    if (spec.Exhausts.Count == 0 || !_vehicle.EngineRuns) {
       _load = 0f;
       return;
     }

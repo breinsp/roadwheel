@@ -34,6 +34,7 @@ public partial class Tests : Node3D {
     ConfigTests.Register(this);
     DamageTests.Register(this);
     NetTests.Register(this);
+    VoiceTests.Register(this);
     WorldTests.Register(this);
     Figures.Register(this);
     await Ticks(2);
