@@ -129,6 +129,11 @@ ground is. Each cylinder that fires pushes a pulse into its exhaust pipe. The pu
 down, so a long pipe sounds deeper than a short one. No two cylinders are equally strong, and they burn less evenly when the pedal is
 up. Diesels knock, turbos follow the load with a delay, and a turbine whines and roars instead of firing.
 
+Half of what one hears of an engine is not its beat. Gas tears as it rushes out, valves and gears strike the block, which rings at
+six frequencies, and the fan and the intake hiss. No two strokes are alike in time or strength. How much of each there is was set by
+measuring recordings of trucks, a car and a tank with a gas turbine: the share of each third of an octave, how sharp the peaks are,
+and how much one turn of the camshaft resembles the next.
+
 `vehicle.Sound` plays it. It is an `AudioStreamPlayer3D`, so bus, volume and distance are set there. `Muffled` is for a listener in a
 closed cab. The nearest 12 vehicles can be heard (`VehicleSound.Most`), and their sound is made on other threads.
 

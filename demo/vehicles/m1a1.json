@@ -1,6 +1,6 @@
 {
   // Hull 7.92 m, 9.83 m with the gun forward, 3.66 m wide, 2.44 m to the turret's roof, 63 t, gas turbine of 1500 hp.
-  "style": "tank",
+  "style": "tank", "engine": "turbine",
   "name": "M1A1 Abrams",
   "length": 7.92, "width": 3.66, "height": 2.44, "clearance": 0.48,
   "mass": 61300, "powerKw": 1120, "topSpeed": 18.6, "redlineRpm": 3000, "gears": 4,

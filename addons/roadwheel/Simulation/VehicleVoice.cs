@@ -16,8 +16,10 @@ public readonly record struct VoiceInput(bool Running, float Rpm, float Load, fl
 /// <summary>
 /// The sound of a vehicle, worked out from what makes it. Cylinders fire in turn and push a pulse into
 /// their exhaust pipe, which runs to the open end and is thrown back, so that the length of the pipe
-/// can be heard; the block rings with each stroke, the intake hisses, the turbo spools up behind the
-/// load. A gas turbine whines and roars. Below it all, tires or the links of a track. No Godot in here.
+/// can be heard. The gas roars as it rushes out. Each stroke, valve and gear strikes the block, which
+/// rings at many frequencies; the intake and the fan hiss, the turbo spools up behind the load. No two
+/// strokes are alike: a real engine repeats itself by a third or so. A gas turbine whines and roars.
+/// Below it all, tires or the links of a track. No Godot in here.
 /// </summary>
 public sealed class VehicleVoice {
   public const int Rate = 22050;
@@ -54,6 +56,9 @@ public sealed class VehicleVoice {
       _fast += strength;
     }
 
+    /// <summary>How much gas is on its way out right now.</summary>
+    public float Flow => _slow - _fast;
+
     /// <summary>What leaves the open end.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public float Next(float slowFades, float fastFades) {
@@ -67,16 +72,21 @@ public sealed class VehicleVoice {
     }
   }
 
+  private static readonly float[] _tones = [310f, 540f, 860f, 1350f, 2050f, 3000f];
+  private static readonly float[] _loud = [0.05f, 0.09f, 0.12f, 0.14f, 0.15f, 0.12f];
+
   private readonly EngineSpec _engine;
   private readonly Pipe[] _pipes;
   private readonly float[] _trim;
   private readonly bool _diesel, _turbine;
   private readonly float _size, _link;
   private uint _seed = 2463534242;
-  private Ring _block, _head, _metal, _plate;
+  private readonly Ring[] _block;
+  private Ring _metal, _plate;
   private float _cycle, _rpm, _load, _spool, _speed, _slip, _starting;
   private int _next;
-  private float _muffler, _muffler2, _rumbleSlow, _direct, _intake, _roar, _roarSlow, _tire, _tireSlow;
+  private float _muffler, _muffler2, _rumbleSlow, _rush, _rushSlow, _air, _airSlow, _hit, _untilClatter;
+  private float _roar, _roarSlow, _hiss, _wander, _tire, _tireSlow;
   private float _whine, _whine2, _starter, _squeal, _links;
 
   /// <summary>Speed of the crankshaft as it sounds: it takes a moment to start and to stop.</summary>
@@ -100,7 +110,9 @@ public sealed class VehicleVoice {
     // No two cylinders are alike, which is what makes an engine sound like one.
     _trim = new float[cylinders];
     for (var i = 0; i < cylinders; i++) { _trim[i] = 1f + (Noise() * 0.13f); }
-    (_block, _head) = (Ring.At(1050f / _size, 0.004f), Ring.At(2700f / _size, 0.0016f));
+    // The block, its covers and the sump, from a dull thud to the click of a valve.
+    _block = new Ring[_tones.Length];
+    for (var i = 0; i < _tones.Length; i++) { _block[i] = Ring.At(_tones[i] / MathF.Sqrt(_size) * (1f + (0.06f * Noise())), 2.2f / _tones[i]); }
     (_metal, _plate) = (Ring.At(640f, 0.012f), Ring.At(2150f, 0.006f));
   }
 
@@ -133,7 +145,7 @@ public sealed class VehicleVoice {
     var slowFades = MathF.Exp(-turn / 0.075f);
     var fastFades = MathF.Exp(-turn / 0.018f);
     var share = Math.Clamp(rpm / _engine.RedlineRpm, 0f, 1.1f);
-    var opens = MathF.Min(0.9f, (0.1f + (0.13f * load) + (0.14f * share)) / _size);
+    var opens = MathF.Min(0.9f, (0.07f + (0.1f * load) + (0.12f * share)) / _size);
     var spool = (_turbine ? MathF.Max(input.Running ? 0.34f : 0f, MathF.Max(load, share * 0.8f)) : _engine.Turbo ? load * share : 0f);
     var spools = 1f - MathF.Exp(-1f / (Rate * (_turbine ? 1.1f : 0.6f)));
     var grit = Math.Clamp(input.Grit, 0f, 1f);
@@ -155,50 +167,68 @@ public sealed class VehicleVoice {
   [MethodImpl(MethodImplOptions.AggressiveOptimization)]
   private float Pistons(float noise, float fires, float slowFades, float fastFades, float opens, float share) {
     var many = _trim.Length;
-    _cycle += _rpm / 120f / Rate * many;
-    var knock = 0f;
+    var step = _rpm / 120f / Rate * many;
+    _cycle += step;
     if (_cycle >= 1f) {
-      _cycle -= 1f;
-      // Coasting, what burns burns badly, and unevenly.
-      var uneven = 0.05f + (0.12f * (1f - _load));
+      // Never quite on time. Coasting, what burns burns badly, and unevenly.
+      _cycle -= 1f + (Noise() * 0.05f);
+      var uneven = 0.14f + (0.2f * (1f - _load));
       var strength = fires * _trim[_next] * (0.3f + (0.7f * _load)) * (1f + (Noise() * uneven));
       _pipes[_next % _pipes.Length].Blow(strength);
       // A diesel hits its fuel all at once; most to be heard while there is little else.
-      knock = fires * (_diesel ? 0.75f + (0.5f * _load) : 0.12f + (0.2f * _load)) * (0.8f + (0.3f * noise));
+      _hit += fires * (_diesel ? 0.38f + (0.35f * _load) : 0.12f + (0.3f * _load)) * (0.75f + (0.5f * Noise()));
       _next = _next + 1 == many ? 0 : _next + 1;
     }
+    // Valves, injectors and gears, a few for each stroke.
+    _untilClatter -= step * 3f;
+    if (_untilClatter <= 0f) {
+      _untilClatter += 1f + (0.5f * Noise());
+      _hit += (0.17f + (0.15f * share)) * (0.7f + (0.6f * Noise()));
+    }
+    _hit *= 0.975f;  // a blow takes two milliseconds
 
-    var pipes = 0f;
-    foreach (var pipe in _pipes) { pipes += pipe.Next(slowFades, fastFades); }
+    var (pipes, flow) = (0f, 0f);
+    foreach (var pipe in _pipes) {
+      pipes += pipe.Next(slowFades, fastFades);
+      flow += pipe.Flow;
+    }
     _muffler += (pipes - _muffler) * opens;
     _muffler2 += (_muffler - _muffler2) * MathF.Min(0.95f, opens * 2.2f);
-    _rumbleSlow += (_muffler2 - _rumbleSlow) * 0.004f;
-    _direct += (pipes - _direct) * 0.5f;
+    _rumbleSlow += (_muffler2 - _rumbleSlow) * 0.012f;
+    // The gas tears as it leaves: noise that comes in puffs.
+    _rush += ((noise * MathF.Abs(flow)) - _rush) * 0.35f;
+    _rushSlow += (_rush - _rushSlow) * 0.06f;
 
-    // Air is sucked in between the strokes.
+    // Fan, belts and the air sucked in between the strokes.
     var sucks = 0.5f - (0.5f * Sine(_cycle + 0.25f));
-    _intake += (noise - _intake) * (0.12f + (0.2f * share));
-    var hiss = _intake * sucks * (0.03f + (0.22f * _load)) * (0.3f + share);
+    _air += (noise - _air) * (0.2f + (0.25f * share));
+    _airSlow += (_air - _airSlow) * 0.05f;
+    var air = (_air - _airSlow) * (0.6f + (0.8f * sucks * _load)) * (0.03f + (0.11f * share * (0.4f + (0.6f * _load))));
 
-    var ring = (_block.Next(knock) * 0.17f) + (_head.Next(knock) * 0.1f);
+    var blow = _hit * noise;
+    var ring = 0f;
+    for (var i = 0; i < _block.Length; i++) { ring += _loud[i] * _block[i].Next(blow); }
     var turbo = 0f;
     if (_spool > 0.02f) {
       _whine = Turn(_whine, 1900f + (4600f * _spool));
-      turbo = _spool * _spool * ((0.028f * Sine(_whine)) + (0.05f * (noise - _intake)));
+      turbo = _spool * _spool * ((0.018f * Sine(_whine)) + (0.04f * (noise - _air)));
     }
-    return ((_muffler2 - _rumbleSlow) * 1.5f) + ((_direct - _muffler) * 0.12f * (0.3f + _load)) + hiss + ring + turbo;
+    return ((_muffler2 - _rumbleSlow) * ((_diesel ? 0.85f : 0.95f) + (0.45f * _load))) + ((_rush - _rushSlow) * (0.8f - (0.3f * _load))) + air + ring + turbo;
   }
 
   [MethodImpl(MethodImplOptions.AggressiveOptimization)]
   private float Turbine(float noise) {
     if (_spool < 0.01f) { return 0f; }
-    _whine = Turn(_whine, 260f + (1500f * _spool));
-    _whine2 = Turn(_whine2, 1130f + (3350f * _spool));
-    _roar += (noise - _roar) * (0.05f + (0.2f * _spool));
-    _roarSlow += (_roar - _roarSlow) * 0.012f;
-    var whine = (0.05f * Sine(_whine)) + (0.075f * Sine(_whine2))
-      + (0.03f * Sine(_whine2 * 2f));
-    return (whine * (0.6f + (0.9f * _spool))) + ((_roar - _roarSlow) * _spool * (0.4f + (0.7f * _load)));
+    // The shafts are never quite steady, and the flame flutters.
+    _wander += (noise - _wander) * 0.0006f;
+    _whine = Turn(_whine, (260f + (1500f * _spool)) * (1f + (0.4f * _wander)));
+    _whine2 = Turn(_whine2, (1130f + (3350f * _spool)) * (1f + (0.4f * _wander)));
+    _roar += (noise - _roar) * (0.04f + (0.08f * _spool));
+    _roarSlow += (_roar - _roarSlow) * 0.03f;
+    _hiss += (noise - _hiss) * 0.45f;
+    var whine = (0.02f * Sine(_whine)) + (0.045f * Sine(_whine2)) + (0.02f * Sine(_whine2 * 2f));
+    var burns = (_roar - _roarSlow) * (0.6f + (1.1f * _load)) * (1f + (9f * _wander));
+    return ((whine + burns) * (0.3f + (0.7f * _spool))) + ((_hiss - _roar) * _spool * 0.045f);
   }
 
   [MethodImpl(MethodImplOptions.AggressiveOptimization)]

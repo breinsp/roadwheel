@@ -16,6 +16,7 @@ public static class VoiceTests {
     foreach (var blueprint in Garage.All) {
       tests.Add("voice", $"{blueprint.Name} fires as often as it turns", () => Fires(blueprint));
       tests.Add("voice", $"{blueprint.Name} is louder and brighter with the pedal down", () => Load(blueprint));
+      tests.Add("voice", $"{blueprint.Name} is as uneven and as rich as a real engine", () => IsAlive(blueprint));
       tests.Add("voice", $"{blueprint.Name} starts, idles and stops", () => StartsAndStops(blueprint));
     }
     tests.Add("voice", "A turbine has no beat, and whines", Turbine);
@@ -67,6 +68,34 @@ public static class VoiceTests {
     var (coasts, pulls) = (Steady(new VehicleVoice(spec), new VoiceInput(true, rpm, 0f, 0f, 0f, 0f)), Steady(new VehicleVoice(spec), new VoiceInput(true, rpm, 1f, 0f, 0f, 0f)));
     Check(Level(pulls) > Level(coasts) * 1.6f, $"{Level(coasts)} coasting, {Level(pulls)} pulling");
     Check(Level(pulls) is > 0.08f and < 0.6f, $"{Level(pulls)} pulling");
+  }
+
+  /// <summary>
+  /// Recorded engines repeat one turn of the camshaft by 15 to 55 percent, and have a tenth or more of their
+  /// strength in each octave between 500 Hz and 3 kHz.
+  /// </summary>
+  private static void IsAlive(Blueprint blueprint) {
+    var spec = blueprint.Build();
+    foreach (var (rpm, load) in new[] { (spec.Engine.IdleRpm, 0.05f), (spec.Engine.RedlineRpm * 0.7f, 1f) }) {
+      var sound = Steady(new VehicleVoice(spec), new VoiceInput(true, rpm, load, 0f, 0f, 0f), seconds: 2f);
+      var turn = 120f / rpm * Rate;
+      var most = 0f;
+      for (var lag = (int)(turn * 0.96f); lag < turn * 1.04f; lag++) {
+        var sum = 0f;
+        for (var i = lag; i < sound.Length; i++) { sum += sound[i] * sound[i - lag]; }
+        most = MathF.Max(most, sum);
+      }
+      most /= sound.Sum(s => s * s);
+      Check(most < 0.8f, $"repeats itself by {most} at {rpm}");
+
+      var (low, high, middle) = (0f, 0f, 0f);
+      foreach (var s in sound) {
+        low += (s - low) * 0.13f;
+        high += (s - high) * 0.57f;
+        middle += (high - low) * (high - low);
+      }
+      Check(MathF.Sqrt(middle / sound.Length) > Level(sound) * 0.35f, $"has {MathF.Sqrt(middle / sound.Length)} of {Level(sound)} in the middle at {rpm}");
+    }
   }
 
   private static void StartsAndStops(Blueprint blueprint) {
