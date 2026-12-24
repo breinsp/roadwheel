@@ -129,7 +129,9 @@ var halfTrack = VehicleConfig.Load("res://vehicles/half-track.json").Build();
 
 <img src="docs/images/configs.png" alt="Five vehicles made from files: a trike, a loader with big front wheels, a half-track, a pickup with six wheels and a gun, and a flatbed truck" width="900">
 
-[All settings](docs/config.md), and the files of these five in [demo/vehicles](demo/vehicles).
+<img src="docs/images/m1a1.png" alt="An M1A1 Abrams, made of a hundred or so parts in a file" width="445"> <img src="docs/images/lav-25.png" alt="A LAV-25" width="445">
+
+[All settings](docs/config.md), and the files of these and of an M1A1 Abrams and a LAV-25 in [demo/vehicles](demo/vehicles).
 
 **Your own surface**
 

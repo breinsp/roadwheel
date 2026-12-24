@@ -282,7 +282,8 @@ internal sealed class Bodywork {
       },
       new(new Vector3(width * 0.2f, height + 0.1f, -length * 0.1f), new Vector3(0.24f, 0.18f, 0.3f), _glass),
     };
-    Turrets.Add(new TurretSpec {
+    var own = _b.Turret ?? new TurretPlacement();
+    var made = new TurretSpec {
       Pivot = pivot,
       Trunnion = new Vector3(0f, 0.06f + (height * 0.48f), -length * 0.36f),
       BarrelLength = barrel + (length * 0.1f),
@@ -292,8 +293,18 @@ internal sealed class Bodywork {
       MaxPitch = Mathf.DegToRad(caliber > 0.07f ? 20f : 55f),
       // Shell of 13 000 kg/m³ × caliber³ or so, at 900 m/s, and the gas behind it.
       Recoil = 3000f * MathF.Pow(caliber, 3f) * 1300f * 2f,
-      ReloadTime = caliber > 0.07f ? 5f : 0.35f,
-      Parts = parts,
+      ReloadTime = own.Reload ?? (caliber > 0.07f ? 5f : 0.35f),
+      Parts = own.Parts ?? parts,
+      GunParts = own.GunParts ?? [],
+    };
+    Turrets.Add(made with {
+      Trunnion = own.Gun ?? made.Trunnion,
+      BarrelLength = own.BarrelLength ?? made.BarrelLength,
+      BarrelRadius = own.BarrelRadius ?? made.BarrelRadius,
+      YawRate = own.Rate is { } rate ? Mathf.DegToRad(rate.X) : made.YawRate,
+      PitchRate = own.Rate is { } r ? Mathf.DegToRad(r.Y) : made.PitchRate,
+      MinPitch = own.Pitch is { } low ? Mathf.DegToRad(low.X) : made.MinPitch,
+      MaxPitch = own.Pitch is { } high ? Mathf.DegToRad(high.Y) : made.MaxPitch,
     });
     var door = new Vector3((_w / 2f) + 0.9f, _c, pivot.Z);
     Seats.Add(new SeatSpec {

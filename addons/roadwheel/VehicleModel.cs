@@ -64,7 +64,7 @@ public partial class VehicleModel : Node3D {
       var tracked = wheel.Track >= 0;
       var key = (wheel.Radius, wheel.Width, tracked);
       if (!meshes.TryGetValue(key, out var mesh)) {
-        meshes[key] = mesh = MeshKit.Wheel(tracked ? wheel.Radius - BeltThickness : wheel.Radius, tracked ? wheel.Width * 0.8f : wheel.Width, !tracked);
+        meshes[key] = mesh = MeshKit.Wheel(tracked ? wheel.Radius - BeltThickness : wheel.Radius, tracked ? wheel.Width * 0.8f : wheel.Width, !tracked, spec.Rims);
       }
       _wheels[i] = new MeshInstance3D { Name = $"Wheel{i}", Mesh = mesh };
       AddChild(_wheels[i]);
@@ -82,14 +82,18 @@ public partial class VehicleModel : Node3D {
       _turrets[t] = new Node3D { Name = $"Turret{t}", Position = turret.Pivot };
       _turrets[t].AddChild(new MeshInstance3D { Mesh = Hull(turret.Parts) });
       _guns[t] = new Node3D { Name = "Gun", Position = turret.Trunnion };
+      _turrets[t].AddChild(_guns[t]);
+      AddChild(_turrets[t]);
+      if (turret.GunParts.Count > 0) {
+        _guns[t].AddChild(new MeshInstance3D { Mesh = Hull(turret.GunParts) });
+        continue;
+      }
       var barrel = new MeshKit();
       var paint = spec.Paint.Darkened(0.15f);
       var r = turret.BarrelRadius;
       var l = turret.BarrelLength;
       barrel.Lathe([new(0f, 0f), new(0f, r * 1.7f), new(l * 0.18f, r * 1.6f), new(l * 0.18f, r), new(l * 0.5f, r), new(l * 0.5f, r * 1.4f), new(l * 0.62f, r * 1.4f), new(l * 0.62f, r * 0.9f), new(l, r * 0.85f), new(l, 0f)], 10, paint);
       _guns[t].AddChild(new MeshInstance3D { Mesh = barrel.Build(0.6f), Rotation = new Vector3(0f, MathF.PI / 2f, 0f) });
-      _turrets[t].AddChild(_guns[t]);
-      AddChild(_turrets[t]);
     }
     Refresh(0f);
   }
@@ -119,7 +123,7 @@ public partial class VehicleModel : Node3D {
     var ends = new Node3D[2];
     for (var e = 0; e < 2; e++) {
       var radius = (e == 0 ? track.IdlerRadius : track.SprocketRadius) - BeltThickness;
-      ends[e] = new MeshInstance3D { Mesh = MeshKit.Wheel(radius, track.Width * 0.7f, e == 1), Position = e == 0 ? track.Idler : track.Sprocket };
+      ends[e] = new MeshInstance3D { Mesh = MeshKit.Wheel(radius, track.Width * 0.7f, e == 1, spec.Rims), Position = e == 0 ? track.Idler : track.Sprocket };
       AddChild(ends[e]);
     }
     return new Belt { Path = path, Mesh = mesh, RoadWheels = [.. road], Ends = ends, Buffer = new float[links * 12] };

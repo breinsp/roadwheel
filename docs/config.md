@@ -77,6 +77,8 @@ list says, and `axles`, `steeredAxles` and the vehicle's own `drive` do nothing.
 | `coastBrake` | share of the brakes that is on while no pedal is pressed, 0 to 1 |
 | `steerAssist` | how firmly the steering corrects pushing straight on and sliding out, 0 to 3; 0 is none |
 | `maxSteerDegrees` | |
+| `rims` | color of the wheels inside the tires |
+| `track` | where the ends of the tracks are: `{ "idler": [z, y], "sprocket": [z, y], "radius": 0.36 }` |
 | `passengers` | seats besides the crew |
 | `gunCaliber` | mm; 0 is no turret |
 | `turretAt` | `[x, y, z]`, if not where the style puts it |
@@ -86,16 +88,26 @@ list says, and `axles`, `steeredAxles` and the vehicle's own `drive` do nothing.
 
 ## A hull and seats of your own
 
-`parts` replaces the hull of the style with blocks, and `seats` its seats. See
-[flatbed.json](../demo/vehicles/flatbed.json).
+`parts` replaces the hull of the style, `details` adds to it, and `seats` replaces its seats. See
+[flatbed.json](../demo/vehicles/flatbed.json) for a simple one, and [m1a1.json](../demo/vehicles/m1a1.json)
+and [lav-25.json](../demo/vehicles/lav-25.json) for real vehicles with everything on them.
 
 | Part | |
 |---|---|
 | `center`, `size` | `[x, y, z]`, m |
-| `color`, `roughness` | |
+| `color`, `roughness` | `"paint"`, or no color, is the paint of the vehicle; below 0.3 it shines like glass |
+| `shade` | darker below 1, lighter above |
+| `round` | sides of a cylinder that stands upright, instead of a block |
+| `outline` | its shape from above, as `[x, z]` from the center; convex. Of `size`, only the height counts |
+| `turn` | degrees around x, y and z, z first |
+| `mirror` | the same on the other side |
+| `repeat`, `step` | how many in a row, and `[x, y, z]` from one to the next |
 | `top` | `[x, z]`, size of the upper side relative to the lower one |
 | `lean` | how far the upper side is moved back, m |
 | `solid` | collides |
+
+With `"turn": [0, 0, 90]` an `outline` becomes a side view: its first number is up, its second back, and
+`size` y is the width. With `"turn": [90, 0, 0]` a `round` part points along the vehicle.
 
 | Seat | |
 |---|---|
@@ -106,3 +118,17 @@ list says, and `axles`, `steeredAxles` and the vehicle's own `drive` do nothing.
 | `turret`, `aims` | 0 for a seat in the turret, true for the one that aims it |
 
 `eye` is relative to the turret's `turretAt` for a seat in the turret.
+
+## A turret of your own
+
+`turret` changes the one that `gunCaliber` makes. Everything in it is optional.
+
+| | |
+|---|---|
+| `parts` | instead of its own, from `turretAt` |
+| `gun` | where the gun tilts, from `turretAt` |
+| `gunParts` | what tilts with it, from `gun`, instead of a plain barrel |
+| `barrelLength`, `barrelRadius` | from `gun` to the muzzle, m; the shot and its smoke come from there |
+| `reload` | seconds between shots |
+| `rate` | `[side, up]`, degrees per second |
+| `pitch` | `[lowest, highest]`, degrees |

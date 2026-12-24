@@ -91,12 +91,14 @@ public static class VehicleConfig {
     public override void Write(Utf8JsonWriter writer, Vector3 value, JsonSerializerOptions options) => VehicleConfig.Write(writer, value.X, value.Y, value.Z);
   }
 
+  /// <summary>"paint" is no color of its own (alpha 0) but the vehicle's.</summary>
   private sealed class ColorConverter : JsonConverter<Color> {
     public override Color Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) {
       var text = reader.GetString() ?? "";
+      if (text == "paint") { return default; }
       return Color.HtmlIsValid(text) ? new Color(text) : throw new JsonException($"\"{text}\" is no color like \"#4a5d23\".");
     }
 
-    public override void Write(Utf8JsonWriter writer, Color value, JsonSerializerOptions options) => writer.WriteStringValue("#" + value.ToHtml(false));
+    public override void Write(Utf8JsonWriter writer, Color value, JsonSerializerOptions options) => writer.WriteStringValue(value.A > 0f ? "#" + value.ToHtml(false) : "paint");
   }
 }

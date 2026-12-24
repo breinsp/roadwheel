@@ -39,8 +39,29 @@ public sealed class MeshKit {
     Triangle(a, c, d, inside, color);
   }
 
-  /// <summary>The eight corners of a part: bottom four, then top four, both going round.</summary>
+  /// <summary>The corners of a part: those of its bottom, then those of its top, both going round.</summary>
   public static Vector3[] Corners(PartSpec part) {
+    var corners = part.Round < 3 && part.Outline is null ? BoxCorners(part) : PrismCorners(part);
+    if (part.Turn != Vector3.Zero) {
+      var turn = Basis.FromEuler(part.Turn * (MathF.PI / 180f));
+      for (var i = 0; i < corners.Length; i++) { corners[i] = part.Center + (turn * (corners[i] - part.Center)); }
+    }
+    return corners;
+  }
+
+  private static Vector3[] PrismCorners(PartSpec part) {
+    var count = part.Outline?.Count ?? part.Round;
+    var corners = new Vector3[count * 2];
+    for (var i = 0; i < count; i++) {
+      var (sin, cos) = MathF.SinCos(MathF.Tau * (i + 0.5f) / count);
+      var at = part.Outline?[i] ?? new Vector2(cos * part.Size.X, sin * part.Size.Z) / 2f;
+      corners[i] = part.Center + new Vector3(at.X, part.Size.Y / -2f, at.Y);
+      corners[count + i] = part.Center + new Vector3(at.X * part.Top.X, part.Size.Y / 2f, (at.Y * part.Top.Y) + part.Lean);
+    }
+    return corners;
+  }
+
+  private static Vector3[] BoxCorners(PartSpec part) {
     var half = part.Size / 2f;
     var x = half.X * part.Top.X;
     var z = half.Z * part.Top.Y;
@@ -53,20 +74,24 @@ public sealed class MeshKit {
     ];
   }
 
-  public void Part(PartSpec part) => Hexahedron(Corners(part), part.Color);
+  public void Part(PartSpec part) => Prism(Corners(part), part.Color);
 
   public void Box(Vector3 center, Vector3 size, Color color) => Part(new PartSpec(center, size, color));
 
-  public void Hexahedron(Vector3[] p, Color color) {
+  /// <summary>A convex body between two ends with as many corners each: first all of one, then all of the other.</summary>
+  public void Prism(Vector3[] p, Color color) {
     var inside = Vector3.Zero;
     foreach (var point in p) {
       inside += point / p.Length;
     }
-    Quad(p[0], p[1], p[2], p[3], inside, color);
-    Quad(p[4], p[5], p[6], p[7], inside, color);
-    for (var i = 0; i < 4; i++) {
-      var j = (i + 1) % 4;
-      Quad(p[i], p[j], p[4 + j], p[4 + i], inside, color);
+    var n = p.Length / 2;
+    for (var i = 1; i + 1 < n; i++) {
+      Triangle(p[0], p[i], p[i + 1], inside, color);
+      Triangle(p[n], p[n + i], p[n + i + 1], inside, color);
+    }
+    for (var i = 0; i < n; i++) {
+      var j = (i + 1) % n;
+      Quad(p[i], p[j], p[n + j], p[n + i], inside, color);
     }
   }
 
@@ -96,10 +121,10 @@ public sealed class MeshKit {
   }
 
   /// <summary>Tire, rim and tread. The outside of the wheel is at +x.</summary>
-  public static ArrayMesh Wheel(float radius, float width, bool tread, int sides = 18) {
+  public static ArrayMesh Wheel(float radius, float width, bool tread, Color? rims = null, int sides = 18) {
     var kit = new MeshKit();
     var rubber = new Color(0.09f, 0.09f, 0.095f);
-    var metal = new Color(0.46f, 0.46f, 0.44f);
+    var metal = rims ?? new Color(0.46f, 0.46f, 0.44f);
     var w = width / 2f;
     var rim = radius * 0.6f;
     var body = tread ? radius * 0.955f : radius;
@@ -126,7 +151,7 @@ public sealed class MeshKit {
     for (var i = 0; i < corners.Length; i++) {
       corners[i] = turn * corners[i];
     }
-    Hexahedron(corners, color);
+    Prism(corners, color);
   }
 
   public ArrayMesh Build(float roughness, ArrayMesh? into = null) {
