@@ -71,7 +71,11 @@ list says, and `axles`, `steeredAxles` and the vehicle's own `drive` do nothing.
 | `balanceZ` | where the weight is, along `z`; by default in the middle of the wheels |
 | `damping` | 0 keeps bouncing, 1 does not bounce at all |
 | `grip` | 1 is a normal tire |
+| `tread` | 0 is a road tire, 1 a coarse one: a little less on asphalt, much more on grass and mud |
 | `diffLock`, `tractionControl` | 0 to 1; true or false |
+| `antiLock` | lets go of a brake before its wheels lock, so that it still steers; true or false |
+| `coastBrake` | share of the brakes that is on while no pedal is pressed, 0 to 1 |
+| `steerAssist` | how firmly the steering corrects pushing straight on and sliding out, 0 to 3; 0 is none |
 | `maxSteerDegrees` | |
 | `passengers` | seats besides the crew |
 | `gunCaliber` | mm; 0 is no turret |

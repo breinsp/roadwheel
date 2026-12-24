@@ -11,18 +11,19 @@ using Godot;
 /// <param name="Slide">What is left of the grip once the tire slides fast, 0 to 1.</param>
 /// <param name="Rolling">Rolling resistance coefficient: 0.01 on asphalt, 0.1 and more in mud.</param>
 /// <param name="Softness">How much later the tire reaches its peak than on asphalt (1).</param>
-public sealed record Surface(string Name, float Grip, float Slide, float Rolling, float Softness = 1f) {
+/// <param name="Bite">How much more a coarse tread or a track grips than a smooth tire, as a share of the grip.</param>
+public sealed record Surface(string Name, float Grip, float Slide, float Rolling, float Softness = 1f, float Bite = 0f) {
   /// <summary>Set this metadata on a physics body to say what it is made of.</summary>
   public static readonly StringName MetaKey = "roadwheel_surface";
 
-  public static readonly Surface Asphalt = new("asphalt", 1f, 0.78f, 0.012f);
-  public static readonly Surface WetAsphalt = new("wet_asphalt", 0.7f, 0.65f, 0.014f);
-  public static readonly Surface Gravel = new("gravel", 0.68f, 0.85f, 0.03f, 1.8f);
-  public static readonly Surface Dirt = new("dirt", 0.72f, 0.82f, 0.035f, 1.6f);
-  public static readonly Surface Grass = new("grass", 0.6f, 0.75f, 0.05f, 1.5f);
-  public static readonly Surface Mud = new("mud", 0.42f, 0.85f, 0.12f, 2.2f);
-  public static readonly Surface Sand = new("sand", 0.5f, 0.9f, 0.14f, 2.2f);
-  public static readonly Surface Snow = new("snow", 0.32f, 0.8f, 0.04f, 1.6f);
+  public static readonly Surface Asphalt = new("asphalt", 1f, 0.78f, 0.012f, Bite: -0.06f);
+  public static readonly Surface WetAsphalt = new("wet_asphalt", 0.7f, 0.65f, 0.014f, Bite: -0.06f);
+  public static readonly Surface Gravel = new("gravel", 0.68f, 0.85f, 0.03f, 1.8f, 0.2f);
+  public static readonly Surface Dirt = new("dirt", 0.72f, 0.82f, 0.035f, 1.6f, 0.25f);
+  public static readonly Surface Grass = new("grass", 0.6f, 0.75f, 0.05f, 1.5f, 0.35f);
+  public static readonly Surface Mud = new("mud", 0.42f, 0.85f, 0.12f, 2.2f, 0.5f);
+  public static readonly Surface Sand = new("sand", 0.5f, 0.9f, 0.14f, 2.2f, 0.25f);
+  public static readonly Surface Snow = new("snow", 0.32f, 0.8f, 0.04f, 1.6f, 0.4f);
   public static readonly Surface Ice = new("ice", 0.12f, 0.6f, 0.01f);
 
   private static readonly Dictionary<string, Surface> _byName = new(StringComparer.Ordinal);
@@ -32,6 +33,9 @@ public sealed record Surface(string Name, float Grip, float Slide, float Rolling
       Register(surface);
     }
   }
+
+  /// <summary>Peak friction for a tread from 0, a road tire, to 1, a coarse one or a track.</summary>
+  public float GripFor(float tread) => Grip * (1f + (Bite * tread));
 
   /// <summary>Adds a surface of your own, or replaces one of the built-in ones by name.</summary>
   public static void Register(Surface surface) => _byName[surface.Name] = surface;

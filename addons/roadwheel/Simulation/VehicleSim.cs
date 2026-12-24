@@ -91,6 +91,8 @@ public sealed class VehicleSim {
   private const float AirDensity = 1.2f;
   /// <summary>How fast a spring pushes down a wheel that lost the ground, m/s.</summary>
   private const float DropSpeed = 2.5f;
+  /// <summary>How much of the sideways grip full steering asks for.</summary>
+  private const float SteerShare = 1f, TrackSteerShare = 0.85f;
 
   public VehicleSpec Spec { get; }
   public DriveState Drive;
@@ -110,6 +112,9 @@ public sealed class VehicleSim {
   private readonly int _drivenCount;
   private readonly float _steerReference, _wheelbase, _trackGauge;
   private readonly float[] _force;
+  /// <summary>How fast the ground goes by under each spinner, m/s, at how much slip it grips best, and how many wheels say so.</summary>
+  private readonly float[] _ground, _best;
+  private readonly int[] _touching;
   private readonly float[] _dLong;
   private readonly Vector3[] _forward, _across;
 
@@ -140,6 +145,9 @@ public sealed class VehicleSim {
     _tireTorque = new float[spinners];
     _stiffness = new float[spinners];
     _hold = new float[spinners];
+    _ground = new float[spinners];
+    _best = new float[spinners];
+    _touching = new int[spinners];
     _driven = new bool[spinners];
     _scale = new float[spinners];
 
@@ -210,10 +218,25 @@ public sealed class VehicleSim {
   /// <summary>The tightest circle that full steering asks for at a speed, 1/m.</summary>
   public float MaxCurvature(float speed) {
     var v = MathF.Max(MathF.Abs(speed), 0.5f);
-    var grip = Spec.Steering.MaxLateral / (v * v);
+    var grip = MathF.Min(Spec.Steering.MaxLateral, SideGrip()) / (v * v);
     return _steersByTracks
       ? MathF.Min(Spec.Steering.PivotRate / v, grip)
       : MathF.Min(MathF.Tan(Spec.Steering.MaxAngle) / _wheelbase, grip);
+  }
+
+  /// <summary>
+  /// The sideways acceleration that the ground under the wheels gives, m/s². Wheels turned further than
+  /// that takes only slide, and push less.
+  /// </summary>
+  private float SideGrip() {
+    var (sum, count) = (0f, 0);
+    for (var i = 0; i < Contacts.Length; i++) {
+      if (!Contacts[i].Touching) { continue; }
+      var wheel = Spec.Wheels[i];
+      sum += Contacts[i].Surface.GripFor(wheel.Tread) * wheel.Grip * wheel.SideGrip;
+      count++;
+    }
+    return count == 0 ? float.MaxValue : sum / count * 9.8f * (_steersByTracks ? TrackSteerShare : SteerShare);
   }
 
   /// <summary>
@@ -229,7 +252,9 @@ public sealed class VehicleSim {
     var speed = body.Velocity.Dot(ahead);
 
     PrepareControls(input, speed, dt, out var throttle, out var brake);
-    AimWheels(speed);
+    // Sliding sideways is speed too, or a vehicle that slides would be asked to turn even faster.
+    var course = body.Velocity - (up * body.Velocity.Dot(up));
+    AimWheels(speed, course.Length(), body.Velocity.Dot(body.Rotation.X), -body.Spin.Dot(up), dt);
     LoadSpinners();
     SmoothSteps(MathF.Abs(speed), dt);
 
@@ -252,9 +277,12 @@ public sealed class VehicleSim {
       Array.Clear(_tireTorque);
       Array.Clear(_stiffness);
       Array.Clear(_hold);
+      Array.Clear(_ground);
+      Array.Clear(_best);
+      Array.Clear(_touching);
 
       TurnEngine(throttle, h);
-      SteerTracks(speed);
+      SteerTracks(speed, course.Length(), -body.Spin.Dot(up));
 
       for (var i = 0; i < Wheels.Length; i++) {
         Tire(i, ref body, up, h, ref force, ref torque);
@@ -306,7 +334,8 @@ public sealed class VehicleSim {
   /// <summary>Looks like a pose, without simulating anything.</summary>
   internal void Show(VehiclePose pose) {
     (Drive.Steer, Drive.EngineSpeed, Drive.Gear) = (pose.Steer, pose.EngineSpeed, pose.Gear);
-    AimWheels(pose.Velocity.Dot(pose.Rotation * Vector3.Forward));
+    var speed = pose.Velocity.Dot(pose.Rotation * Vector3.Forward);
+    AimWheels(speed, MathF.Abs(speed), 0f, 0f, 0f);
     for (var t = 0; t < TrackSpeeds.Length; t++) { TrackSpeeds[t] = pose.Speeds[t]; }
     for (var i = 0; i < Wheels.Length; i++) {
       var s = _spinnerOf[i];
@@ -362,6 +391,7 @@ public sealed class VehicleSim {
     else if (MathF.Abs(speed) < 0.6f && !turning) {
       brake = 1f;
     }
+    else if (!turning) { brake = MathF.Max(brake, Spec.CoastBrake); }
     if (input.Handbrake || brake > 0f) { throttle *= 1f - MathF.Max(brake, input.Handbrake ? 1f : 0f); }
 
     if (Spec.TractionControl) {
@@ -412,15 +442,33 @@ public sealed class VehicleSim {
     return 1f;
   }
 
-  private void AimWheels(float speed) {
+  /// <param name="course">Speed over the ground in any direction, m/s.</param>
+  /// <param name="side">Speed to the right, m/s.</param>
+  /// <param name="yaw">How fast it turns to the right, rad/s.</param>
+  /// <param name="dt">0 aims at once and looks at nothing but the steering.</param>
+  private void AimWheels(float speed, float course, float side, float yaw, float dt) {
     if (_steersByTracks) { return; }
-    var curvature = Drive.Steer * MaxCurvature(speed);
+    var curvature = Drive.Steer * MaxCurvature(course);
+    var assist = dt > 0f ? Math.Clamp((MathF.Abs(speed) - 2f) / 3f, 0f, 1f) : 0f;
+    if (assist > 0f) {
+      var tightest = MathF.Tan(Spec.Steering.MaxAngle) / _wheelbase;
+      curvature += assist * Spec.Steering.Assist * (curvature - (yaw / speed));
+      curvature = Math.Clamp(curvature, -tightest, tightest);
+    }
     for (var i = 0; i < Wheels.Length; i++) {
       var wheel = Spec.Wheels[i];
       if (!wheel.Steered) { continue; }
       // Ackermann: all wheels point along circles around one center.
       var forward = _steerReference - wheel.Mount.Z;
-      Wheels[i].SteerAngle = MathF.Atan(forward * curvature / MathF.Max(0.2f, 1f - (curvature * wheel.Mount.X)));
+      var angle = MathF.Atan(forward * curvature / MathF.Max(0.2f, 1f - (curvature * wheel.Mount.X)));
+      if (assist > 0f && Spec.Steering.Assist > 0f) {
+        // Not further across the way this wheel goes than where it grips best.
+        var way = MathF.Atan((side + (yaw * (Spec.CenterOfMass.Z - wheel.Mount.Z))) / speed);
+        var most = MathF.Atan(wheel.PeakSlip * Contacts[i].Surface.Softness) * 1.1f;
+        angle = Mathf.Lerp(angle, Math.Clamp(angle, way - most, way + most), assist);
+        angle = Math.Clamp(angle, -Spec.Steering.MaxAngle * 1.2f, Spec.Steering.MaxAngle * 1.2f);
+      }
+      Wheels[i].SteerAngle = dt > 0f ? Mathf.MoveToward(Wheels[i].SteerAngle, angle, Spec.Steering.Rate * dt) : angle;
     }
   }
 
@@ -479,15 +527,16 @@ public sealed class VehicleSim {
     }
   }
 
-  private void SteerTracks(float speed) {
+  private void SteerTracks(float speed, float course, float turning) {
     if (!_steersByTracks) { return; }
     // A steering gear that makes one belt faster by as much as it slows the other.
-    var yaw = Drive.Steer * MaxCurvature(speed) * MathF.Max(MathF.Abs(speed), 0.5f);
+    var yaw = Drive.Steer * MaxCurvature(course) * MathF.Max(course, 0.5f);
     var backward = Drive.Gear < 0 && speed < 0.3f ? -1f : 1f;
     var left = Spec.Tracks[0].X < Spec.Tracks[1].X ? 0 : 1;
     var right = 1 - left;
     // Belts slip while they turn a vehicle, so ask for more than the bare geometry.
-    var wanted = yaw * backward * _trackGauge * 1.5f / _radius[left];
+    var correction = Spec.Steering.Assist * ((yaw * backward) - turning);
+    var wanted = ((yaw * backward * 1.5f) + correction) * _trackGauge / _radius[left];
     var error = wanted - (_speed[left] - _speed[right]);
     var most = Spec.Steering.TrackTorque;
     var torque = Math.Clamp(error * most * 0.6f, -most, most);
@@ -542,10 +591,13 @@ public sealed class VehicleSim {
     var belt = _speed[s] * _radius[s];
     var slipLong = belt - velocity.Dot(forward);
     var slipSide = -velocity.Dot(side);
+    _ground[s] += belt - slipLong;
+    _best[s] += spec.PeakSlip * surface.Softness;
+    _touching[s]++;
 
     var relative = load / spec.RestLoad;
     var peak = spec.PeakSlip * surface.Softness * spec.Relaxation;
-    var grip = spec.Grip * surface.Grip * Math.Clamp(1.1f - (0.1f * relative), 0.7f, 1.1f);
+    var grip = spec.Grip * surface.GripFor(spec.Tread) * Math.Clamp(1.1f - (0.1f * relative), 0.7f, 1.1f);
     var decay = 1f / (1f + (MathF.Abs(belt) * h / spec.Relaxation));
     var bendLong = (wheel.BendLong + (slipLong * h)) * decay;
     var bendSide = (wheel.BendSide + (slipSide * h)) * decay;
@@ -596,10 +648,19 @@ public sealed class VehicleSim {
     report.Impulse += push * h;
   }
 
+  /// <summary>Anti-lock: how much of the brake stays on, by how far the wheel already lags behind the ground.</summary>
+  private float Release(int s) {
+    if (!Spec.AntiLock || _touching[s] == 0) { return 1f; }
+    var ground = MathF.Abs(_ground[s] / _touching[s]);
+    if (ground < 1.5f) { return 1f; }
+    var slip = (ground - MathF.Abs(_speed[s] * _radius[s])) / ground;
+    return Math.Clamp(2f - (slip * _touching[s] / _best[s]), 0f, 1f);
+  }
+
   private void TurnSpinners(float brake, bool handbrake, float h) {
     for (var s = 0; s < _speed.Length; s++) {
       _hold[s] = _speed[s];
-      var resistance = MathF.Max(brake * _brakeTorque[s], handbrake ? _handbrakeTorque[s] : 0f);
+      var resistance = MathF.Max(brake * _brakeTorque[s] * Release(s), handbrake ? _handbrakeTorque[s] : 0f);
       for (var i = 0; i < Wheels.Length; i++) {
         if (_spinnerOf[i] == s && Contacts[i].Touching) { resistance += _force[i]; }
       }

@@ -52,10 +52,10 @@ A gamepad works too, except for choosing a seat by number.
   Change one, write your own, or take one from a seed.
 - **Vehicles from a file**, with the place of every wheel: three wheels, ten, rear steering, half-tracks.
 - **Wheels** with suspension, anti-roll bars, Ackermann steering, front, rear or all-wheel drive, locking
-  differentials and traction control.
+  differentials, traction control and anti-lock brakes. Steering asks for no more than the ground can give.
 - **Tracks** that bend around every road wheel, steer by speed difference, and turn on the spot.
 - **Friction** for asphalt, gravel, dirt, grass, mud, sand, snow, ice and what you add. Tires hold on a
-  slope without creeping, and slide when asked for too much.
+  slope without creeping, and slide when asked for too much. Coarse treads hold better on soft ground.
 - **Engine and gearbox**: torque curve, clutch, automatic gears, engine braking.
 - **Seats** for driver, gunner, commander and passengers. Change them while driving; nobody gets out
   into a wall.
@@ -167,12 +167,12 @@ From the tests (`tools/test.sh figures`), on dry asphalt:
 
 | | 0–50 km/h | Top speed | 50–0 km/h | Turning circle |
 |---|---|---|---|---|
-| Buggy | 2.9 s | 153 km/h | 14.5 m | 6.5 m |
-| Pickup | 3.1 s | 173 km/h | 11.6 m | 11.0 m |
-| Van | 4.6 s | 151 km/h | 11.3 m | 10.5 m |
-| Truck 6×6 | 8.8 s | 95 km/h | 13.5 m | 15.4 m |
-| Carrier 8×8 | 9.3 s | 105 km/h | 12.8 m | 15.1 m |
-| Tank | 10.2 s | 69 km/h | 11.3 m | on the spot |
+| Buggy | 3.1 s | 153 km/h | 14.8 m | 6.9 m |
+| Pickup | 3.1 s | 173 km/h | 11.0 m | 11.0 m |
+| Van | 4.6 s | 151 km/h | 10.8 m | 10.6 m |
+| Truck 6×6 | 8.8 s | 95 km/h | 12.7 m | 15.8 m |
+| Carrier 8×8 | 9.3 s | 105 km/h | 12.7 m | 15.2 m |
+| Tank | 10.2 s | 69 km/h | 11.2 m | on the spot |
 
 Sixty driving vehicles, ten of them tanks, take about 2.2 ms of a tick on a flat floor in an optimized
 build, plus 0.9 ms in the physics engine, on a desktop PC and without visuals. Parked ones fall asleep

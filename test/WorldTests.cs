@@ -100,6 +100,7 @@ public static class WorldTests {
       worst = MathF.Max(worst, MathF.Abs(driver.Error));
     }
     Check(driven >= path.Length, $"got {driven:0} of {path.Length:0} m, now {driver.Error:0.0} m off at {vehicle.Speed:0.0} m/s");
+    GD.Print($"      {blueprint.Name}: at most {worst:0.00} m off its lane");
     Check(worst < 1.6f, $"was {worst:0.0} m off its lane");
   }
 

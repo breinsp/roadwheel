@@ -12,32 +12,32 @@ public static class Garage {
   public static readonly Blueprint Buggy = new() {
     Name = "Buggy", Style = BodyStyle.Buggy, Length = 3.4f, Width = 1.95f, Height = 1.65f, Clearance = 0.36f,
     Mass = 750f, PowerKw = 95f, TopSpeed = 150f * Kmh, RedlineRpm = 7000f, Gears = 5,
-    WheelRadius = 0.39f, WheelWidth = 0.3f, Sag = 0.15f, Travel = 0.38f, DiffLock = 0.6f, TractionControl = false, Paint = new Color(0.85f, 0.45f, 0.1f),
+    WheelRadius = 0.39f, WheelWidth = 0.3f, Sag = 0.15f, Travel = 0.38f, Tread = 0.7f, DiffLock = 0.6f, TractionControl = false, Paint = new Color(0.85f, 0.45f, 0.1f),
   };
 
   public static readonly Blueprint Pickup = new() {
     Name = "Pickup", Style = BodyStyle.Pickup, Length = 5.2f, Width = 1.95f, Height = 1.85f, Clearance = 0.36f,
     Mass = 2000f, PowerKw = 150f, TopSpeed = 165f * Kmh, RedlineRpm = 5200f, Gears = 6, Drive = DriveLayout.All,
-    WheelRadius = 0.41f, WheelWidth = 0.27f, Sag = 0.13f, Travel = 0.3f, Passengers = 5, Paint = new Color(0.6f, 0.16f, 0.13f),
+    WheelRadius = 0.41f, WheelWidth = 0.27f, Sag = 0.13f, Travel = 0.3f, Tread = 0.6f, Passengers = 5, Paint = new Color(0.6f, 0.16f, 0.13f),
   };
 
   public static readonly Blueprint Van = new() {
     Name = "Van", Style = BodyStyle.Van, Length = 5f, Width = 1.95f, Height = 2.1f, Clearance = 0.26f,
     Mass = 1900f, PowerKw = 100f, TopSpeed = 150f * Kmh, RedlineRpm = 4800f, Drive = DriveLayout.Front,
-    WheelRadius = 0.35f, WheelWidth = 0.23f, Sag = 0.1f, Travel = 0.22f, Passengers = 7, Paint = new Color(0.72f, 0.74f, 0.72f),
+    WheelRadius = 0.35f, WheelWidth = 0.23f, Sag = 0.1f, Travel = 0.22f, Tread = 0f, Passengers = 7, Paint = new Color(0.72f, 0.74f, 0.72f),
   };
 
   public static readonly Blueprint Truck = new() {
     Name = "Truck 6×6", Style = BodyStyle.Truck, Length = 7.6f, Width = 2.5f, Height = 3f, Clearance = 0.45f,
     Mass = 11000f, PowerKw = 240f, TopSpeed = 90f * Kmh, RedlineRpm = 2600f, Gears = 8, Axles = 3, Drive = DriveLayout.All,
-    WheelRadius = 0.55f, WheelWidth = 0.38f, Sag = 0.13f, Travel = 0.32f, DiffLock = 0.5f, Grip = 0.85f, Passengers = 11,
+    WheelRadius = 0.55f, WheelWidth = 0.38f, Sag = 0.13f, Travel = 0.32f, Tread = 1f, DiffLock = 0.5f, Grip = 0.85f, Passengers = 11,
     Paint = new Color(0.33f, 0.37f, 0.24f),
   };
 
   public static readonly Blueprint Carrier = new() {
     Name = "Carrier 8×8", Style = BodyStyle.Armored, Length = 7.4f, Width = 2.85f, Height = 2.9f, Clearance = 0.45f,
     Mass = 17000f, PowerKw = 330f, TopSpeed = 100f * Kmh, RedlineRpm = 2500f, Gears = 7, Axles = 4, SteeredAxles = 2, Drive = DriveLayout.All,
-    WheelRadius = 0.56f, WheelWidth = 0.38f, Sag = 0.16f, Travel = 0.4f, DiffLock = 0.5f, Grip = 0.9f, GunCaliber = 30f, Passengers = 8,
+    WheelRadius = 0.56f, WheelWidth = 0.38f, Sag = 0.16f, Travel = 0.4f, Tread = 1f, DiffLock = 0.5f, Grip = 0.9f, GunCaliber = 30f, Passengers = 8,
     Paint = new Color(0.42f, 0.42f, 0.33f),
   };
 
