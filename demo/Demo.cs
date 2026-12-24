@@ -247,6 +247,23 @@ public partial class Demo : Node3D {
         var model = Park(VehicleConfig.Load($"res://demo/vehicles/{Option("--model=")}.json"), new Vector3(60f, 0.3f, 0f), 0f);
         var from = Option("--from=").Split(',').Select(n => n.ToFloat()).ToArray();
         if (Option("--aim=").Split(',') is { Length: 3 } aim) { model.Aims[0] = new Vector3(aim[0].ToFloat(), aim[1].ToFloat(), aim[2].ToFloat()); }
+        // --broken=0.6 for wear, "wreck" or "off", then e.g. ,track0 ,wheel2 ,engine; --ticks=90 for how long ago.
+        if (Option("--broken=") is { Length: > 0 } broken) {
+          for (var i = 0; i < 90; i++) { await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }
+          var damage = VehicleDamage.None;
+          foreach (var word in broken.Split(',')) {
+            damage = word switch {
+              "wreck" => damage.Wrecked(model.Spec),
+              "off" => damage.Wrecked(model.Spec, turretsOff: true),
+              "engine" => damage.With(VehiclePart.Engine),
+              _ when word.StartsWith("track") => damage.With(VehiclePart.Track, word[5..].ToInt()),
+              _ when word.StartsWith("wheel") => damage.With(VehiclePart.Wheel, word[5..].ToInt()),
+              _ => damage with { Wear = word.ToFloat() },
+            };
+          }
+          model.Break(damage);
+        }
+        if (Option("--ticks=") is { Length: > 0 } wait) { ticks = wait.ToInt(); }
         look = () => Follow(model, new Vector3(from[0], from[1], from[2]));
         break;
       case "half-track":

@@ -120,6 +120,74 @@ public sealed class MeshKit {
     return new Vector3(0f, MathF.Cos(angle), MathF.Sin(angle));
   }
 
+  /// <summary>Size of a wheel without its tire, relative to one with it.</summary>
+  internal const float BareRadius = 0.72f;
+
+  /// <summary>A rim with what is left of its tire.</summary>
+  public static ArrayMesh BareWheel(float radius, float width, Color? rims = null, bool burnt = false, int sides = 14) {
+    var kit = new MeshKit();
+    var rubber = new Color(0.07f, 0.07f, 0.07f);
+    var metal = (rims ?? new Color(0.46f, 0.46f, 0.44f)).Darkened(burnt ? 0.6f : 0.2f);
+    var (w, rim) = (width / 2f, radius * BareRadius);
+    kit.Lathe([new(-w * 0.75f, 0f), new(-w * 0.8f, rim), new(-w * 0.6f, rim), new(-w * 0.5f, rim * 0.86f), new(w * 0.5f, rim * 0.86f), new(w * 0.6f, rim), new(w * 0.8f, rim)], sides, metal.Darkened(0.3f));
+    kit.Lathe([new(w * 0.8f, rim), new(w * 0.45f, rim * 0.75f), new(w * 0.55f, rim * 0.3f), new(w * 0.7f, 0f)], sides, metal);
+    if (!burnt) {
+      for (var i = 0; i < 5; i++) {
+        var turn = new Basis(Vector3.Right, MathF.Tau * ((i / 5f) + (0.06f * (i % 3))));
+        kit.Turned(turn, new Vector3(w * (i % 2 == 0 ? 0.25f : -0.2f), radius * 0.72f, 0f), new Vector3(w * (0.8f + (0.2f * (i % 3))), radius * 0.1f, radius * 0.42f), rubber);
+      }
+    }
+    else { kit.Weather(1f, true); }
+    return kit.Build(0.9f);
+  }
+
+  /// <summary>Dents it and blackens it with soot, or burns it all over. The same for the same places every time.</summary>
+  internal void Weather(float wear, bool burnt) {
+    if (wear <= 0f && !burnt) { return; }
+    var (points, colors) = (_points.ToArray(), _colors.ToArray());
+    _points.Clear();
+    _normals.Clear();
+    _colors.Clear();
+    for (var i = 0; i < points.Length; i += 3) { Split(points[i], points[i + 1], points[i + 2], colors[i]); }
+
+    // Large faces need corners inside, for spots and dents. Both sides of an edge halve it alike.
+    void Split(Vector3 a, Vector3 b, Vector3 c, Color color) {
+      var (ab, bc, ca) = (a.DistanceSquaredTo(b), b.DistanceSquaredTo(c), c.DistanceSquaredTo(a));
+      if (MathF.Max(ab, MathF.Max(bc, ca)) > 0.45f * 0.45f) {
+        if (ab >= bc && ab >= ca) { Split(a, (a + b) / 2f, c, color); Split((a + b) / 2f, b, c, color); }
+        else if (bc >= ca) { Split(a, b, (b + c) / 2f, color); Split(a, (b + c) / 2f, c, color); }
+        else { Split(a, b, (c + a) / 2f, color); Split((c + a) / 2f, b, c, color); }
+        return;
+      }
+      var middle = (a + b + c) / 3f;
+      (a, b, c) = (Dented(a), Dented(b), Dented(c));
+      var normal = (c - a).Cross(b - a);
+      if (normal.LengthSquared() < 1e-14f) { return; }
+      var worn = Worn(middle, color);
+      foreach (var point in new[] { a, b, c }) {
+        _points.Add(point);
+        _normals.Add(normal.Normalized());
+        _colors.Add(worn);
+      }
+    }
+
+    Vector3 Dented(Vector3 p) => p + (new Vector3(Noise(p, 3.1f), Noise(p + (Vector3.One * 7f), 2.7f), Noise(p - (Vector3.One * 5f), 3.3f)) * (burnt ? 0.055f : 0.035f * wear));
+
+    Color Worn(Vector3 p, Color color) {
+      var (large, small) = (Noise(p, 1.7f), Noise(p, 5.3f));
+      if (burnt) {
+        var rust = Math.Clamp((large * 0.9f) + (small * 0.5f), 0f, 1f);
+        var ash = Math.Clamp((Noise(p + (Vector3.One * 4.4f), 2.3f) * 1.6f) - 0.85f, 0f, 1f);
+        return color.Lerp(new Color(0.075f, 0.07f, 0.065f), 0.9f).Lerp(new Color(0.27f, 0.15f, 0.09f), rust * 0.8f).Lerp(new Color(0.36f, 0.34f, 0.32f), ash);
+      }
+      var soot = Math.Clamp((((large + (small * 0.6f)) * 0.8f) - 0.75f + (wear * 1.25f)) * 1.6f, 0f, 1f);
+      return color.Lerp(new Color(0.06f, 0.058f, 0.055f), soot * 0.85f);
+    }
+
+    static float Noise(Vector3 p, float f) =>
+      ((MathF.Sin((p.X * f) + (p.Y * f * 0.7f) + 1.3f) * MathF.Sin((p.Z * f) + 0.4f)) + MathF.Sin((p.Y * f * 1.3f) - (p.Z * f * 0.6f) + (p.X * f * 0.5f))) / 1.6f;
+  }
+
   /// <summary>Tire, rim and tread. The outside of the wheel is at +x.</summary>
   public static ArrayMesh Wheel(float radius, float width, bool tread, Color? rims = null, int sides = 18) {
     var kit = new MeshKit();

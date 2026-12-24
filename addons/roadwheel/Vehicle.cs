@@ -2,6 +2,7 @@
 namespace Roadwheel;
 
 using System;
+using System.Collections.Generic;
 using Godot;
 
 /// <summary>
@@ -19,6 +20,7 @@ public partial class Vehicle : RigidBody3D {
   private VehicleModel? _model;
   private float _still;
   private bool _displayOnly;
+  private readonly List<(int Turret, CollisionShape3D Shape)> _turretShapes = [];
   private VehiclePose? _shown;
 
   public VehicleSpec Spec { get; private set; } = null!;
@@ -118,9 +120,10 @@ public partial class Vehicle : RigidBody3D {
     foreach (var part in spec.Parts) {
       if (part.Solid) { AddShape(part, Vector3.Zero); }
     }
-    foreach (var turret in spec.Turrets) {
+    for (var number = 0; number < spec.Turrets.Count; number++) {
+      var turret = spec.Turrets[number];
       foreach (var part in turret.Parts) {
-        if (part.Solid) { AddShape(part, turret.Pivot); }
+        if (part.Solid) { _turretShapes.Add((number, AddShape(part, turret.Pivot))); }
       }
     }
 
@@ -139,9 +142,11 @@ public partial class Vehicle : RigidBody3D {
     }
   }
 
-  private void AddShape(PartSpec part, Vector3 offset) {
+  private CollisionShape3D AddShape(PartSpec part, Vector3 offset) {
     using var shape = new ConvexPolygonShape3D { Points = MeshKit.Corners(part) };
-    AddChild(new CollisionShape3D { Shape = shape, Position = offset });
+    var node = new CollisionShape3D { Shape = shape, Position = offset };
+    AddChild(node);
+    return node;
   }
 
   private RayCast3D[] MakeRays(WheelSpec wheel) {
@@ -191,7 +196,10 @@ public partial class Vehicle : RigidBody3D {
     if (!Timeline.Advance(delta, pose)) { return; }
     GlobalTransform = pose.Transform;
     var far = 2f + (2f * pose.Velocity.Length() * (float)delta);
-    if (from.DistanceSquaredTo(pose.Position) > far * far) { ResetPhysicsInterpolation(); }
+    if (from.DistanceSquaredTo(pose.Position) > far * far) {
+      ResetPhysicsInterpolation();
+      _model?.Moved();
+    }
     Sim.Show(pose);
     for (var i = 0; i < Turrets.Length; i++) {
       (Turrets[i].Yaw, Turrets[i].Pitch) = (pose.Turrets[i].X, pose.Turrets[i].Y);
@@ -346,7 +354,7 @@ public partial class Vehicle : RigidBody3D {
   /// the vehicle. A vehicle that is only shown does not fire by itself; see <see cref="Fire"/>.
   /// </summary>
   public bool TryFire(int turret) {
-    if (_displayOnly || Turrets[turret].Reload > 0f || AllowFire?.Invoke(turret, GunnerOf(turret)) == false) { return false; }
+    if (_displayOnly || Turrets[turret].Reload > 0f || Turrets[turret].Silent || AllowFire?.Invoke(turret, GunnerOf(turret)) == false) { return false; }
     Fire(turret);
     return true;
   }
@@ -381,6 +389,7 @@ public partial class Vehicle : RigidBody3D {
     _still = 0f;
     if (_displayOnly) { ReadPose(_shown!); }
     if (IsInsideTree()) { ResetPhysicsInterpolation(); }
+    _model?.Moved();
   }
 
   /// <summary>Everything, to go on from here later or elsewhere.</summary>
@@ -390,7 +399,39 @@ public partial class Vehicle : RigidBody3D {
       turrets[i] = new Vector3(Turrets[i].Yaw, Turrets[i].Pitch, Turrets[i].Reload);
     }
     return new VehicleSnapshot(GlobalTransform, Velocity, _displayOnly ? _shown!.Spin : AngularVelocity, Input, Sim.Drive,
-      (WheelState[])Sim.Wheels.Clone(), (float[])Sim.TrackSpeeds.Clone(), turrets, (Vector3?[])Aims.Clone(), Crew.Capture());
+      (WheelState[])Sim.Wheels.Clone(), (float[])Sim.TrackSpeeds.Clone(), turrets, (Vector3?[])Aims.Clone(), Crew.Capture()) { Damage = Damage };
+  }
+
+  /// <summary>What is broken; see <see cref="Break"/>.</summary>
+  public VehicleDamage Damage => Sim.Damage;
+
+  /// <summary>Raised after something broke or was mended.</summary>
+  public event Action<VehicleDamage>? Broken;
+
+  /// <summary>
+  /// Breaks what is broken in <paramref name="damage"/> and mends everything else. Also for a vehicle that
+  /// is only shown.
+  /// </summary>
+  /// <param name="sudden">It happens now, so parts fly off. False for someone who joins later.</param>
+  public void Break(VehicleDamage damage, bool sudden = true) {
+    var before = Sim.Damage;
+    if (damage == before) { return; }
+    Sim.Damage = damage;
+    for (var i = 0; i < Turrets.Length; i++) {
+      Turrets[i].Stuck = damage.Has(VehiclePart.Turret, i);
+      Turrets[i].Silent = damage.Has(VehiclePart.Gun, i);
+      Turrets[i].Drops = damage.Wreck;
+    }
+    foreach (var (turret, shape) in _turretShapes) {
+      shape.SetDeferred(CollisionShape3D.PropertyName.Disabled, (damage.Lost & (1 << turret)) != 0);
+    }
+    if (!_displayOnly) {
+      // It may sag, or roll away.
+      Sleeping = false;
+      _still = 0f;
+    }
+    _model?.Show(before, damage, sudden);
+    Broken?.Invoke(damage);
   }
 
   /// <summary>Goes on from a captured state, seats included.</summary>
@@ -401,6 +442,7 @@ public partial class Vehicle : RigidBody3D {
       throw new ArgumentException($"This is not the state of a {Spec.Name}.");
     }
     DisplayOnly = false;
+    Break(snapshot.Damage, sudden: false);
     Sleeping = false;
     _still = 0f;
     if (IsInsideTree()) {

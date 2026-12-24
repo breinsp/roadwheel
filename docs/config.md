@@ -105,6 +105,7 @@ and [lav-25.json](../demo/vehicles/lav-25.json) for real vehicles with everythin
 | `top` | `[x, z]`, size of the upper side relative to the lower one |
 | `lean` | how far the upper side is moved back, m |
 | `solid` | collides |
+| `loose` | comes off when the vehicle is damaged |
 
 With `"turn": [0, 0, 90]` an `outline` becomes a side view: its first number is up, its second back, and
 `size` y is the width. With `"turn": [90, 0, 0]` a `round` part points along the vehicle.

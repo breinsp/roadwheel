@@ -22,10 +22,10 @@
     { "center": [0, 1.19, 0], "size": [2.5, 0.08, 6.36], "solid": true, "shade": 0.95 },
     { "center": [0, 1.54, 0], "size": [2.48, 0.64, 6.34], "top": [0.74, 0.67], "lean": 0.92, "solid": true },
     // Nose: trim vane, lamps, hooks.
-    { "center": [0, 1.4, -2.72], "size": [1.7, 0.04, 0.72], "turn": [-18, 0, 0], "shade": 0.92 },
+    { "center": [0, 1.4, -2.72], "size": [1.7, 0.04, 0.72], "turn": [-18, 0, 0], "shade": 0.92, "loose": true },
     { "center": [0.45, 1.43, -2.72], "size": [0.05, 0.04, 0.72], "turn": [-18, 0, 0], "shade": 0.75, "mirror": true },
     { "center": [1.02, 1.36, -2.98], "size": [0.26, 0.2, 0.2], "shade": 0.8, "mirror": true },
-    { "center": [1.02, 1.36, -3.09], "size": [0.17, 0.12, 0.03], "color": "#f2ecc8", "roughness": 0.2, "mirror": true },
+    { "center": [1.02, 1.36, -3.09], "size": [0.17, 0.12, 0.03], "color": "#f2ecc8", "roughness": 0.2, "mirror": true, "loose": true },
     { "center": [0.55, 1.0, -3.0], "size": [0.09, 0.14, 0.2], "color": "#26271f", "mirror": true },
     // Driver on the left, engine under the grille on the right.
     { "center": [-0.52, 1.88, -0.92], "size": [0.72, 0.1, 0.72], "round": 12, "shade": 0.92 },
@@ -38,30 +38,30 @@
     { "center": [0.48, 1.88, -0.85], "size": [0.72, 0.05, 0.6], "shade": 0.88 },
     // Exhaust with its shield on the right side.
     { "center": [1.16, 1.5, 0.1], "size": [0.2, 0.9, 0.2], "round": 8, "turn": [90, 0, 0], "color": "#38332b" },
-    { "center": [1.27, 1.5, 0.05], "size": [0.03, 0.26, 0.8], "turn": [0, 0, 25], "shade": 0.8 },
+    { "center": [1.27, 1.5, 0.05], "size": [0.03, 0.26, 0.8], "turn": [0, 0, 25], "shade": 0.8, "loose": true },
     // Along the sides: stowage, tools, cans, side doors of the lower hull.
-    { "center": [-1.14, 1.45, 0.1], "size": [0.24, 0.32, 0.9], "shade": 0.9 },
-    { "center": [1.1, 1.45, 1.35], "size": [0.24, 0.32, 0.8], "shade": 0.9 },
-    { "center": [-1.16, 1.46, 1.05], "size": [0.17, 0.42, 0.32], "color": "#474f33", "repeat": 2, "step": [0, 0, 0.36] },
-    { "center": [-1.13, 1.45, -1.1], "size": [0.04, 0.05, 1.1], "color": "#6a5232" },
-    { "center": [-1.14, 1.34, -1.1], "size": [0.04, 0.05, 1.0], "color": "#26271f" },
-    { "center": [1.14, 1.4, -1.2], "size": [0.04, 0.04, 1.4], "color": "#2a2a28" },
+    { "center": [-1.14, 1.45, 0.1], "size": [0.24, 0.32, 0.9], "shade": 0.9, "loose": true },
+    { "center": [1.1, 1.45, 1.35], "size": [0.24, 0.32, 0.8], "shade": 0.9, "loose": true },
+    { "center": [-1.16, 1.46, 1.05], "size": [0.17, 0.42, 0.32], "color": "#474f33", "repeat": 2, "step": [0, 0, 0.36], "loose": true },
+    { "center": [-1.13, 1.45, -1.1], "size": [0.04, 0.05, 1.1], "color": "#6a5232", "loose": true },
+    { "center": [-1.14, 1.34, -1.1], "size": [0.04, 0.05, 1.0], "color": "#26271f", "loose": true },
+    { "center": [1.14, 1.4, -1.2], "size": [0.04, 0.04, 1.4], "color": "#2a2a28", "loose": true },
     // Fenders over the wheels.
-    { "center": [1.2, 1.12, -2.02], "size": [0.12, 0.06, 1.0], "shade": 0.7, "mirror": true },
-    { "center": [1.2, 1.12, -0.92], "size": [0.12, 0.06, 1.0], "shade": 0.7, "mirror": true },
-    { "center": [1.2, 1.12, 1.04], "size": [0.12, 0.06, 2.0], "shade": 0.7, "mirror": true },
+    { "center": [1.2, 1.12, -2.02], "size": [0.12, 0.06, 1.0], "shade": 0.7, "mirror": true, "loose": true },
+    { "center": [1.2, 1.12, -0.92], "size": [0.12, 0.06, 1.0], "shade": 0.7, "mirror": true, "loose": true },
+    { "center": [1.2, 1.12, 1.04], "size": [0.12, 0.06, 2.0], "shade": 0.7, "mirror": true, "loose": true },
     // Doors, lamps and the two propellers at the back.
     { "center": [0.37, 1.4, 3.15], "size": [0.68, 0.74, 0.08], "shade": 0.92, "mirror": true },
     { "center": [0.37, 1.52, 3.2], "size": [0.24, 0.1, 0.03], "color": "#10181e", "roughness": 0.15, "mirror": true },
     { "center": [0.12, 1.32, 3.2], "size": [0.05, 0.18, 0.05], "color": "#26271f", "mirror": true },
-    { "center": [1.0, 1.32, 3.17], "size": [0.14, 0.2, 0.06], "color": "#8e1410", "roughness": 0.3, "mirror": true },
+    { "center": [1.0, 1.32, 3.17], "size": [0.14, 0.2, 0.06], "color": "#8e1410", "roughness": 0.3, "mirror": true, "loose": true },
     { "center": [0.55, 0.76, 3.04], "size": [0.44, 0.16, 0.44], "round": 10, "turn": [90, 0, 0], "shade": 0.55, "mirror": true },
     { "center": [0.55, 0.76, 3.13], "size": [0.36, 0.06, 0.05], "turn": [0, 0, 35], "color": "#7a6a3c", "mirror": true, "repeat": 1 },
     // Hatches over the squad.
     { "center": [0.38, 1.88, 2.15], "size": [0.68, 0.05, 1.2], "shade": 0.9, "mirror": true },
     { "center": [0.38, 1.92, 1.62], "size": [0.3, 0.03, 0.06], "shade": 0.6, "mirror": true },
     { "center": [-0.8, 2.0, 2.8], "size": [0.1, 0.24, 0.1], "round": 6, "shade": 0.7 },
-    { "center": [-0.8, 3.1, 2.8], "size": [0.02, 2.0, 0.02], "color": "#1c1d1a" }
+    { "center": [-0.8, 3.1, 2.8], "size": [0.02, 2.0, 0.02], "color": "#1c1d1a", "loose": true }
   ],
   "turret": {
     "gun": [0, 0.33, -0.72], "barrelLength": 2.2, "barrelRadius": 0.035,
@@ -85,10 +85,10 @@
       { "center": [0, 0.2, 1.12], "size": [1.1, 0.03, 0.36], "color": "#30332a" },
       { "center": [0, 0.42, 1.29], "size": [1.12, 0.03, 0.03], "color": "#30332a", "repeat": 2, "step": [0, 0.13, 0] },
       { "center": [-0.55, 0.38, 1.29], "size": [0.03, 0.36, 0.03], "color": "#30332a", "repeat": 5, "step": [0.275, 0, 0] },
-      { "center": [-0.2, 0.34, 1.12], "size": [0.6, 0.25, 0.28], "color": "#6d6748" },
-      { "center": [0.32, 0.33, 1.12], "size": [0.3, 0.22, 0.28], "color": "#4d5236" },
+      { "center": [-0.2, 0.34, 1.12], "size": [0.6, 0.25, 0.28], "color": "#6d6748", "loose": true },
+      { "center": [0.32, 0.33, 1.12], "size": [0.3, 0.22, 0.28], "color": "#4d5236", "loose": true },
       { "center": [0.55, 0.75, 0.7], "size": [0.09, 0.18, 0.09], "round": 6, "shade": 0.7 },
-      { "center": [0.55, 1.6, 0.7], "size": [0.02, 1.6, 0.02], "color": "#1c1d1a" }
+      { "center": [0.55, 1.6, 0.7], "size": [0.02, 1.6, 0.02], "color": "#1c1d1a", "loose": true }
     ],
     "gunParts": [
       { "center": [0, 0, -0.22], "size": [0.46, 0.4, 0.46], "top": [0.9, 0.7], "lean": 0.04, "shade": 0.88 },

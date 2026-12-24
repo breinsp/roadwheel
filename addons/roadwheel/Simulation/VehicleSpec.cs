@@ -170,6 +170,8 @@ public sealed record PartSpec(Vector3 Center, Vector3 Size, Color Color) {
   public float Shade { get; init; } = 1f;
   /// <summary>The same once more on the other side.</summary>
   public bool Mirror { get; init; }
+  /// <summary>Comes off when the vehicle is damaged: lamps, boxes, plates. See <see cref="VehicleDamage"/>.</summary>
+  public bool Loose { get; init; }
   /// <summary>How many there are in a row, each <see cref="Step"/> from the last.</summary>
   public int Repeat { get; init; } = 1;
   public Vector3 Step { get; init; }
