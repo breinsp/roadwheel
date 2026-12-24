@@ -3,7 +3,7 @@
   "style": "armored",
   "name": "LAV-25",
   "length": 6.39, "width": 2.5, "height": 2.69, "clearance": 0.5,
-  "mass": 12800, "powerKw": 205, "topSpeed": 27.8, "redlineRpm": 2800, "gears": 5,
+  "mass": 12800, "powerKw": 205, "topSpeed": 27.8, "redlineRpm": 2800, "gears": 5, "growl": 0.7,
   "gunCaliber": 25, "turretAt": [0, 1.86, 0.25],
   "paint": "#565c42", "rims": "#474c37",
   "maxSteerDegrees": 40, "tread": 1, "diffLock": 0.5, "grip": 0.9, "sag": 0.14, "travel": 0.36,

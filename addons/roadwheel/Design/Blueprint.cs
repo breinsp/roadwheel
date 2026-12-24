@@ -82,6 +82,8 @@ public sealed record Blueprint {
   public EngineKind? Engine { get; init; }
   /// <summary>For the sound; by default as many as the power needs.</summary>
   public int? Cylinders { get; init; }
+  /// <summary>How deep and rough it sounds, 0 to 1.</summary>
+  public float Growl { get; init; }
   /// <summary>Whether a turbo can be heard; by default in diesels.</summary>
   public bool? Turbo { get; init; }
   public int Gears { get; init; } = 5;
@@ -183,6 +185,7 @@ public sealed record Blueprint {
       Tracks = belts,
       Engine = new EngineSpec {
         Kind = kind,
+        Growl = Math.Clamp(Growl, 0f, 1f),
         Cylinders = Cylinders ?? (kind == EngineKind.Diesel
           ? PowerKw switch { < 120f => 4, < 370f => 6, < 650f => 8, _ => 12 }
           : PowerKw switch { < 115f => 4, < 200f => 6, _ => 8 }),

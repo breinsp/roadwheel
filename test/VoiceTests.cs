@@ -19,6 +19,7 @@ public static class VoiceTests {
       tests.Add("voice", $"{blueprint.Name} is as uneven and as rich as a real engine", () => IsAlive(blueprint));
       tests.Add("voice", $"{blueprint.Name} starts, idles and stops", () => StartsAndStops(blueprint));
     }
+    tests.Add("voice", "Growl makes an engine deeper, not quieter", Growls);
     tests.Add("voice", "A turbine has no beat, and whines", Turbine);
     tests.Add("voice", "Tracks and tires can be heard rolling", Rolls);
     tests.Add("voice", "Twenty voices cost little", Cost);
@@ -112,6 +113,22 @@ public static class VoiceTests {
     Check(Level(idle) is > 0.015f and < 0.3f, $"idles at a level of {Level(idle)}");
     Steady(voice, default, 3f);
     Check(voice.IsSilent, $"still turns with {voice.Rpm}");
+  }
+
+  /// <summary>In uneven pairs, so half as often as it fires.</summary>
+  private static void Growls() {
+    var plain = Garage.Carrier with { Growl = 0f };
+    foreach (var (share, load) in new[] { (0.55f, 0.4f), (0.75f, 1f) }) {
+      var made = new List<(float Deep, float Level)>();
+      foreach (var blueprint in new[] { plain, plain with { Growl = 0.7f } }) {
+        var spec = blueprint.Build();
+        var rpm = spec.Engine.RedlineRpm * share;
+        var sound = Steady(new VehicleVoice(spec), new VoiceInput(true, rpm, load, 0f, 0f, 0f), seconds: 2f);
+        made.Add((At(sound, rpm / 240f * spec.Engine.Cylinders) / Level(sound), Level(sound)));
+      }
+      Check(made[1].Deep > made[0].Deep * 2f, $"{made[0].Deep} at half its beat without, {made[1].Deep} with");
+      Check(made[1].Level > made[0].Level && made[1].Level < 0.6f, $"{made[0].Level} without, {made[1].Level} with");
+    }
   }
 
   private static void Turbine() {
