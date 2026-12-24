@@ -246,7 +246,11 @@ public partial class Demo : Node3D {
         // One file from any side: --model=lav-25 --from=-6,2,-7, in the space of the vehicle.
         var model = Park(VehicleConfig.Load($"res://demo/vehicles/{Option("--model=")}.json"), new Vector3(60f, 0.3f, 0f), 0f);
         var from = Option("--from=").Split(',').Select(n => n.ToFloat()).ToArray();
-        if (Option("--aim=").Split(',') is { Length: 3 } aim) { model.Aims[0] = new Vector3(aim[0].ToFloat(), aim[1].ToFloat(), aim[2].ToFloat()); }
+        // One direction for each turret: --aim=1,0,0/0,0,-1
+        var aims = Option("--aim=").Split('/', System.StringSplitOptions.RemoveEmptyEntries);
+        for (var i = 0; i < aims.Length && i < model.Aims.Length; i++) {
+          if (aims[i].Split(',') is { Length: 3 } aim) { model.Aims[i] = new Vector3(aim[0].ToFloat(), aim[1].ToFloat(), aim[2].ToFloat()); }
+        }
         // --broken=0.6 for wear, "wreck" or "off", then e.g. ,track0 ,wheel2 ,engine; --ticks=90 for how long ago.
         if (Option("--broken=") is { Length: > 0 } broken) {
           for (var i = 0; i < 90; i++) { await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }

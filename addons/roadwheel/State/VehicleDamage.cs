@@ -73,9 +73,17 @@ public readonly record struct VehicleDamage {
   /// <summary>What is behind a place on the outside, in the vehicle's space, and which one of them.</summary>
   /// <param name="yaw">How far its first turret is turned, radians.</param>
   public static (VehiclePart Part, int Index) PartAt(VehicleSpec spec, Vector3 at, float yaw = 0f) {
-    for (var t = 0; t < spec.Turrets.Count; t++) {
+    // The last ones first, as they sit on the others.
+    for (var t = spec.Turrets.Count - 1; t >= 0; t--) {
       var turret = spec.Turrets[t];
       var local = (at - turret.Pivot).Rotated(Vector3.Up, t == 0 ? -yaw : 0f);
+      if (turret.On >= 0) {
+        var carrier = spec.Turrets[turret.On];
+        // Whichever way it points.
+        var there = (at - carrier.Pivot).Rotated(Vector3.Up, turret.On == 0 ? -yaw : 0f) - turret.Pivot;
+        if (!turret.Coaxial && there.Y > 0.05f && there.Length() < 0.7f) { return (VehiclePart.Gun, t); }
+        continue;
+      }
       var gun = local - turret.Trunnion;
       // Not only the thin barrel: also where it goes into the turret.
       if (gun.Z < 0f && gun.Z > -turret.BarrelLength - 0.3f && MathF.Abs(gun.X) < turret.BarrelRadius + 0.3f && MathF.Abs(gun.Y) < 0.9f && local.Y > 0.05f) {

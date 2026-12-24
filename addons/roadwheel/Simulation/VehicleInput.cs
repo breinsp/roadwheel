@@ -48,7 +48,8 @@ public readonly record struct VehicleInput(float Drive, float Steer, float Brake
 /// <summary>Everything a gunner can do in one physics tick. See <see cref="Vehicle.Operate"/>.</summary>
 /// <param name="Aim">Direction in the world to turn the gun to; null holds still.</param>
 /// <param name="Fire">The trigger is pulled. It fires as soon as the gun is loaded.</param>
-public readonly record struct GunInput(Vector3? Aim, bool Fire = false) {
+/// <param name="Second">The same for the barrel beside it, if there is one.</param>
+public readonly record struct GunInput(Vector3? Aim, bool Fire = false, bool Second = false) {
   public const int ByteSize = 5;
 
   /// <summary>As it arrives after <see cref="Write"/> and <see cref="Read"/>.</summary>
@@ -63,16 +64,16 @@ public readonly record struct GunInput(Vector3? Aim, bool Fire = false) {
     var aim = aims ? Aim!.Value.Normalized() : Vector3.Forward;
     BinaryPrimitives.WriteInt16LittleEndian(to, Angle.Pack(MathF.Atan2(-aim.X, -aim.Z)));
     BinaryPrimitives.WriteInt16LittleEndian(to[2..], Angle.Pack(MathF.Asin(Math.Clamp(aim.Y, -1f, 1f))));
-    to[4] = (byte)((Fire ? 1 : 0) | (aims ? 2 : 0));
+    to[4] = (byte)((Fire ? 1 : 0) | (aims ? 2 : 0) | (Second ? 4 : 0));
   }
 
   public static GunInput Read(ReadOnlySpan<byte> from) {
-    if ((from[4] & 2) == 0) { return new GunInput(null, (from[4] & 1) != 0); }
+    if ((from[4] & 2) == 0) { return new GunInput(null, (from[4] & 1) != 0, (from[4] & 4) != 0); }
     var yaw = Angle.Unpack(BinaryPrimitives.ReadInt16LittleEndian(from));
     var pitch = Angle.Unpack(BinaryPrimitives.ReadInt16LittleEndian(from[2..]));
     return new GunInput(
       new Vector3(-MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), -MathF.Cos(yaw) * MathF.Cos(pitch)),
-      (from[4] & 1) != 0);
+      (from[4] & 1) != 0, (from[4] & 4) != 0);
   }
 }
 

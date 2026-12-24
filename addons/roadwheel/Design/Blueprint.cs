@@ -60,6 +60,37 @@ public sealed record TurretPlacement {
   public IReadOnlyList<PartSpec>? GunParts { get; init; }
 }
 
+/// <summary>Another gun: beside the main one, on the turret or on the hull. What is left out comes from the caliber.</summary>
+public sealed record GunPlacement {
+  /// <summary>mm.</summary>
+  public float Caliber { get; init; } = 7.62f;
+  /// <summary>Beside the main gun, and pointing where that points: the gunner's second trigger.</summary>
+  public bool Coaxial { get; init; }
+  /// <summary>On the hull, although there is a turret.</summary>
+  public bool OnHull { get; init; }
+  /// <summary>
+  /// Where it turns, in the space of the turret or the hull; one beside the main gun has its muzzle that far from
+  /// where the main gun tilts, m.
+  /// </summary>
+  public Vector3 Place { get; init; }
+  /// <summary>Where it tilts, from there, m.</summary>
+  public Vector3 Gun { get; init; }
+  /// <summary>From where it tilts to the muzzle, m.</summary>
+  public float? BarrelLength { get; init; }
+  /// <summary>Seconds between shots.</summary>
+  public float? Reload { get; init; }
+  /// <summary>Degrees per second, to the side and up.</summary>
+  public Vector2 Rate { get; init; } = new(120f, 90f);
+  /// <summary>Lowest and highest angle, degrees.</summary>
+  public Vector2 Pitch { get; init; } = new(-10f, 50f);
+  /// <summary>Degrees to either side; 180 is all the way round.</summary>
+  public float Arc { get; init; } = 180f;
+  /// <summary>What turns with it, from where it turns.</summary>
+  public IReadOnlyList<PartSpec>? Parts { get; init; }
+  /// <summary>What tilts with it, from where it tilts, instead of a plain barrel.</summary>
+  public IReadOnlyList<PartSpec>? GunParts { get; init; }
+}
+
 /// <summary>
 /// A vehicle in the few numbers a person would give. <see cref="Build"/> works out the rest the way
 /// an engineer would: springs from the load and how soft the ride should be, gears from the top
@@ -129,6 +160,8 @@ public sealed record Blueprint {
   /// <summary>Parts on top of the hull, whichever it is.</summary>
   public IReadOnlyList<PartSpec>? Details { get; init; }
   public TurretPlacement? Turret { get; init; }
+  /// <summary>More guns than the one of the turret. For seats they are turret 1, 2 and so on, or from 0 without a turret.</summary>
+  public IReadOnlyList<GunPlacement>? Guns { get; init; }
   public TrackPlacement? Track { get; init; }
   /// <summary>Of the wheels, inside the tires; bare metal by default.</summary>
   public Color? Rims { get; init; }
@@ -175,6 +208,11 @@ public sealed record Blueprint {
 
     var kind = Engine ?? (RedlineRpm < 3500f ? EngineKind.Diesel : EngineKind.Petrol);
     var body = Bodywork.Of(this, places);
+    AddGuns(body.Turrets);
+    foreach (var seat in Seats ?? body.Seats) {
+      Need(seat.Turret < body.Turrets.Count, $"the seat \"{seat.Name}\" is in turret {seat.Turret}, which is not there.");
+      Need(!seat.Aims || (seat.Turret >= 0 && !body.Turrets[seat.Turret].Coaxial), $"the seat \"{seat.Name}\" cannot aim that gun.");
+    }
     return new VehicleSpec {
       Name = Name,
       Mass = Mass,
@@ -223,6 +261,28 @@ public sealed record Blueprint {
       Size = new Vector3(Width, Height, Length),
     };
   }
+
+  private void AddGuns(List<TurretSpec> turrets) {
+    var main = turrets.Count > 0 ? 0 : -1;
+    foreach (var gun in Guns ?? []) {
+      var caliber = gun.Caliber / 1000f;
+      Need(!gun.Coaxial || main >= 0, "there is no gun for one to be beside.");
+      Need(caliber > 0f, "a gun needs a \"caliber\".");
+      turrets.Add(new TurretSpec {
+        On = gun.OnHull ? -1 : main, Coaxial = gun.Coaxial, Pivot = gun.Place, Trunnion = gun.Coaxial ? Vector3.Zero : gun.Gun,
+        // One beside the main gun is drawn with it.
+        BarrelLength = gun.BarrelLength ?? (gun.Coaxial ? 0f : Math.Clamp(caliber * 80f, 0.5f, 3f)), BarrelRadius = caliber * 1.5f,
+        YawRate = Mathf.DegToRad(gun.Rate.X), PitchRate = Mathf.DegToRad(gun.Rate.Y),
+        MinPitch = Mathf.DegToRad(gun.Pitch.X), MaxPitch = Mathf.DegToRad(gun.Pitch.Y), YawLimit = Mathf.DegToRad(gun.Arc),
+        Recoil = Recoil(caliber), ReloadTime = gun.Reload ?? (caliber < 0.01f ? 0.08f : 0.12f),
+        Parts = gun.Parts ?? [], GunParts = gun.GunParts ?? [],
+      });
+    }
+    Need(turrets.Count <= 4, "it can have four guns at most, those beside others included.");
+  }
+
+  /// <summary>Of one shot: a shell of 13 000 kg/m³ × caliber³ or so, at 900 m/s, and the gas behind it, N·s.</summary>
+  internal static float Recoil(float caliber) => 3000f * MathF.Pow(caliber, 3f) * 1300f * 2f;
 
   private List<PartSpec> Whole(IEnumerable<PartSpec> parts) {
     foreach (var part in parts) {
