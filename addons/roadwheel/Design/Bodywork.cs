@@ -47,6 +47,7 @@ internal sealed class Bodywork {
       case BodyStyle.Truck: body.Truck(); break;
       case BodyStyle.Armored: body.Armored(); break;
       case BodyStyle.Tank: body.Tank(); break;
+      case BodyStyle.Helicopter: body.Helicopter(); break;
       default: throw new ArgumentOutOfRangeException(nameof(blueprint), blueprint.Style, "Unknown style");
     }
     if (blueprint.GunCaliber > 0f && body.Turrets.Count == 0) {
@@ -219,6 +220,42 @@ internal sealed class Bodywork {
     Lamps((-_l * 0.5f) - 0.01f, (_l * 0.5f) + 0.01f, frame + 0.05f, _w);
     SeatRow(2, SeatRole.Driver, _h * 0.84f, -0.37f * _l, _w * 0.26f, "Passenger");
     Passengers(1, frame + 1.1f, (cab - 0.44f) * _l, 0.48f * _l, _w * 0.32f);
+  }
+
+  private void Helicopter() {
+    var paint = _b.Paint;
+    var floor = _c;
+    var roof = _h * 0.8f;
+    var waist = Mathf.Lerp(floor, roof, 0.45f);
+    // Nose, a cockpit of glass, the cabin, and a long thin tail.
+    Parts.Add(Block(0f, 0.12f, floor, waist, _w * 0.8f, paint, 0.92f, 0.75f, _l * 0.012f));
+    Parts.Add(Block(0.05f, 0.2f, waist, roof, _w * 0.88f, _glass, 0.8f, 0.6f, _l * 0.03f) with { Roughness = 0.15f });
+    Parts.Add(Block(0.12f, 0.54f, floor, waist, _w, paint));
+    Parts.Add(Block(0.18f, 0.54f, waist, roof, _w, paint, 0.86f, 0.98f));
+    Parts.Add(Block(0.24f, 0.36f, waist + 0.08f, roof - 0.18f, _w * 0.985f, _glass, 0.93f, 1f, solid: false) with { Roughness = 0.15f });
+    Parts.Add(Block(0.26f, 0.52f, roof, _h * 0.93f, _w * 0.62f, paint.Darkened(0.1f), 0.8f, 0.8f));
+    Parts.Add(Block(0.54f, 0.95f, Mathf.Lerp(floor, roof, 0.38f), roof * 0.94f, _w * 0.3f, paint, 0.8f));
+    Parts.Add(Block(0.92f, 0.99f, waist, _h, _w * 0.1f, paint, 1f, 0.6f, _l * 0.02f));
+    Parts.Add(Block(0.91f, 0.98f, waist + 0.1f, waist + 0.2f, _w * 1.2f, paint));
+    foreach (var side in new[] { -1f, 1f }) { Exhaust(new Vector3(side * _w * 0.34f, _h * 0.87f, 0.06f * _l), new Vector3(side * 0.3f, 0f, 1f), 0.16f, 0.7f); }
+    EngineAt = new Vector3(0f, _h * 0.87f, -0.08f * _l);
+    var eye = roof - 0.3f;
+    var cockpit = -0.36f * _l;
+    for (var side = -1; side <= 1; side += 2) {
+      Seats.Add(new SeatSpec {
+        Name = side < 0 ? "Pilot" : "Copilot", Role = side < 0 ? SeatRole.Driver : SeatRole.Passenger,
+        Eye = new Vector3(side * _w * 0.22f, eye, cockpit), Door = new Vector3(side * ((_w / 2f) + 0.8f), floor, cockpit),
+      });
+    }
+    var rows = (_b.Passengers + 1) / 2;
+    for (var i = 0; i < _b.Passengers; i++) {
+      var side = i % 2 == 0 ? -1f : 1f;
+      Seats.Add(new SeatSpec {
+        Name = $"Passenger {i + 1}", Role = SeatRole.Passenger, Facing = side < 0f ? -90f : 90f,
+        Eye = new Vector3(side * _w * 0.3f, eye - 0.15f, Mathf.Lerp(-0.27f, 0.02f, (i / 2) / MathF.Max(1f, rows - 1)) * _l),
+        Door = new Vector3(side * ((_w / 2f) + 0.9f), floor, Mathf.Lerp(-0.2f, 0f, (i / 2) / MathF.Max(1f, rows - 1)) * _l),
+      });
+    }
   }
 
   private void Armored() {

@@ -60,7 +60,7 @@ list says, and `axles`, `steeredAxles` and the vehicle's own `drive` do nothing.
 
 | | |
 |---|---|
-| `style` | `buggy`, `pickup`, `van`, `truck`, `armored` or `tank` |
+| `style` | `buggy`, `pickup`, `van`, `truck`, `armored`, `tank` or `helicopter` |
 | `name` | |
 | `length`, `width`, `height`, `clearance` | the hull, m; `clearance` is the gap below it |
 | `mass` | kg |
@@ -87,6 +87,28 @@ list says, and `axles`, `steeredAxles` and the vehicle's own `drive` do nothing.
 | `paint` | `"#4a5d23"` |
 | `exhausts` | pipes, if not those of the style: `[{ "place": [x, y, z], "direction": [0, 0, 1], "radius": 0.05 }]`; `[]` is none |
 | `engineAt` | `[x, y, z]`, where it smokes when damaged |
+
+## A rotor
+
+With the style `helicopter` a vehicle flies. No wheel of it has to drive or steer. How much it can lift
+follows from `powerKw` and the size of the rotor, and `topSpeed` is what it reaches leaning forward as far
+as it does. `rotor` changes what does not fit:
+
+```
+"rotor": { "hub": [0, 3.76, -2.35], "radius": 8.18, "blades": 4, "tailHub": [0.36, 3.45, 7.5], "tailRadius": 1.68 }
+```
+
+| | | Default |
+|---|---|---|
+| `hub` | where the blades meet, `[x, y, z]` | above the cabin |
+| `radius`, `chord` | length and width of a blade, m | from `length` |
+| `blades`, `tailBlades` | | 4 |
+| `tailHub`, `tailRadius` | the small rotor; a radius of 0 is none | at the end |
+| `tilt`, `bank` | how far it leans to speed up, and into a bend at speed, degrees | 20, 38 |
+| `climbRate`, `sinkRate` | m/s | 9, 8 |
+| `turnRate` | on the spot, degrees per second | 50 |
+
+The weight should be just below the rotor: set `balanceZ`.
 
 ## A hull and seats of your own
 

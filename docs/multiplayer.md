@@ -31,7 +31,7 @@ applies it. The server has to check that the sender sits in that seat.
 ## Poses
 
 A `VehiclePose` is what one sees: place, speed, steering, wheels, tracks, turrets, engine. It takes 46 to
-62 bytes for the presets. The server reads one each tick, or every few ticks, and sends it with the
+63 bytes for the presets. The server reads one each tick, or every few ticks, and sends it with the
 number of the tick:
 
 ```csharp
@@ -94,7 +94,7 @@ vehicle.Fire(turret);           // raises Fired, rocks the vehicle if it is simu
 
 ## The whole state
 
-`vehicle.Capture().ToBytes()` has everything, down to the bend of each tire: 287 bytes for the pickup, 560
+`vehicle.Capture().ToBytes()` has everything, down to the bend of each tire: 311 bytes for the pickup, 584
 for the tank. `vehicle.Restore(VehicleSnapshot.FromBytes(bytes))` goes on from there. Use it for players
 who join, and for saved games. It does not say what kind of vehicle it is; send that along. Damaged
 bytes raise a `FormatException`, the state of another vehicle an `ArgumentException`.

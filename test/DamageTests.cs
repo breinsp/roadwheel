@@ -47,6 +47,7 @@ public static class DamageTests {
       var damage = new VehicleDamage {
         Wear = random.Next(256) / 255f, Wheels = (uint)random.NextInt64(1L << 32), Tracks = (byte)random.Next(16), Turrets = (byte)random.Next(16),
         Guns = (byte)random.Next(16), Lost = (byte)random.Next(16), Engine = random.Next(2) == 1, Wreck = random.Next(2) == 1,
+        Rotor = random.Next(2) == 1, TailRotor = random.Next(2) == 1,
       };
       Check(VehicleDamage.FromBits(damage.ToBits()) == damage, $"{damage} came back as {VehicleDamage.FromBits(damage.ToBits())}");
     }

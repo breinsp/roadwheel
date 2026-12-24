@@ -23,7 +23,7 @@ public sealed record VehicleSnapshot(
   /// <summary>Who is in each seat, as in <see cref="Crew"/>.</summary>
   long[] Seats
 ) {
-  private const byte Version = 2;
+  private const byte Version = 3;
 
   public VehicleDamage Damage { get; init; }
 
@@ -45,11 +45,15 @@ public sealed record VehicleSnapshot(
     to.Write(Input.Steer);
     to.Write(Input.Brake);
     to.Write(Input.Handbrake);
+    to.Write(Input.Climb);
+    to.Write(Input.Side);
     to.Write(Drive.EngineSpeed);
     to.Write((sbyte)Drive.Gear);
     to.Write(Drive.ShiftLeft);
     to.Write(Drive.SinceShift);
     to.Write(Drive.Steer);
+    to.Write(Drive.RotorSpeed);
+    to.Write(Drive.Lift);
     foreach (var wheel in Wheels) {
       to.Write(wheel.Speed);
       to.Write(wheel.SteerAngle);
@@ -83,7 +87,9 @@ public sealed record VehicleSnapshot(
   public static VehicleSnapshot FromBytes(byte[] bytes) {
     using var from = new BinaryReader(new MemoryStream(bytes, writable: false));
     try {
-      if (from.ReadByte() != Version) { throw new FormatException("This state is from another version of Roadwheel."); }
+      var version = from.ReadByte();
+      // The one before knew no rotors, and is the same otherwise.
+      if (version is not (2 or Version)) { throw new FormatException("This state is from another version of Roadwheel."); }
       var wheels = new WheelState[from.ReadByte()];
       var tracks = new float[from.ReadByte()];
       var turrets = new Vector3[from.ReadByte()];
@@ -91,8 +97,9 @@ public sealed record VehicleSnapshot(
       var aims = new Vector3?[turrets.Length];
       var transform = new Transform3D(new Basis(Vector(), Vector(), Vector()), Vector());
       var (velocity, spin) = (Vector(), Vector());
-      var input = new VehicleInput(Number(), Number(), Number(), from.ReadBoolean());
-      var drive = new DriveState { EngineSpeed = Number(), Gear = from.ReadSByte(), ShiftLeft = Number(), SinceShift = Number(), Steer = Number() };
+      var input = new VehicleInput(Number(), Number(), Number(), from.ReadBoolean(), Flying(), Flying());
+      var drive = new DriveState { EngineSpeed = Number(), Gear = from.ReadSByte(), ShiftLeft = Number(), SinceShift = Number(), Steer = Number(), RotorSpeed = Flying(), Lift = Flying() };
+      float Flying() => version > 2 ? Number() : 0f;
       for (var i = 0; i < wheels.Length; i++) {
         wheels[i] = new WheelState {
           Speed = Number(), SteerAngle = Number(), BendLong = Number(), BendSide = Number(), Grounded = from.ReadBoolean(),

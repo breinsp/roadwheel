@@ -39,8 +39,10 @@ public partial class VehicleEffects : Node3D {
   private readonly Random _random = new(5);
   private Vehicle _vehicle = null!;
   private MultiMesh _mesh = null!;
-  private float _exhaust, _dust, _smoke, _fire, _load, _big = 1f;
+  private float _exhaust, _dust, _wash, _smoke, _fire, _load, _big = 1f;
   private Vector3 _engine;
+  private (Surface Surface, Vector3 Point, float Height)? _below;
+  private float _looked;
 
   /// <summary>Puffs in the air now.</summary>
   public int Count { get; private set; }
@@ -85,6 +87,7 @@ public partial class VehicleEffects : Node3D {
     if (_vehicle.IsVisibleInTree() && camera.GlobalPosition.DistanceSquaredTo(at.Origin) < SeenFrom * SeenFrom) {
       Exhaust(at, dt);
       Dust(at, dt);
+      Wash(dt);
       Burn(at, dt);
     }
     var drawn = GetChild<MultiMeshInstance3D>(0);
@@ -100,7 +103,8 @@ public partial class VehicleEffects : Node3D {
 
   private void Exhaust(in Transform3D at, float dt) {
     var spec = _vehicle.Spec;
-    if (spec.Exhausts.Count == 0 || !_vehicle.EngineRuns) {
+    // The turbines of a helicopter burn clean.
+    if (spec.Exhausts.Count == 0 || !_vehicle.EngineRuns || spec.Rotor is not null) {
       _load = 0f;
       return;
     }
@@ -174,6 +178,31 @@ public partial class VehicleEffects : Node3D {
           From = puff.From * small, To = puff.To * small, Life = puff.Life * (0.8f + (0.3f * Next())),
         });
       }
+    }
+  }
+
+  /// <summary>What the air of a rotor throws up around it, close to the ground.</summary>
+  private void Wash(float dt) {
+    if (_vehicle.Spec.Rotor is not { } rotor || _vehicle.Sim.RotorShare < 0.5f) { return; }
+    _looked -= dt;
+    if (_looked <= 0f) { (_looked, _below) = (0.1f, _vehicle.GroundBelow()); }
+    if (_below is not { } ground || ground.Surface.Spray is not { Amount: > 0f } spray) { return; }
+    var reach = rotor.Radius * 2f;
+    var near = Math.Clamp(1f - (ground.Height / reach), 0f, 1f);
+    // Also while it stands and its blades push nothing, there is some wind under it.
+    var strong = near * Math.Clamp(0.25f + _vehicle.Sim.Load, 0f, 1f) * MathF.Min(1f, spray.Amount);
+    _wash += dt * 120f * strong;
+    for (; _wash >= 1f; _wash -= 1f) {
+      var (sin, cos) = MathF.SinCos(Next() * MathF.Tau);
+      var way = new Vector3(cos, 0f, sin);
+      var size = Mathf.Lerp(0.35f, 0.85f, Next()) * _big;
+      Add(new Puff {
+        At = ground.Point + (way * (rotor.Radius * (0.55f + (0.5f * Next())))) + (Vector3.Up * (size * 0.3f)),
+        Velocity = (way * (9f * (0.4f + strong))) + (Vector3.Up * (0.4f + (1.4f * Next()))),
+        Color = spray.Color * (0.92f + (0.16f * Next())), Later = spray.Color.Lightened(0.22f * (1f - spray.Weight)),
+        Life = Mathf.Lerp(1.7f, 0.7f, spray.Weight) * (0.7f + (0.6f * Next())),
+        From = size * 0.35f, To = size * Mathf.Lerp(1.5f, 0.5f, spray.Weight), Rise = Mathf.Lerp(0.5f, -4f, spray.Weight), Drag = 1.1f,
+      });
     }
   }
 

@@ -28,7 +28,7 @@ public sealed class VehiclePose {
   public float Load;
   /// <summary>Height of each hub above full droop, m.</summary>
   public readonly float[] Hubs;
-  /// <summary>rad/s of each track's sprocket, then of each wheel that is in no track.</summary>
+  /// <summary>rad/s of each track's sprocket, then of each wheel that is in no track, then of the rotor.</summary>
   public readonly float[] Speeds;
   /// <summary>Yaw and pitch of each turret, radians.</summary>
   public readonly Vector2[] Turrets;
@@ -39,7 +39,7 @@ public sealed class VehiclePose {
     var free = 0;
     foreach (var wheel in spec.Wheels) { free += wheel.Track < 0 ? 1 : 0; }
     Hubs = new float[spec.Wheels.Count];
-    Speeds = new float[spec.Tracks.Count + free];
+    Speeds = new float[spec.Tracks.Count + free + (spec.Rotor is null ? 0 : 1)];
     Turrets = new Vector2[spec.Turrets.Count];
     foreach (var turret in spec.Turrets) { _turning += turret.Coaxial ? 0 : 1; }
   }

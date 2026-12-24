@@ -46,7 +46,7 @@ public static class VehicleConfig {
       var options = new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
       var given = JsonNode.Parse(json, documentOptions: options)!.AsObject();
       if (!given.ContainsKey("style")) { throw new FormatException("\"style\" is missing: " + string.Join(", ", Enum.GetNames<BodyStyle>().Select(n => n.ToLowerInvariant())) + "."); }
-      var preset = JsonSerializer.SerializeToNode(Garage.All.First(b => b.Style == alone.Style), _options)!.AsObject();
+      var preset = JsonSerializer.SerializeToNode(Garage.Preset(alone.Style), _options)!.AsObject();
       foreach (var (name, value) in given) {
         preset[name] = value?.DeepClone();
       }

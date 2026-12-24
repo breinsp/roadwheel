@@ -12,6 +12,7 @@ public static class ConfigTests {
   public static void Register(Tests tests) {
     _tests = tests;
     foreach (var file in DirAccess.GetFilesAt("res://demo/vehicles").Where(f => f.EndsWith(".json"))) {
+      if (VehicleConfig.Load($"res://demo/vehicles/{file}").Flies) { continue; }
       tests.Add("config", $"{file} stands level, drives, turns and stops", () => Drives(VehicleConfig.Load($"res://demo/vehicles/{file}")));
       tests.Add("config", $"{file} does so in the physics engine", () => InWorld(VehicleConfig.Load($"res://demo/vehicles/{file}")));
     }
@@ -105,7 +106,7 @@ public static class ConfigTests {
   }
 
   private static void RoundTrip() {
-    foreach (var blueprint in Garage.All) {
+    foreach (var blueprint in Garage.All.Append(Garage.Helicopter)) {
       // Colors are kept in 8 bits.
       var back = VehicleConfig.Parse(VehicleConfig.Write(blueprint));
       Check(back with { Paint = blueprint.Paint } == blueprint, $"{blueprint} became {back}");

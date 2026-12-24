@@ -48,7 +48,22 @@ public static class Garage {
     Paint = new Color(0.38f, 0.4f, 0.28f),
   };
 
+  public static readonly Blueprint Helicopter = new() {
+    Name = "Helicopter", Style = BodyStyle.Helicopter, Length = 15.4f, Width = 2.6f, Height = 3.5f, Clearance = 0.5f,
+    Mass = 8000f, PowerKw = 2800f, TopSpeed = 280f * Kmh, RedlineRpm = 20000f, BalanceZ = -1.7f,
+    WheelRadius = 0.33f, WheelWidth = 0.25f, Sag = 0.12f, Travel = 0.35f, Damping = 0.7f, Passengers = 11, Paint = new Color(0.27f, 0.3f, 0.21f),
+  };
+
+  /// <summary>Everything that drives. What flies is on its own: see <see cref="Helicopter"/>.</summary>
   public static readonly IReadOnlyList<Blueprint> All = [Buggy, Pickup, Van, Truck, Carrier, Tank];
+
+  /// <summary>What a style starts from.</summary>
+  public static Blueprint Preset(BodyStyle style) {
+    foreach (var candidate in All) {
+      if (candidate.Style == style) { return candidate; }
+    }
+    return Helicopter;
+  }
 
   /// <summary>
   /// A new vehicle from a seed: a preset with its proportions, weight, power and wheels changed
@@ -58,9 +73,7 @@ public static class Garage {
     var rng = new Dice(seed);
     var preset = All[rng.Below(All.Count)];
     if (style is { } wanted) {
-      foreach (var candidate in All) {
-        if (candidate.Style == wanted) { preset = candidate; }
-      }
+      preset = Preset(wanted);
     }
     var length = rng.Between(0.86f, 1.2f);
     var width = rng.Between(0.93f, 1.08f);
@@ -75,7 +88,7 @@ public static class Garage {
       axles = Math.Clamp((int)(preset.Length * length * 0.68f / (preset.WheelRadius * wheel * 2.12f)) + 1, 4, 8);
     }
     var hue = preset.Paint.H + rng.Between(-0.5f, 0.5f);
-    var military = preset.Style is BodyStyle.Truck or BodyStyle.Armored or BodyStyle.Tank;
+    var military = preset.Style is BodyStyle.Truck or BodyStyle.Armored or BodyStyle.Tank or BodyStyle.Helicopter;
     return preset with {
       Name = $"{preset.Style} {seed}",
       Length = preset.Length * length,
@@ -89,6 +102,7 @@ public static class Garage {
       Mass = preset.Mass * bulk,
       PowerKw = preset.PowerKw * bulk * rng.Between(0.8f, 1.3f),
       Sag = preset.Sag * rng.Between(0.85f, 1.15f),
+      BalanceZ = preset.BalanceZ * length,
       Drive = preset.IsTracked || military ? preset.Drive : (DriveLayout)rng.Below(3),
       Paint = military
         ? Color.FromHsv(rng.Between(0.1f, 0.3f), rng.Between(0.15f, 0.4f), rng.Between(0.28f, 0.55f))

@@ -5,7 +5,7 @@ using System;
 using Godot;
 
 /// <summary>What a hit can break.</summary>
-public enum VehiclePart { Hull, Engine, Wheel, Track, Turret, Gun }
+public enum VehiclePart { Hull, Engine, Wheel, Track, Turret, Gun, Rotor, TailRotor }
 
 /// <summary>
 /// What is broken on a vehicle: everything one sees and feels of it follows from this, so it is all
@@ -27,6 +27,10 @@ public readonly record struct VehicleDamage {
   public byte Lost { get; init; }
   /// <summary>It does not run anymore.</summary>
   public bool Engine { get; init; }
+  /// <summary>Its rotor no longer carries it: down it goes.</summary>
+  public bool Rotor { get; init; }
+  /// <summary>Nothing holds it against the turning of its rotor. Fast, its tail still does a little.</summary>
+  public bool TailRotor { get; init; }
   /// <summary>Burnt out: nothing works, and it looks like it.</summary>
   public bool Wreck { get; init; }
 
@@ -39,6 +43,8 @@ public readonly record struct VehicleDamage {
     VehiclePart.Track => this with { Tracks = (byte)(Tracks | (1 << index)) },
     VehiclePart.Turret => this with { Turrets = (byte)(Turrets | (1 << index)) },
     VehiclePart.Gun => this with { Guns = (byte)(Guns | (1 << index)) },
+    VehiclePart.Rotor => this with { Rotor = true },
+    VehiclePart.TailRotor => this with { TailRotor = true },
     _ => this,
   };
 
@@ -49,6 +55,8 @@ public readonly record struct VehicleDamage {
     VehiclePart.Track => (Tracks & (1 << index)) != 0,
     VehiclePart.Turret => ((Turrets | Lost) & (1 << index)) != 0,
     VehiclePart.Gun => ((Guns | Lost) & (1 << index)) != 0,
+    VehiclePart.Rotor => Rotor,
+    VehiclePart.TailRotor => TailRotor,
     _ => false,
   };
 
@@ -63,16 +71,23 @@ public readonly record struct VehicleDamage {
   /// <summary>All of it in one number, with the wear in steps of 1/255.</summary>
   public ulong ToBits() =>
     (ulong)MathF.Round(Math.Clamp(Wear, 0f, 1f) * 255f) | ((ulong)Wheels << 8) | ((ulong)(Tracks & 15) << 40)
-    | ((ulong)(Turrets & 15) << 44) | ((ulong)(Guns & 15) << 48) | ((ulong)(Lost & 15) << 52) | (Engine ? 1UL << 56 : 0UL) | (Wreck ? 1UL << 57 : 0UL);
+    | ((ulong)(Turrets & 15) << 44) | ((ulong)(Guns & 15) << 48) | ((ulong)(Lost & 15) << 52) | (Engine ? 1UL << 56 : 0UL) | (Wreck ? 1UL << 57 : 0UL)
+    | (Rotor ? 1UL << 58 : 0UL) | (TailRotor ? 1UL << 59 : 0UL);
 
   public static VehicleDamage FromBits(ulong bits) => new() {
     Wear = (bits & 255) / 255f, Wheels = (uint)(bits >> 8), Tracks = (byte)((bits >> 40) & 15), Turrets = (byte)((bits >> 44) & 15),
     Guns = (byte)((bits >> 48) & 15), Lost = (byte)((bits >> 52) & 15), Engine = (bits & (1UL << 56)) != 0, Wreck = (bits & (1UL << 57)) != 0,
+    Rotor = (bits & (1UL << 58)) != 0, TailRotor = (bits & (1UL << 59)) != 0,
   };
 
   /// <summary>What is behind a place on the outside, in the vehicle's space, and which one of them.</summary>
   /// <param name="yaw">How far its first turret is turned, radians.</param>
   public static (VehiclePart Part, int Index) PartAt(VehicleSpec spec, Vector3 at, float yaw = 0f) {
+    if (spec.Rotor is { } rotor) {
+      if (rotor.TailRadius > 0f && at.DistanceTo(rotor.TailHub) < rotor.TailRadius * 0.7f) { return (VehiclePart.TailRotor, 0); }
+      var mast = at - rotor.Hub;
+      if (mast.Y > -0.55f && new Vector2(mast.X, mast.Z).Length() < rotor.Radius * 0.12f) { return (VehiclePart.Rotor, 0); }
+    }
     // The last ones first, as they sit on the others.
     for (var t = spec.Turrets.Count - 1; t >= 0; t--) {
       var turret = spec.Turrets[t];

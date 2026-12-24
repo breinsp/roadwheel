@@ -196,13 +196,15 @@ public partial class Demo : Node3D {
     }
     var sim = vehicle.Sim;
     var gear = sim.Drive.Gear switch { < 0 => "R", 0 => "N", var g => g.ToString() };
-    var text = new StringBuilder($"{vehicle.Spec.Name}\n{MathF.Abs(vehicle.Speed) * 3.6f:0} km/h   gear {gear}   {sim.EngineRpm:0} rpm\n");
+    var how = vehicle.Spec.Rotor is null ? $"gear {gear}   {sim.EngineRpm:0} rpm" : $"{MathF.Max(0f, sim.Height):0} m up   {vehicle.Velocity.Y:+0;-0;0} m/s   rotor {sim.RotorShare * 100f:0} %";
+    var text = new StringBuilder($"{vehicle.Spec.Name}\n{MathF.Abs(vehicle.Speed) * 3.6f:0} km/h   {how}\n");
     for (var i = 0; i < Math.Min(9, vehicle.Spec.Seats.Count); i++) {
       text.Append(i == _rider.Seat ? $"[{i + 1} {vehicle.Spec.Seats[i].Name}]  " : $"{i + 1} {vehicle.Spec.Seats[i].Name}  ");
     }
     _status.Text = text.ToString();
     _help.Text = vehicle.Spec.Seats[_rider.Seat].Aims
       ? "Mouse aim, left button fire, F next seat, 1-9 seat, V view, E get out"
+      : vehicle.Spec.Rotor is not null && _rider.Seat == 0 ? "W and S forward and back, A and D turn, Space up, Shift down, F next seat, 1-9 seat, V view, E get out"
       : "WASD drive, Space handbrake, F next seat, 1-9 seat, V view, R put back on its wheels, E get out";
   }
 
@@ -268,6 +270,14 @@ public partial class Demo : Node3D {
           model.Break(damage);
         }
         if (Option("--ticks=") is { Length: > 0 } wait) { ticks = wait.ToInt(); }
+        // --fly=20 for how many meters up it goes first.
+        if (Option("--fly=") is { Length: > 0 } fly) {
+          model.Crew.TrySit(-52, 0);
+          model.Input = new VehicleInput(0f, 0f, Climb: 1f);
+          while (model.GlobalPosition.Y < fly.ToFloat()) { await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }
+          model.Input = new VehicleInput(Option("--ahead=") is { Length: > 0 } ahead ? ahead.ToFloat() : 1f, 0f, Side: Option("--side=") is { Length: > 0 } side ? side.ToFloat() : 0f);
+          if (Option("--ground=") == "dirt") { model.SurfaceAt = _ => Surface.Dirt; }
+        }
         look = () => Follow(model, new Vector3(from[0], from[1], from[2]));
         break;
       case "half-track":

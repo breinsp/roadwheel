@@ -240,10 +240,12 @@ public partial class Rider : CharacterBody3D {
   private void Operate(Vehicle vehicle) {
     if (SeatSpec is not { } seat) { return; }
     if (seat.Role == SeatRole.Driver) {
+      var flies = vehicle.Spec.Rotor is not null;
       vehicle.Input = new VehicleInput(
         Godot.Input.GetActionStrength(_forward) - Godot.Input.GetActionStrength(_back),
         Godot.Input.GetActionStrength(_right) - Godot.Input.GetActionStrength(_left),
-        0f, Godot.Input.IsActionPressed(_jump));
+        0f, !flies && Godot.Input.IsActionPressed(_jump),
+        flies ? Godot.Input.GetActionStrength(_jump) - Godot.Input.GetActionStrength(_run) : 0f);
     }
     if (!seat.Aims) { return; }
     // Aim where the middle of the view hits, not in parallel to it.

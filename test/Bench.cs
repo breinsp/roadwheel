@@ -28,6 +28,8 @@ public sealed class Bench {
   public Vector3 Ahead => -Body.Rotation.Z;
   public float Speed => Body.Velocity.Dot(Ahead);
   public float Time { get; private set; }
+  /// <summary>Of the wheels above the plane, if it is level.</summary>
+  public float Height => Body.Center.Y - Spec.CenterOfMass.Y;
 
   public void Run(float seconds, VehicleInput input) => Run(seconds, _ => input);
 
@@ -44,6 +46,7 @@ public sealed class Bench {
           Point = top + (down * distance), Normal = Normal, Surface = Surface,
         };
       }
+      Sim.Height = Height;
       Sim.Step(ref Body, driver(this), Vector3.Down * 9.8f, Tick, out _);
       Body.Center += Body.Velocity * Tick;
       var spin = Body.Spin.Length();

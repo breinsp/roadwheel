@@ -30,6 +30,7 @@ public partial class Tests : Node3D {
   public override async void _Ready() {
     var wanted = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--suite="))?["--suite=".Length..];
     SimTests.Register(this);
+    FlightTests.Register(this);
     PartTests.Register(this);
     ConfigTests.Register(this);
     DamageTests.Register(this);
