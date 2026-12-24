@@ -17,6 +17,13 @@ public sealed class MeshKit {
     VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = roughness, Metallic = metallic,
   };
 
+  /// <summary>Glass: as see-through as its color says.</summary>
+  private static StandardMaterial3D Clear(float roughness) {
+    var glass = Material(roughness);
+    glass.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
+    return glass;
+  }
+
   /// <summary>A triangle that faces away from <paramref name="inside"/>.</summary>
   public void Triangle(Vector3 a, Vector3 b, Vector3 c, Vector3 inside, Color color) {
     var normal = (b - a).Cross(c - a);
@@ -222,7 +229,7 @@ public sealed class MeshKit {
     Prism(corners, color);
   }
 
-  public ArrayMesh Build(float roughness, ArrayMesh? into = null) {
+  public ArrayMesh Build(float roughness, ArrayMesh? into = null, bool clear = false) {
     var mesh = into ?? new ArrayMesh();
     if (IsEmpty) { return mesh; }
     using var arrays = new Godot.Collections.Array();
@@ -231,7 +238,7 @@ public sealed class MeshKit {
     arrays[(int)Mesh.ArrayType.Normal] = _normals.ToArray();
     arrays[(int)Mesh.ArrayType.Color] = _colors.ToArray();
     mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-    mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, Material(roughness));
+    mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, clear ? Clear(roughness) : Material(roughness));
     return mesh;
   }
 }

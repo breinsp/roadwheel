@@ -152,13 +152,16 @@ public sealed record TurretSpec {
 /// </summary>
 /// <param name="Center">Its middle, in the space of the hull, the turret or the gun.</param>
 /// <param name="Size">Along x, y and z before it is turned, m.</param>
-/// <param name="Color">Without a color (alpha 0) it takes the paint of the vehicle.</param>
+/// <param name="Color">Without a color (alpha 0) it takes the paint of the vehicle. One can see through it with an alpha below 1.</param>
 public sealed record PartSpec(Vector3 Center, Vector3 Size, Color Color) {
   /// <summary>Size of the top relative to the bottom, along x and z.</summary>
   public Vector2 Top { get; init; } = Vector2.One;
   /// <summary>How far the top is moved along z, m.</summary>
   public float Lean { get; init; }
   public bool Solid { get; init; }
+  /// <summary>Not drawn: with <see cref="Solid"/>, what a hollow cab collides with.</summary>
+  public bool Hidden { get; init; }
+  internal bool IsClear => Color.A is > 0f and < 1f;
   public float Roughness { get; init; } = 0.75f;
   /// <summary>Sides of a cylinder that stands on its lower end; 0 is a box.</summary>
   public int Round { get; init; }

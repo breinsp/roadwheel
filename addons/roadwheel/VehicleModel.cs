@@ -68,12 +68,18 @@ public partial class VehicleModel : Node3D {
     if (known.TryGetValue(step, out var mesh)) { return mesh; }
     var paint = new MeshKit();
     var glass = new MeshKit();
+    var clear = new MeshKit();
     for (var i = 0; i < parts.Count; i++) {
+      if (IsGone(parts[i], i, step) || parts[i].Hidden) { continue; }
       // Glass does not last in a fire.
-      if (!IsGone(parts[i], i, step)) { (parts[i].Roughness < 0.3f && step <= Steps ? glass : paint).Part(parts[i]); }
+      var burnt = step > Steps;
+      if (parts[i].IsClear) {
+        if (!burnt) { clear.Part(parts[i]); }
+      }
+      else { (parts[i].Roughness < 0.3f && !burnt ? glass : paint).Part(parts[i]); }
     }
     paint.Weather(MathF.Min(1f, step / (float)Steps), step > Steps);
-    return known[step] = glass.Build(0.12f, paint.Build(step > Steps ? 0.95f : 0.7f));
+    return known[step] = clear.Build(0.1f, glass.Build(0.12f, paint.Build(step > Steps ? 0.95f : 0.7f)), clear: true);
   }
 
   /// <summary>Changes from one damage to another.</summary>
@@ -133,7 +139,7 @@ public partial class VehicleModel : Node3D {
   private void Shed(IReadOnlyList<PartSpec> parts, int from, int to, Transform3D space) {
     var random = new Random(to);
     for (var i = 0; i < parts.Count; i++) {
-      if (IsGone(parts[i], i, from) || !IsGone(parts[i], i, to)) { continue; }
+      if (parts[i].Hidden || IsGone(parts[i], i, from) || !IsGone(parts[i], i, to)) { continue; }
       var kit = new MeshKit();
       kit.Part(parts[i] with { Center = Vector3.Zero });
       kit.Weather(0.8f, to > Steps);

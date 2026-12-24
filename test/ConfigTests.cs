@@ -24,6 +24,8 @@ public static class ConfigTests {
     tests.Add("config", "Parts are mirrored, repeated, turned and painted", PartsUnfold);
     tests.Add("config", "Every file survives being written and read", FilesRoundTrip);
     tests.Add("config", "Real vehicles have their real size", RealSizes);
+    tests.Add("config", "Cars and trucks after real ones have their size", RealCarSizes);
+    tests.Add("config", "Windows are see-through, and what is hidden still collides", Windows);
   }
 
   private static void Drives(Blueprint blueprint) {
@@ -172,6 +174,31 @@ public static class ConfigTests {
         Check(MathF.Abs(forward - muzzle) < 0.12f, $"{file} is {forward:0.00} m long with its gun");
       }
     }
+  }
+
+  private static void RealCarSizes() {
+    foreach (var (file, length, width, height) in new[] {
+      ("pickup", 5.33f, 1.86f, 1.82f), ("desert-buggy", 4.08f, 2.11f, 2.01f), ("humvee", 4.84f, 2.16f, 1.83f), ("ambulance", 5.16f, 2.16f, 2.59f), ("m925", 8.43f, 2.48f, 3.07f),
+    }) {
+      // Without mirrors, antennas and stowage.
+      var hull = VehicleConfig.Load($"res://demo/vehicles/{file}.json").Build().Parts.Where(p => !p.Loose).SelectMany(MeshKit.Corners).ToArray();
+      var size = hull.Aggregate((a, b) => a.Max(b)) - hull.Aggregate((a, b) => a.Min(b));
+      Check(MathF.Abs(size.X - width) < 0.12f && MathF.Abs(size.Z - length) < 0.12f, $"{file} is {size.Z:0.00} m long and {size.X:0.00} m wide");
+      Check(MathF.Abs(hull.Max(c => c.Y) - height) < 0.1f, $"the roof of {file} is {hull.Max(c => c.Y):0.00} m high");
+    }
+  }
+
+  private static void Windows() {
+    var text = VehicleConfig.Write(VehicleConfig.Load("res://demo/vehicles/humvee.json"));
+    var humvee = Vehicle.Create(VehicleConfig.Parse(text).Build(), effects: false);
+    var mesh = (ArrayMesh)humvee.Model!.GetNode<MeshInstance3D>("Hull").Mesh;
+    var clear = Enumerable.Range(0, mesh.GetSurfaceCount())
+      .Count(i => ((StandardMaterial3D)mesh.SurfaceGetMaterial(i)).Transparency == BaseMaterial3D.TransparencyEnum.Alpha);
+    Check(clear == 1, $"{clear} surfaces of {mesh.GetSurfaceCount()} are see-through");
+    var solid = humvee.Spec.Parts.Count(p => p.Solid) + humvee.Spec.Turrets[0].Parts.Count(p => p.Solid);
+    var shapes = humvee.GetChildren().OfType<CollisionShape3D>().Count();
+    Check(humvee.Spec.Parts.Any(p => p.Hidden) && shapes == solid, $"{shapes} shapes for {solid} solid parts");
+    humvee.Free();
   }
 
   private static void RearSteer() {
