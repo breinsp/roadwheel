@@ -7,12 +7,14 @@ using Godot;
 /// <summary>
 /// Exhaust, what the wheels throw up, tire smoke and the smoke of guns, all as solid, flat-shaded
 /// puffs in one mesh a vehicle: one draw call, and nothing at all while there is none. Works for vehicles that are only
-/// shown as well. <see cref="Damage"/> and <see cref="Fire"/> are for you to set.
+/// shown as well.
 /// </summary>
 public partial class VehicleEffects : Node3D {
   private const int Most = 200;
   private const int Floats = 20;
   private const float DustPerSecond = 30f;
+  /// <summary>Until the flames of a wreck are out, s. It smokes for longer.</summary>
+  private const float BurnsFor = 90f;
 
   /// <summary>Which way smoke and dust drift, m/s. The same for all vehicles.</summary>
   public static Vector3 Wind { get; set; } = new(0.6f, 0f, 0.3f);
@@ -28,6 +30,8 @@ public partial class VehicleEffects : Node3D {
     // It changes from one color to the other over its life.
     public Color Color, Later;
     public float Age, Life, From, To, Rise, Drag, Glow, Roll, Turn, Seed;
+    // Glows, but is no flame.
+    public bool Round;
   }
 
   private readonly Puff[] _puffs = new Puff[Most];
@@ -41,7 +45,10 @@ public partial class VehicleEffects : Node3D {
   /// <summary>Puffs in the air now.</summary>
   public int Count { get; private set; }
 
-  /// <summary>Smoke from the engine: 0 is none, 1 a thick black column.</summary>
+  /// <summary>
+  /// Smoke from the engine: 0 is none, 1 a thick black column. <see cref="Vehicle.Break"/> sets it and
+  /// <see cref="Fire"/>; a wreck burns down by itself.
+  /// </summary>
   public float Damage { get; set; }
 
   /// <summary>Flames from the engine, 0 to 1.</summary>
@@ -96,7 +103,7 @@ public partial class VehicleEffects : Node3D {
 
   private void Exhaust(in Transform3D at, float dt) {
     var spec = _vehicle.Spec;
-    if (spec.Exhausts.Count == 0 || !(Running?.Invoke() ?? _vehicle.Crew.Driver != Crew.Nobody)) {
+    if (spec.Exhausts.Count == 0 || _vehicle.Damage.Engine || !(Running?.Invoke() ?? _vehicle.Crew.Driver != Crew.Nobody)) {
       _load = 0f;
       return;
     }
@@ -173,7 +180,26 @@ public partial class VehicleEffects : Node3D {
     }
   }
 
+  /// <summary>One great ball of fire and smoke, from the middle of the vehicle.</summary>
+  public void Explode() {
+    var at = _vehicle.GlobalTransform * _vehicle.Spec.CenterOfMass;
+    for (var i = 0; i < 90; i++) {
+      var way = (Scatter() * new Vector3(1f, 0.6f, 1f)) + (Vector3.Up * 0.5f);
+      var hot = i < 45;
+      Add(new Puff {
+        At = at + (way * _big), Velocity = way * ((hot ? 9f : 6f) * (0.5f + Next())),
+        Color = hot ? new Color(1f, 0.7f, 0.2f) : Gray(0.1f + (0.12f * Next())), Later = hot ? new Color(0.5f, 0.06f, 0.01f) : Gray(0.3f),
+        Life = hot ? 0.35f + (0.5f * Next()) : 1.6f + (2f * Next()), Glow = hot ? 1.6f : 0f, Round = true,
+        From = (hot ? 0.8f : 0.5f) * _big, To = (hot ? 1.1f : 1.7f) * _big * (0.6f + (0.7f * Next())), Rise = 1.6f, Drag = 2.6f,
+      });
+    }
+  }
+
   private void Burn(in Transform3D at, float dt) {
+    if (_vehicle.Damage.Wreck) {
+      Fire = MathF.Max(0f, Fire - (dt / BurnsFor));
+      Damage = MathF.Max(0.25f, Damage - (dt / (BurnsFor * 2f)));
+    }
     if (Damage > 0f) {
       _smoke += dt * Mathf.Lerp(5f, 15f, Damage);
       for (; _smoke >= 1f; _smoke -= 1f) {
@@ -262,7 +288,7 @@ public partial class VehicleEffects : Node3D {
       (row[0], row[2], row[5], row[8], row[10]) = (cos * size, sin * size, size, -sin * size, cos * size);
       (row[3], row[7], row[11]) = (at.X, at.Y, at.Z);
       (row[12], row[13], row[14], row[15]) = (color.R, color.G, color.B, 1f);
-      (row[16], row[17]) = (puff.Glow, puff.Seed);
+      (row[16], row[17], row[18]) = (puff.Glow, puff.Seed, puff.Round ? 1f : 0f);
     }
     RenderingServer.MultimeshSetBuffer(_mesh.GetRid(), _buffer);
     _mesh.VisibleInstanceCount = Count;
@@ -301,7 +327,7 @@ public partial class VehicleEffects : Node3D {
     shader_type spatial;
     render_mode specular_disabled;
 
-    // A ball, not quite round, with flat faces. INSTANCE_CUSTOM: glow, seed.
+    // A ball, not quite round, with flat faces. INSTANCE_CUSTOM: glow, seed, round.
 
     varying flat float glow;
 
@@ -312,7 +338,7 @@ public partial class VehicleEffects : Node3D {
       // The same for all faces that share a corner, so that it stays closed.
       vec3 wave = sin(VERTEX * vec3(2.6, 2.3, 2.8) + seed * vec3(1.0, 1.7, 2.3));
       VERTEX *= 1.0 + 0.07 * (wave.x + wave.y + wave.z);
-      if (INSTANCE_CUSTOM.x > 0.0) {
+      if (INSTANCE_CUSTOM.x > 0.0 && INSTANCE_CUSTOM.z < 0.5) {
         // Flames are tall and end in a point.
         float up = clamp(VERTEX.y * 0.5 + 0.5, 0.0, 1.0);
         VERTEX = VERTEX * vec3(1.0 - 0.75 * up, 1.9, 1.0 - 0.75 * up);

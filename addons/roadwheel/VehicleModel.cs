@@ -3,11 +3,17 @@ namespace Roadwheel;
 
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using Godot;
 
 /// <summary>What one sees of a vehicle: hull, wheels, belts and turrets, built from its spec.</summary>
 public partial class VehicleModel : Node3D {
-  private const float BeltThickness = 0.06f;
+  internal const float BeltThickness = 0.06f;
+  /// <summary>Wear changes what one sees in this many steps.</summary>
+  private const int Steps = 6;
+
+  // Vehicles with the same parts share their meshes: one for each step of wear, and one burnt.
+  private static readonly ConditionalWeakTable<IReadOnlyList<PartSpec>, Dictionary<int, ArrayMesh>> _meshes = [];
 
   private Vehicle _vehicle = null!;
   private MeshInstance3D[] _wheels = [];
@@ -16,11 +22,16 @@ public partial class VehicleModel : Node3D {
   private Node3D[] _turrets = [];
   private Node3D[] _guns = [];
   private MeshInstance3D _hull = null!;
+  private MeshInstance3D[] _turretBodies = [];
+  private MeshInstance3D?[] _gunBodies = [];
+  private ArrayMesh[] _tires = [];
+  private Wreckage? _wreckage;
 
   private sealed class Belt {
     public required TrackBelt Path;
     public required MultiMesh Mesh;
     public required int[] RoadWheels;
+    public required MultiMeshInstance3D Node;
     public required Node3D[] Ends;
     public required float[] Buffer;
     public float Offset;
@@ -43,13 +54,131 @@ public partial class VehicleModel : Node3D {
   /// <summary>Hides the hull and turrets, for a camera inside.</summary>
   public void ShowHull(bool visible) => _hull.Visible = visible;
 
-  private static ArrayMesh Hull(IReadOnlyList<PartSpec> parts) {
+  private static int StepOf(VehicleDamage damage) => damage.Wreck ? Steps + 1 : (int)MathF.Ceiling(Math.Clamp(damage.Wear, 0f, 1f) * Steps);
+
+  /// <summary>Whether a loose part is gone at a step of wear: always the same ones, some early and some late.</summary>
+  private static bool IsGone(PartSpec part, int index, int step) {
+    if (!part.Loose || step == 0) { return false; }
+    var luck = Mathf.PosMod(MathF.Sin((index * 12.9898f) + 4.1f) * 43758.547f, 1f);
+    return step > Steps ? luck < 0.85f : step / (float)Steps > 0.25f + (luck * 0.9f);
+  }
+
+  private static ArrayMesh Hull(IReadOnlyList<PartSpec> parts, int step = 0) {
+    var known = _meshes.GetOrCreateValue(parts);
+    if (known.TryGetValue(step, out var mesh)) { return mesh; }
     var paint = new MeshKit();
     var glass = new MeshKit();
-    foreach (var part in parts) {
-      (part.Roughness < 0.3f ? glass : paint).Part(part);
+    for (var i = 0; i < parts.Count; i++) {
+      // Glass does not last in a fire.
+      if (!IsGone(parts[i], i, step)) { (parts[i].Roughness < 0.3f && step <= Steps ? glass : paint).Part(parts[i]); }
     }
-    return glass.Build(0.12f, paint.Build(0.7f));
+    paint.Weather(MathF.Min(1f, step / (float)Steps), step > Steps);
+    return known[step] = glass.Build(0.12f, paint.Build(step > Steps ? 0.95f : 0.7f));
+  }
+
+  /// <summary>Changes from one damage to another.</summary>
+  internal void Show(VehicleDamage before, VehicleDamage damage, bool sudden) {
+    var spec = _vehicle.Spec;
+    var (from, to) = (StepOf(before), StepOf(damage));
+    sudden &= IsInsideTree();
+    if (_wreckage is null) { AddChild(_wreckage = Wreckage.Create(_vehicle)); }
+    if (to < from || (before.Lost & ~damage.Lost) != 0 || (before.Tracks & ~damage.Tracks) != 0) {
+      _wreckage.Clear();
+      // Who is mended in part still has not got the rest back.
+      (before, from) = (default, to);
+    }
+    if (from != to || _hull.Mesh != Hull(spec.Parts, to)) {
+      _hull.Mesh = Hull(spec.Parts, to);
+      if (sudden) { Shed(spec.Parts, from, to, GlobalTransform); }
+      for (var t = 0; t < _turrets.Length; t++) {
+        _turretBodies[t].Mesh = Hull(spec.Turrets[t].Parts, to);
+        if (_gunBodies[t] is { } gun) { gun.Mesh = Hull(spec.Turrets[t].GunParts, to); }
+        if (sudden && (damage.Lost & (1 << t)) == 0) { Shed(spec.Turrets[t].Parts, from, to, _turrets[t].GlobalTransform); }
+      }
+    }
+    for (var i = 0; i < _wheels.Length; i++) {
+      if (spec.Wheels[i].Track < 0) {
+        _wheels[i].Mesh = (damage.Wheels & (1u << i)) != 0
+          ? MeshKit.BareWheel(spec.Wheels[i].Radius, spec.Wheels[i].Width, spec.Rims, damage.Wreck) : _tires[i];
+      }
+    }
+    for (var t = 0; t < _belts.Length; t++) {
+      var off = (damage.Tracks & (1 << t)) != 0;
+      _belts[t].Node.Visible = !off;
+      if (off && (before.Tracks & (1 << t)) == 0 && sudden) { LayDown(_belts[t], spec.Tracks[t]); }
+    }
+    for (var t = 0; t < _turrets.Length; t++) {
+      var off = (damage.Lost & (1 << t)) != 0;
+      _turrets[t].Visible = !off;
+      if (off && (before.Lost & (1 << t)) == 0) { BlowOff(t, to, sudden); }
+    }
+    if (Effects is { } effects) {
+      effects.Damage = damage.Wreck ? 1f : MathF.Max(damage.Engine ? 0.6f : 0f, Math.Clamp((damage.Wear - 0.5f) * 1.4f, 0f, 0.7f));
+      effects.Fire = damage.Wreck ? 1f : 0f;
+      if (sudden && damage.Wreck && !before.Wreck) { effects.Explode(); }
+    }
+    Refresh(0f);
+  }
+
+  /// <summary>What comes off between two steps of wear flies away.</summary>
+  private void Shed(IReadOnlyList<PartSpec> parts, int from, int to, Transform3D space) {
+    var random = new Random(to);
+    for (var i = 0; i < parts.Count; i++) {
+      if (IsGone(parts[i], i, from) || !IsGone(parts[i], i, to)) { continue; }
+      var kit = new MeshKit();
+      kit.Part(parts[i] with { Center = Vector3.Zero });
+      kit.Weather(0.8f, to > Steps);
+      var mesh = kit.Build(0.8f);
+      var away = space * parts[i].Center;
+      var outward = (away - (GlobalTransform * _vehicle.Spec.CenterOfMass)).Normalized();
+      var force = to > Steps ? 7f : 2.5f;
+      _wreckage!.Throw(new MeshInstance3D { Mesh = mesh }, new Transform3D(space.Basis.Orthonormalized(), away), mesh.GetAabb().Size / 2f,
+        (_vehicle.Velocity * 0.7f) + (outward * (force * (0.5f + random.NextSingle()))) + (Vector3.Up * (force * (0.3f + random.NextSingle()))),
+        new Vector3(random.NextSingle() - 0.5f, random.NextSingle() - 0.5f, random.NextSingle() - 0.5f) * 14f);
+    }
+  }
+
+  /// <summary>Where a turret lands follows from where it was, so it is much the same for everybody.</summary>
+  private void BlowOff(int index, int step, bool sudden) {
+    var spec = _vehicle.Spec.Turrets[index];
+    var body = Hull(spec.Parts, step);
+    var solid = new Aabb(spec.Trunnion, Vector3.Zero);
+    foreach (var part in spec.Parts) {
+      if (!part.Solid) { continue; }
+      foreach (var corner in MeshKit.Corners(part)) { solid = solid.Expand(corner); }
+    }
+    var look = new Node3D();
+    var middle = solid.GetCenter();
+    look.AddChild(new MeshInstance3D { Mesh = body, Position = -middle });
+    foreach (var child in _guns[index].GetChildren()) {
+      if (child is MeshInstance3D gun) {
+        look.AddChild(new MeshInstance3D { Mesh = gun.Mesh, Transform = new Transform3D(_guns[index].Basis, spec.Trunnion - middle) * gun.Transform });
+      }
+    }
+    var random = new Random((int)(_vehicle.Mass / 10f) + index);
+    // To one side, never straight back onto the hull.
+    var angle = (random.NextSingle() < 0.5f ? 1f : -1f) * (1.1f + (0.9f * random.NextSingle()));
+    var way = _vehicle.GlobalBasis * new Vector3(MathF.Sin(angle), 0f, -MathF.Cos(angle));
+    // It rises and falls for about two seconds.
+    var velocity = (way * (2f + (_vehicle.Spec.Size.X * 0.45f))) + (Vector3.Up * 9f);
+    var spin = (way.Cross(Vector3.Up).Normalized() * -(1.6f + random.NextSingle())) + (Vector3.Up * 0.9f);
+    _wreckage!.Throw(look, _vehicle.GlobalTransform * new Transform3D(_turrets[index].Basis, _turrets[index].Position) * new Transform3D(Basis.Identity, middle),
+      solid.Size / 2f, velocity, spin, stays: true, landed: !sudden);
+  }
+
+  /// <summary>The belt that came off lies where it was, a little out and back.</summary>
+  private void LayDown(Belt belt, TrackSpec track) {
+    var strip = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = belt.Mesh.Mesh, InstanceCount = belt.Mesh.InstanceCount * 2 / 3 };
+    var length = belt.Path.Length * 2f / 3f;
+    var side = MathF.Sign(track.X);
+    for (var i = 0; i < strip.InstanceCount; i++) {
+      var s = i / (float)strip.InstanceCount;
+      var bend = side * MathF.Sin(s * 3.6f) * 0.55f;
+      var turn = new Basis(Vector3.Up, side * MathF.Cos(s * 3.6f) * 1.98f / length);
+      strip.SetInstanceTransform(i, new Transform3D(turn, new Vector3(bend, 0f, (s - 0.35f) * length)));
+    }
+    _wreckage!.Throw(new MultiMeshInstance3D { Multimesh = strip }, GlobalTransform * new Transform3D(Basis.Identity, new Vector3(track.X, 0.25f, 0f)),
+      new Vector3(0.3f, BeltThickness * 0.7f, 0.3f), Vector3.Zero, Vector3.Zero, stays: true);
   }
 
   private void Build(VehicleSpec spec) {
@@ -57,6 +186,7 @@ public partial class VehicleModel : Node3D {
     AddChild(_hull);
 
     _wheels = new MeshInstance3D[spec.Wheels.Count];
+    _tires = new ArrayMesh[spec.Wheels.Count];
     _angles = new float[spec.Wheels.Count];
     var meshes = new Dictionary<(float, float, bool), ArrayMesh>();
     for (var i = 0; i < _wheels.Length; i++) {
@@ -66,6 +196,7 @@ public partial class VehicleModel : Node3D {
       if (!meshes.TryGetValue(key, out var mesh)) {
         meshes[key] = mesh = MeshKit.Wheel(tracked ? wheel.Radius - BeltThickness : wheel.Radius, tracked ? wheel.Width * 0.8f : wheel.Width, !tracked, spec.Rims);
       }
+      _tires[i] = mesh;
       _wheels[i] = new MeshInstance3D { Name = $"Wheel{i}", Mesh = mesh };
       AddChild(_wheels[i]);
     }
@@ -77,15 +208,17 @@ public partial class VehicleModel : Node3D {
 
     _turrets = new Node3D[spec.Turrets.Count];
     _guns = new Node3D[spec.Turrets.Count];
+    _turretBodies = new MeshInstance3D[spec.Turrets.Count];
+    _gunBodies = new MeshInstance3D?[spec.Turrets.Count];
     for (var t = 0; t < _turrets.Length; t++) {
       var turret = spec.Turrets[t];
       _turrets[t] = new Node3D { Name = $"Turret{t}", Position = turret.Pivot };
-      _turrets[t].AddChild(new MeshInstance3D { Mesh = Hull(turret.Parts) });
+      _turrets[t].AddChild(_turretBodies[t] = new MeshInstance3D { Mesh = Hull(turret.Parts) });
       _guns[t] = new Node3D { Name = "Gun", Position = turret.Trunnion };
       _turrets[t].AddChild(_guns[t]);
       AddChild(_turrets[t]);
       if (turret.GunParts.Count > 0) {
-        _guns[t].AddChild(new MeshInstance3D { Mesh = Hull(turret.GunParts) });
+        _guns[t].AddChild(_gunBodies[t] = new MeshInstance3D { Mesh = Hull(turret.GunParts) });
         continue;
       }
       var barrel = new MeshKit();
@@ -115,10 +248,11 @@ public partial class VehicleModel : Node3D {
     kit.Box(new Vector3(0f, -BeltThickness * 0.4f, 0f), new Vector3(track.Width * 0.92f, BeltThickness * 0.5f, pitch * 0.3f), steel.Lightened(0.08f));
     kit.Box(new Vector3(0f, BeltThickness * 0.8f, 0f), new Vector3(track.Width * 0.12f, BeltThickness * 1.4f, pitch * 0.35f), steel);
     var mesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = kit.Build(0.65f), InstanceCount = links };
-    AddChild(new MultiMeshInstance3D {
+    var node = new MultiMeshInstance3D {
       Name = $"Belt{index}", Multimesh = mesh,
       CustomAabb = new Aabb(-spec.Size, spec.Size * 2f),
-    });
+    };
+    AddChild(node);
 
     var ends = new Node3D[2];
     for (var e = 0; e < 2; e++) {
@@ -126,7 +260,7 @@ public partial class VehicleModel : Node3D {
       ends[e] = new MeshInstance3D { Mesh = MeshKit.Wheel(radius, track.Width * 0.7f, e == 1, spec.Rims), Position = e == 0 ? track.Idler : track.Sprocket };
       AddChild(ends[e]);
     }
-    return new Belt { Path = path, Mesh = mesh, RoadWheels = [.. road], Ends = ends, Buffer = new float[links * 12] };
+    return new Belt { Path = path, Mesh = mesh, Node = node, RoadWheels = [.. road], Ends = ends, Buffer = new float[links * 12] };
   }
 
   /// <summary>Moves everything to where the simulation is.</summary>
