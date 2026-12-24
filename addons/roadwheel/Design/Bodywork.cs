@@ -16,6 +16,8 @@ internal sealed class Bodywork {
   public List<PartSpec> Parts { get; } = [];
   public List<SeatSpec> Seats { get; } = [];
   public List<TurretSpec> Turrets { get; } = [];
+  public List<ExhaustSpec> Exhausts { get; } = [];
+  public Vector3 EngineAt { get; private set; }
 
   private readonly Blueprint _b;
   private readonly float _l, _w, _h, _c;
@@ -75,6 +77,17 @@ internal sealed class Bodywork {
       Parts.Add(new PartSpec(new Vector3(side * width * 0.38f, y, front), new Vector3(size * 2f, size, 0.06f), _lamp) { Roughness = 0.2f });
       Parts.Add(new PartSpec(new Vector3(side * width * 0.42f, y, back), new Vector3(size * 1.2f, size, 0.06f), _tail) { Roughness = 0.3f });
     }
+  }
+
+  /// <summary>A pipe that ends at a place, coming from the other side of where it blows.</summary>
+  private void Exhaust(Vector3 end, Vector3 way, float radius, float length) {
+    Exhausts.Add(new ExhaustSpec(end, way.Normalized(), radius));
+    var size = new Vector3(radius * 2f, radius * 2f, radius * 2f);
+    var axis = way.Abs().MaxAxisIndex();
+    size[(int)axis] = length;
+    var middle = end;
+    middle[(int)axis] -= MathF.Sign(way[(int)axis]) * length / 2f;
+    Parts.Add(new PartSpec(middle, size, _dark.Lightened(0.05f)));
   }
 
   private void Fenders(float bottom) {
@@ -140,6 +153,8 @@ internal sealed class Bodywork {
     }
     // A roof one can land on.
     Parts.Add(Block(0.38f, 0.64f, _h - 0.02f, _h + 0.02f, InnerWidth * 0.85f, _b.Paint));
+    Exhaust(new Vector3(InnerWidth * 0.22f, floor + 0.22f, _l * 0.5f), Vector3.Back, 0.035f, 0.35f);
+    EngineAt = new Vector3(0f, deck, _l * 0.3f);
     Lamps((-_l * 0.45f) - 0.02f, (_l * 0.45f) + 0.02f, deck - 0.12f, InnerWidth * 0.8f);
     SeatRow(Math.Min(2, 1 + _b.Passengers), SeatRole.Driver, _h - 0.22f, 0.04f * _l, InnerWidth * 0.24f, "Passenger");
   }
@@ -177,6 +192,8 @@ internal sealed class Bodywork {
       Parts.Add(Block(0.975f, 0.99f, waist, waist + 0.34f, _w * 0.92f, _b.Paint));
     }
     Lamps((-_l * 0.5f) - 0.01f, (_l * 0.5f) + 0.01f, waist - 0.09f, _w);
+    Exhaust(new Vector3(_w * 0.3f, sill - 0.02f, (_l * 0.5f) + 0.05f), Vector3.Back, 0.04f, 0.6f);
+    EngineAt = new Vector3(0f, waist, _l * -0.38f);
     var eye = waist + ((_h - waist) * 0.62f);
     var cabin = (((cabFrom + cabTo) / 2f) - 0.5f) * _l;
     SeatRow(Math.Min(2, 1 + _b.Passengers), SeatRole.Driver, eye, bed ? cabin : -0.12f * _l, _w * 0.2f, "Passenger");
@@ -195,6 +212,9 @@ internal sealed class Bodywork {
     var canvas = _b.Paint.Darkened(0.25f);
     Parts.Add(Block(cab + 0.02f, 1f, frame + 0.12f, _h * 0.86f, _w * 0.98f, canvas));
     Parts.Add(Block(cab + 0.02f, 1f, _h * 0.86f, _h, _w * 0.98f, canvas, 0.7f, 1f));
+    // Up behind the cab.
+    Exhaust(new Vector3(_w * 0.44f, _h * 1.02f, (cab + 0.01f - 0.5f) * _l), Vector3.Up, 0.06f, _h - frame);
+    EngineAt = new Vector3(0f, frame + 0.4f, _l * -0.4f);
     Fenders(frame - 0.06f);
     Lamps((-_l * 0.5f) - 0.01f, (_l * 0.5f) + 0.01f, frame + 0.05f, _w);
     SeatRow(2, SeatRole.Driver, _h * 0.84f, -0.37f * _l, _w * 0.26f, "Passenger");
@@ -209,6 +229,9 @@ internal sealed class Bodywork {
     Parts.Add(Block(0f, 1f, waist, waist + 0.16f, _w, _b.Paint, 0.99f, 0.99f));
     Parts.Add(Block(0f, 1f, waist + 0.16f, roof, _w * 0.99f, _b.Paint, 0.72f, 0.72f, _l * 0.08f));
     Parts.Add(Block(0.17f, 0.25f, roof - 0.02f, roof + 0.09f, _w * 0.42f, _glass, 0.9f, 0.6f, 0.02f, solid: false));
+    // Low on the right, where the side begins to slope.
+    Exhaust(new Vector3((_w * 0.5f) + 0.06f, waist + 0.3f, -0.05f * _l), Vector3.Back, 0.07f, _l * 0.22f);
+    EngineAt = new Vector3(_w * 0.2f, roof, -0.2f * _l);
     Lamps((-_l * 0.5f) - 0.01f, (_l * 0.5f) + 0.01f, waist + 0.08f, _w);
     Seats.Add(new SeatSpec {
       Name = "Driver", Role = SeatRole.Driver, Eye = new Vector3(0f, roof + 0.16f, -0.3f * _l), Door = new Vector3(-(_w / 2f) - 0.8f, _c, -0.3f * _l),
@@ -230,6 +253,8 @@ internal sealed class Bodywork {
     }
     // Engine deck.
     Parts.Add(Block(0.72f, 0.95f, roof - 0.01f, roof + 0.05f, _w * 0.6f, _dark, 0.95f, 0.95f, 0f, solid: false));
+    for (var side = -1; side <= 1; side += 2) { Exhaust(new Vector3(side * _w * 0.22f, (sponson + roof) / 2f, (_l * 0.49f) + 0.08f), Vector3.Back, 0.1f, 0.3f); }
+    EngineAt = new Vector3(0f, roof, _l * 0.33f);
     Lamps(-_l * 0.475f, _l * 0.495f, sponson + 0.1f, _w * 0.9f);
     Seats.Add(new SeatSpec {
       Name = "Driver", Role = SeatRole.Driver, Eye = new Vector3(0f, roof + 0.14f, -0.27f * _l), Door = new Vector3(-(_w / 2f) - 0.9f, _c, -0.2f * _l),

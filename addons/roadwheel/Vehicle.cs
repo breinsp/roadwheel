@@ -84,13 +84,14 @@ public partial class Vehicle : RigidBody3D {
   public bool IsResting => Sleeping;
 
   /// <param name="visuals">False on a dedicated server: no meshes are made.</param>
-  public static Vehicle Create(VehicleSpec spec, bool visuals = true) {
+  /// <param name="effects">Exhaust, dust and smoke; only with visuals.</param>
+  public static Vehicle Create(VehicleSpec spec, bool visuals = true, bool effects = true) {
     var vehicle = new Vehicle { Name = "Vehicle" };
-    vehicle.Setup(spec, visuals);
+    vehicle.Setup(spec, visuals, effects);
     return vehicle;
   }
 
-  private void Setup(VehicleSpec spec, bool visuals) {
+  private void Setup(VehicleSpec spec, bool visuals, bool effects) {
     Spec = spec;
     Sim = new VehicleSim(spec);
     Crew = new Crew(spec.Seats);
@@ -133,7 +134,7 @@ public partial class Vehicle : RigidBody3D {
       _rays[i] = MakeRays(spec.Wheels[i]);
     }
     if (visuals) {
-      _model = VehicleModel.Create(this);
+      _model = VehicleModel.Create(this, effects);
       AddChild(_model);
     }
   }
@@ -288,6 +289,18 @@ public partial class Vehicle : RigidBody3D {
       best.GroundVelocity = ground.LinearVelocity + ground.AngularVelocity.Cross(arm);
     }
     return best;
+  }
+
+  /// <summary>
+  /// What a wheel stands on and where, for effects; null in the air. A vehicle that is only shown
+  /// looks for it, which costs a ray.
+  /// </summary>
+  internal (Surface Surface, Vector3 Point)? GroundUnder(int wheel) {
+    if (!_displayOnly) {
+      return Sim.Contacts[wheel].Touching ? (Sim.Contacts[wheel].Surface, Sim.Contacts[wheel].Point) : null;
+    }
+    var found = Feel(wheel, GlobalBasis.Y, GlobalTransform.AffineInverse());
+    return found.Touching ? (found.Surface, found.Point) : null;
   }
 
   private void OnCrewChanged(long occupant, int before, int after) {

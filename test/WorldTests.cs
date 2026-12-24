@@ -27,6 +27,8 @@ public static class WorldTests {
     tests.Add("world", "A shot needs a loaded gun and rocks the tank", Shot);
     tests.Add("world", "A vehicle on its roof can be put back", Righted);
     tests.Add("world", "A captured state can be put back", Snapshot);
+    tests.Add("world", "Exhaust and dust come and go", Smokes);
+    tests.Add("world", "Smoke of twenty vehicles costs little", SmokeCost);
   }
 
   private static StaticBody3D Floor(Surface? surface = null) {
@@ -42,6 +44,69 @@ public static class WorldTests {
     vehicle.Position = Vector3.Up * height;
     _tests.AddChild(vehicle);
     return vehicle;
+  }
+
+  private static async Task Smokes() {
+    Floor(Surface.Dirt);
+    var camera = new Camera3D { Position = new Vector3(0f, 4f, 12f) };
+    _tests.AddChild(camera);
+    camera.MakeCurrent();
+    foreach (var blueprint in Garage.All) {
+      var vehicle = Spawn(blueprint);
+      var effects = vehicle.Model!.Effects!;
+      await _tests.Ticks(60);
+      Check(effects.Count == 0, $"{blueprint.Name} smokes with nobody in it: {effects.Count}");
+      vehicle.Crew.TrySit(1, 0);
+      await _tests.Ticks(60);
+      var idle = effects.Count;
+      Check(idle > 0, $"{blueprint.Name} has no exhaust");
+      vehicle.Input = new VehicleInput(1f, 0f);
+      var load = 0f;
+      for (var t = 0; t < 150; t++) {
+        await _tests.Ticks(1);
+        load = MathF.Max(load, vehicle.Sim.Load);
+      }
+      Check(effects.Count > idle * 2, $"{blueprint.Name} throws up nothing: {idle}, then {effects.Count}");
+      Check(load > 0.5f, $"{blueprint.Name} works at {load}");
+
+      // The same for one that is only shown.
+      vehicle.DisplayOnly = true;
+      Check(vehicle.GroundUnder(0) is { } ground && ground.Surface == Surface.Dirt, $"{blueprint.Name} does not know its ground");
+      vehicle.DisplayOnly = false;
+      vehicle.Crew.Leave(1);
+      vehicle.Place(new Transform3D(Basis.Identity, Vector3.Up * 0.3f));
+      await _tests.Ticks(400);
+      Check(effects.Count == 0, $"{effects.Count} puffs of {blueprint.Name} never go");
+      vehicle.Free();
+    }
+    var bare = Vehicle.Create(Garage.Tank.Build(), effects: false);
+    Check(bare.Model!.Effects is null, "made without effects, it has some");
+    bare.Free();
+  }
+
+  private static async Task SmokeCost() {
+    Floor(Surface.Sand);
+    var camera = new Camera3D { Position = new Vector3(0f, 30f, 60f) };
+    _tests.AddChild(camera);
+    camera.MakeCurrent();
+    var all = new Vehicle[20];
+    for (var i = 0; i < all.Length; i++) {
+      all[i] = Spawn(i % 2 == 0 ? Garage.Tank : Garage.Truck);
+      all[i].Place(new Transform3D(Basis.Identity, new Vector3((i - 10) * 8f, 0.3f, 0f)));
+      all[i].Crew.TrySit(i, 0);
+      all[i].Input = new VehicleInput(1f, 0f);
+      all[i].Model!.Effects!.Damage = 0.5f;
+    }
+    await _tests.Ticks(240);
+    var puffs = all.Sum(v => v.Model!.Effects!.Count);
+    var clock = System.Diagnostics.Stopwatch.StartNew();
+    for (var i = 0; i < 100; i++) {
+      foreach (var vehicle in all) { vehicle.Model!.Effects!._Process(1.0 / 60.0); }
+    }
+    var each = clock.Elapsed.TotalMilliseconds / 100.0;
+    GD.Print($"      {puffs} puffs of 20 vehicles: {each:0.00} ms a frame");
+    Check(puffs > 500, $"only {puffs} puffs");
+    Check(each < 4.0, $"{each} ms a frame");
   }
 
   private static async Task Edge(Blueprint blueprint) {
