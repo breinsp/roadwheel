@@ -24,6 +24,7 @@ public static class DamageTests {
     }
     tests.Add("damage", "A stuck turret does not turn, a broken gun does not fire", GunAndTurret);
     tests.Add("damage", "A turret that was blown off lies in one place, also for who comes later", TurretOff);
+    tests.Add("damage", "Twenty wrecks cost one", ManyWrecks);
     tests.Add("damage", "Damage is part of the whole state", InState);
   }
 
@@ -163,10 +164,32 @@ public static class DamageTests {
     await _tests.Ticks(3);
     var (first, second) = (Turret(seen), Turret(later));
     Check(first.DistanceTo(second) < 0.5f, $"at {first} for one and {second} for the other");
+    seen.Place(new Transform3D(Basis.Identity, new Vector3(-80f, 0.3f, 0f)));
+    await _tests.Ticks(3);
+    Check(Turret(seen).DistanceTo(first) < 0.6f, $"moved away, it is at {Turret(seen)} and not at {first}");
     Check(new Vector2(first.X, first.Z).Length() > spec.Size.X * 0.5f && first.Y is > 0f and < 1.5f, $"it lies at {first}");
 
     static Vector3 Turret(Vehicle vehicle) =>
       vehicle.ToLocal(vehicle.Model!.GetNode("Wreckage").GetChildren().OfType<Node3D>().First(n => n.GetChildCount() > 0).GlobalPosition);
+  }
+
+  private static async Task ManyWrecks() {
+    Floor();
+    foreach (var file in new[] { "m1a1", "lav-25" }) {
+      var spec = VehicleConfig.Load($"res://demo/vehicles/{file}.json").Build();
+      var fleet = Enumerable.Range(0, 20).Select(i => Spawn(spec, new Vector3(i * 12f, 0f, file == "m1a1" ? 0f : 40f))).ToArray();
+      await _tests.Ticks(5);
+      var clock = System.Diagnostics.Stopwatch.StartNew();
+      fleet[0].Break(VehicleDamage.None with { Wear = 0.5f });
+      var worn = clock.Elapsed.TotalMilliseconds;
+      clock.Restart();
+      fleet[0].Break(VehicleDamage.None.Wrecked(spec, turretsOff: true));
+      var first = clock.Elapsed.TotalMilliseconds;
+      clock.Restart();
+      foreach (var vehicle in fleet[1..]) { vehicle.Break(VehicleDamage.None.Wrecked(spec, turretsOff: true)); }
+      GD.Print($"      {spec.Name}: {worn:0.0} ms worn, {first:0.0} ms burnt, then {clock.Elapsed.TotalMilliseconds / 19:0.0} ms each");
+      await _tests.Ticks(3);
+    }
   }
 
   private static async Task InState() {

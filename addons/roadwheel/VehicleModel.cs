@@ -120,6 +120,15 @@ public partial class VehicleModel : Node3D {
     Refresh(0f);
   }
 
+  /// <summary>It was put somewhere else: what came off lies around it there.</summary>
+  internal void Moved() {
+    if (_wreckage is null) { return; }
+    _wreckage.Clear();
+    for (var t = 0; t < _turrets.Length; t++) {
+      if ((_vehicle.Damage.Lost & (1 << t)) != 0) { BlowOff(t, StepOf(_vehicle.Damage), sudden: false); }
+    }
+  }
+
   /// <summary>What comes off between two steps of wear flies away.</summary>
   private void Shed(IReadOnlyList<PartSpec> parts, int from, int to, Transform3D space) {
     var random = new Random(to);

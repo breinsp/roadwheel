@@ -196,7 +196,10 @@ public partial class Vehicle : RigidBody3D {
     if (!Timeline.Advance(delta, pose)) { return; }
     GlobalTransform = pose.Transform;
     var far = 2f + (2f * pose.Velocity.Length() * (float)delta);
-    if (from.DistanceSquaredTo(pose.Position) > far * far) { ResetPhysicsInterpolation(); }
+    if (from.DistanceSquaredTo(pose.Position) > far * far) {
+      ResetPhysicsInterpolation();
+      _model?.Moved();
+    }
     Sim.Show(pose);
     for (var i = 0; i < Turrets.Length; i++) {
       (Turrets[i].Yaw, Turrets[i].Pitch) = (pose.Turrets[i].X, pose.Turrets[i].Y);
@@ -386,6 +389,7 @@ public partial class Vehicle : RigidBody3D {
     _still = 0f;
     if (_displayOnly) { ReadPose(_shown!); }
     if (IsInsideTree()) { ResetPhysicsInterpolation(); }
+    _model?.Moved();
   }
 
   /// <summary>Everything, to go on from here later or elsewhere.</summary>
