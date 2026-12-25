@@ -160,13 +160,15 @@ public enum SeatPose { Sitting, Standing, Inside }
 public sealed record SeatSpec {
   public required string Name { get; init; }
   public required SeatRole Role { get; init; }
-  /// <summary>Where the occupant's eyes are. In the turret's space if <see cref="Turret"/> is set.</summary>
+  /// <summary>Where the occupant's eyes are. In the turret's space if <see cref="Turret"/> is set and not <see cref="OnHull"/>.</summary>
   public required Vector3 Eye { get; init; }
   /// <summary>Where one gets in and out, in the vehicle's space.</summary>
   public required Vector3 Door { get; init; }
   /// <summary>The turret that this seat aims, or that carries it, or -1.</summary>
   public int Turret { get; init; } = -1;
   public bool Aims { get; init; }
+  /// <summary>Aims its gun from the hull, and does not turn with it: <see cref="Eye"/> is in the vehicle's space.</summary>
+  public bool OnHull { get; init; }
   /// <summary>For whoever draws the people. The vehicle itself has no use for it, nor for what follows.</summary>
   public SeatPose Pose { get; init; }
   /// <summary>Which way the seat looks, degrees to the left of ahead: 90 for a bench on the right, 180 for backwards.</summary>
@@ -185,6 +187,12 @@ public sealed record TurretSpec {
   /// that one fires it with their other trigger. <see cref="Pivot"/> is then from where that gun tilts.
   /// </summary>
   public bool Coaxial { get; init; }
+  /// <summary>The gun whose gunner fires this one with their other trigger, or -1. For a <see cref="Coaxial"/> one that is what carries it.</summary>
+  public int SecondOf { get; init; } = -1;
+  /// <summary>Tubes that neither turn nor tilt: whoever steers the vehicle aims them.</summary>
+  public bool Fixed => !Coaxial && YawLimit <= 0f && MinPitch >= MaxPitch;
+  /// <summary>Two of them this far apart, m, that fire in turn: the right one first.</summary>
+  public float Apart { get; init; }
   /// <summary>Where the turret turns, in the space of what carries it.</summary>
   public required Vector3 Pivot { get; init; }
   /// <summary>Where the gun tilts, in the turret's space.</summary>

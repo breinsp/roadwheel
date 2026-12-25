@@ -100,12 +100,20 @@ public readonly record struct VehicleDamage {
         continue;
       }
       var gun = local - turret.Trunnion;
+      if (turret.Fixed) {
+        // The tubes on either side.
+        var aside = MathF.Abs(gun.X) - (turret.Apart / 2f);
+        if (MathF.Abs(aside) < turret.BarrelRadius + 0.3f && MathF.Abs(gun.Y) < 0.4f && MathF.Abs(gun.Z) < turret.BarrelLength + 0.2f) { return (VehiclePart.Gun, t); }
+        continue;
+      }
+      // One that hangs under the hull is upside down.
+      var up = turret.Trunnion.Y < 0f ? -local.Y : local.Y;
       // Not only the thin barrel: also where it goes into the turret.
-      if (gun.Z < 0f && gun.Z > -turret.BarrelLength - 0.3f && MathF.Abs(gun.X) < turret.BarrelRadius + 0.3f && MathF.Abs(gun.Y) < 0.9f && local.Y > 0.05f) {
+      if (gun.Z < 0f && gun.Z > -turret.BarrelLength - 0.3f && MathF.Abs(gun.X) < turret.BarrelRadius + 0.3f && MathF.Abs(gun.Y) < 0.9f && up > 0.05f) {
         return (VehiclePart.Gun, t);
       }
       var reach = MathF.Abs(turret.Trunnion.Z) + 0.8f;
-      if (local.Y > 0.05f && new Vector2(local.X, local.Z).Length() < reach) { return (VehiclePart.Turret, t); }
+      if (up > 0.05f && new Vector2(local.X, local.Z).Length() < reach) { return (VehiclePart.Turret, t); }
     }
     var (nearest, best) = (-1, float.MaxValue);
     for (var i = 0; i < spec.Wheels.Count; i++) {

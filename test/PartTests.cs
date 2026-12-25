@@ -12,6 +12,7 @@ public static class PartTests {
     tests.Add("parts", "Crew: two people never share a seat", NoSharing);
     tests.Add("parts", "Every preset has a driver, and seats for its passengers", Presets);
     tests.Add("parts", "Turret turns the short way at its rate, within its limits", TurretTurns);
+    tests.Add("parts", "Launchers that do not turn: aimed by the pilot, or by the gunner's other trigger", Launchers);
     tests.Add("parts", "Belt goes round all wheels and is even", Belt);
     tests.Add("parts", "Road is even, smooth and goes through its points", Path);
     tests.Add("parts", "Road leans into its bends", Bank);
@@ -62,6 +63,29 @@ public static class PartTests {
     Check(MathF.Abs(Mathf.Wrap(turret.Yaw - Mathf.DegToRad(-170f), -MathF.PI, MathF.PI)) < 1e-3f, $"ends at {Mathf.RadToDeg(turret.Yaw)}°");
     Check(MathF.Abs(turret.Pitch - spec.MaxPitch) < 1e-4f, $"pitch {Mathf.RadToDeg(turret.Pitch)}°");
     Check(turret.TryFire() && !turret.TryFire(), "fires once per reload");
+  }
+
+  private static void Launchers() {
+    var spec = VehicleConfig.Load("res://demo/vehicles/ah-64.json").Build();
+    Check(spec.Turrets.Select(t => t.Fixed).SequenceEqual([false, true, true]), "only the gun under the nose turns");
+    var vehicle = Vehicle.Create(spec);
+    try {
+      vehicle.Crew.TrySit(1, 0);
+      vehicle.Crew.TrySit(2, 1);
+      Check(vehicle.GunnerOf(0) == 2 && vehicle.GunnerOf(1) == 1 && vehicle.GunnerOf(2) == 2, "who fires what");
+      Check(vehicle.BesideGun(0) == 2 && vehicle.BesideGun(1) == -1, "what the other trigger is for");
+      vehicle.Turrets[0].Yaw = 1f;
+      Check(vehicle.SeatTransform(1).IsEqualApprox(new Transform3D(Basis.Identity, spec.Seats[1].Eye)), "the gunner turns with the gun");
+      Check(VehicleDamage.PartAt(spec, new(2.2f, 1f, -2.4f)) == (VehiclePart.Gun, 1) && VehicleDamage.PartAt(spec, new(-2.2f, 1f, -2.4f)) == (VehiclePart.Gun, 1), "a hit on the rockets");
+      Check(VehicleDamage.PartAt(spec, new(1.4f, 1f, -2.3f)) == (VehiclePart.Gun, 2), "a hit on the missiles");
+      Check(VehicleDamage.PartAt(spec, new(0.5f, 1.4f, -4.7f)).Part == VehiclePart.Hull, "a hit above the gun");
+    }
+    finally { vehicle.Free(); }
+    try {
+      (Garage.Pickup with { Guns = [new GunPlacement { SecondOf = 3 }] }).Build();
+      Check(false, "it is the second of nothing");
+    }
+    catch (ArgumentException) { }
   }
 
   private static void Belt() {

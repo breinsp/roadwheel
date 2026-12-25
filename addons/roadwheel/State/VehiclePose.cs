@@ -41,7 +41,7 @@ public sealed class VehiclePose {
     Hubs = new float[spec.Wheels.Count];
     Speeds = new float[spec.Tracks.Count + free + (spec.Rotor is null ? 0 : 1)];
     Turrets = new Vector2[spec.Turrets.Count];
-    foreach (var turret in spec.Turrets) { _turning += turret.Coaxial ? 0 : 1; }
+    foreach (var turret in spec.Turrets) { _turning += turret.Coaxial || turret.Fixed ? 0 : 1; }
   }
 
   /// <summary>The same for every pose of a vehicle.</summary>
@@ -116,7 +116,7 @@ public sealed class VehiclePose {
       at += 2;
     }
     for (var i = 0; i < Turrets.Length; i++) {
-      if (Spec.Turrets[i].Coaxial) { continue; }
+      if (Spec.Turrets[i].Coaxial || Spec.Turrets[i].Fixed) { continue; }
       BinaryPrimitives.WriteInt16LittleEndian(to[at..], Angle.Pack(Turrets[i].X));
       BinaryPrimitives.WriteInt16LittleEndian(to[(at + 2)..], Angle.Pack(Turrets[i].Y));
       at += 4;
@@ -145,7 +145,7 @@ public sealed class VehiclePose {
     for (var i = 0; i < Speeds.Length; i++) { Speeds[i] = (float)BinaryPrimitives.ReadHalfLittleEndian(wheels[(i * 2)..]); }
     var turrets = wheels[(Speeds.Length * 2)..];
     for (var (i, at) = (0, 0); i < Turrets.Length; i++) {
-      if (Spec.Turrets[i].Coaxial) { continue; }
+      if (Spec.Turrets[i].Coaxial || Spec.Turrets[i].Fixed) { continue; }
       Turrets[i] = new Vector2(
         Angle.Unpack(BinaryPrimitives.ReadInt16LittleEndian(turrets[at..])),
         Angle.Unpack(BinaryPrimitives.ReadInt16LittleEndian(turrets[(at + 2)..])));

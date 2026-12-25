@@ -89,6 +89,12 @@ public sealed record GunPlacement {
   public float Caliber { get; init; } = 7.62f;
   /// <summary>Beside the main gun, and pointing where that points: the gunner's second trigger.</summary>
   public bool Coaxial { get; init; }
+  /// <summary>The gun whose gunner fires this one with their other trigger, wherever it is.</summary>
+  public int? SecondOf { get; init; }
+  /// <summary>Two of them this far apart that fire in turn, m.</summary>
+  public float Apart { get; init; }
+  /// <summary>Push of one shot, N·s. A rocket has next to none.</summary>
+  public float? Recoil { get; init; }
   /// <summary>On the hull, although there is a turret.</summary>
   public bool OnHull { get; init; }
   /// <summary>
@@ -106,7 +112,7 @@ public sealed record GunPlacement {
   public Vector2 Rate { get; init; } = new(120f, 90f);
   /// <summary>Lowest and highest angle, degrees.</summary>
   public Vector2 Pitch { get; init; } = new(-10f, 50f);
-  /// <summary>Degrees to either side; 180 is all the way round.</summary>
+  /// <summary>Degrees to either side; 180 is all the way round, and 0 with a single <see cref="Pitch"/> is fixed.</summary>
   public float Arc { get; init; } = 180f;
   /// <summary>What turns with it, from where it turns.</summary>
   public IReadOnlyList<PartSpec>? Parts { get; init; }
@@ -238,7 +244,7 @@ public sealed record Blueprint {
     AddGuns(body.Turrets);
     foreach (var seat in Seats ?? body.Seats) {
       Need(seat.Turret < body.Turrets.Count, $"the seat \"{seat.Name}\" is in turret {seat.Turret}, which is not there.");
-      Need(!seat.Aims || (seat.Turret >= 0 && !body.Turrets[seat.Turret].Coaxial), $"the seat \"{seat.Name}\" cannot aim that gun.");
+      Need(!seat.Aims || (seat.Turret >= 0 && body.Turrets[seat.Turret].SecondOf < 0), $"the seat \"{seat.Name}\" cannot aim that gun.");
     }
     return new VehicleSpec {
       Name = Name,
@@ -303,10 +309,12 @@ public sealed record Blueprint {
         BarrelLength = gun.BarrelLength ?? (gun.Coaxial ? 0f : Math.Clamp(caliber * 80f, 0.5f, 3f)), BarrelRadius = caliber * 1.5f,
         YawRate = Mathf.DegToRad(gun.Rate.X), PitchRate = Mathf.DegToRad(gun.Rate.Y),
         MinPitch = Mathf.DegToRad(gun.Pitch.X), MaxPitch = Mathf.DegToRad(gun.Pitch.Y), YawLimit = Mathf.DegToRad(gun.Arc),
-        Recoil = Recoil(caliber), ReloadTime = gun.Reload ?? (caliber < 0.01f ? 0.08f : 0.12f),
+        SecondOf = gun.Coaxial ? main : gun.SecondOf ?? -1, Apart = gun.Apart,
+        Recoil = gun.Recoil ?? Recoil(caliber), ReloadTime = gun.Reload ?? (caliber < 0.01f ? 0.08f : 0.12f),
         Parts = gun.Parts ?? [], GunParts = gun.GunParts ?? [],
       });
     }
+    Need(turrets.TrueForAll(t => t.SecondOf < turrets.Count && (t.SecondOf < 0 || t.SecondOf != turrets.IndexOf(t))), "a gun is the second of one that is not there.");
     Need(turrets.Count <= 4, "it can have four guns at most, those beside others included.");
   }
 

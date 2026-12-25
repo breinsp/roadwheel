@@ -32,6 +32,7 @@ public static class FlightTests {
     tests.Add("flight", "In the physics engine a pilot takes off, flies and lands, and it falls asleep", InWorld);
     tests.Add("flight", "A captured flight goes on the same", GoesOn);
     tests.Add("flight", "A state from before there were rotors can still be read", OldState);
+    tests.Add("flight", "Rockets leave from both sides in turn, along the nose, and do not push", Rockets);
     tests.Add("flight", "A pilot runs ahead and is put right", Predicted);
   }
 
@@ -284,6 +285,30 @@ public static class FlightTests {
     await _tests.Ticks(5 * 60);
     var off = first.GlobalPosition.DistanceTo(second.GlobalPosition);
     Check(off < 0.5f && second.GlobalPosition.Y > 10f, $"{off} m apart after 5 s, at {second.GlobalPosition}");
+  }
+
+  private static async Task Rockets() {
+    var vehicle = Vehicle.Create(VehicleConfig.Load("res://demo/vehicles/ah-64.json").Build());
+    World().AddChild(vehicle);
+    vehicle.GravityScale = 0f;
+    vehicle.Crew.TrySit(1, 0);
+    await _tests.Ticks(2);
+    var sides = new System.Collections.Generic.List<float>();
+    vehicle.Fired += (_, muzzle) => {
+      var local = vehicle.GlobalTransform.AffineInverse() * muzzle;
+      Check(local.Basis.IsEqualApprox(Basis.Identity), "not along the nose");
+      sides.Add(MathF.Round(local.Origin.X, 2));
+    };
+    var before = vehicle.LinearVelocity;
+    for (var i = 0; i < 3; i++) {
+      vehicle.Turrets[1].Reload = 0f;
+      // Wherever the pilot looks.
+      vehicle.Operate(1, new GunInput(Vector3.Right, Fire: true));
+    }
+    Check(sides.SequenceEqual([2.25f, -2.25f, 2.25f]), string.Join(' ', sides));
+    Check(vehicle.LinearVelocity.IsEqualApprox(before), $"pushed by {vehicle.LinearVelocity - before}");
+    await _tests.Ticks(2);
+    Check(vehicle.Turrets[1].Yaw == 0f, "it turned");
   }
 
   private static void OldState() {

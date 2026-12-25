@@ -147,6 +147,7 @@ With `"turn": [0, 0, 90]` an `outline` becomes a side view: its first number is 
 | `facing` | degrees to the left of ahead: 90 for a bench on the right, 180 for backwards |
 | `floor` | m that the feet are below the eyes, 1.05 if not given |
 | `hands` | the middle of the wheel, or of the grips of a gun |
+| `onHull` | true for one who aims a gun from the hull, and does not turn with it. `eye` and `hands` are then from the vehicle |
 
 `eye` and `hands` are relative to the turret's `turretAt` for a seat in the turret, or to the `place` of another gun. The last four are for a game that
 shows who sits there; the addon draws nobody.
@@ -175,13 +176,17 @@ They have the numbers 1, 2 and so on, or start at 0 on a vehicle without a turre
 | `caliber` | mm; how hard it kicks, and what is not given below, follows from it |
 | `coaxial` | beside the main gun, and points where that points. Whoever aims that one has a second trigger for it |
 | `onHull` | on the hull, although there is a turret |
+| `secondOf` | the number of another gun: whoever aims that one has a second trigger for this one, wherever it is |
+| `apart` | there are two of them, this far apart (m), that fire in turn |
+| `recoil` | push of a shot, N·s: 0 for rockets |
 | `place` | where it turns, from `turretAt`, or from the vehicle for one on the hull. For a coaxial one its muzzle, from where the main gun tilts |
 | `gun` | where it tilts, from `place` |
 | `barrelLength` | from there to the muzzle, m |
 | `reload` | seconds between shots |
 | `rate`, `pitch` | `[to the side, up]` in degrees per second; `[lowest, highest]` in degrees |
-| `arc` | how far it turns to either side, degrees; 180 is all the way round |
+| `arc` | how far it turns to either side, degrees; 180 is all the way round. 0, with twice the same `pitch`, is fixed: whoever steers aims it |
 | `parts`, `gunParts` | what turns, and what tilts with it |
 
 A seat with its number as `turret` and `"aims": true` aims it. [m1a1.json](../demo/vehicles/m1a1.json) has one beside the cannon, one for the
-commander and one for the loader.
+commander and one for the loader. [ah-64.json](../demo/vehicles/ah-64.json) has one under the nose, rockets for the pilot and missiles for the
+gunner's second trigger.

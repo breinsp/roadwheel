@@ -229,7 +229,7 @@ public partial class Vehicle : RigidBody3D {
     for (var i = 0; i < Turrets.Length; i++) {
       var on = spec[i].On;
       Turrets[i].Step(
-        Aims[i] is not { } aim || spec[i].Coaxial ? null
+        Aims[i] is not { } aim || spec[i].Coaxial || spec[i].Fixed ? null
         : on < 0 ? GlobalBasis.Transposed() * aim : (GlobalBasis * TurretFrame(on).Basis).Transposed() * aim, dt);
     }
     if (Sleeping) {
@@ -367,7 +367,7 @@ public partial class Vehicle : RigidBody3D {
   /// <summary>Where the eyes in a seat are, in the world, turned with the turret if it is in one.</summary>
   public Transform3D SeatTransform(int seat) {
     var spec = Spec.Seats[seat];
-    var local = spec.Turret >= 0
+    var local = spec.Turret >= 0 && !spec.OnHull
       ? TurretFrame(spec.Turret)
       : Transform3D.Identity;
     var body = IsInsideTree() ? GetGlobalTransformInterpolated() : Transform;
@@ -389,12 +389,12 @@ public partial class Vehicle : RigidBody3D {
 
   /// <summary>End of a barrel in the world, -Z along the shot.</summary>
   public Transform3D MuzzleTransform(int turret) =>
-    GlobalTransform * GunFrame(turret) * new Transform3D(Basis.Identity, Vector3.Forward * Spec.Turrets[turret].BarrelLength);
+    GlobalTransform * GunFrame(turret) * new Transform3D(Basis.Identity, new Vector3(Spec.Turrets[turret].Apart * (Turrets[turret].Left ? -0.5f : 0.5f), 0f, -Spec.Turrets[turret].BarrelLength));
 
-  /// <summary>The barrel beside the gun of a turret, or -1.</summary>
+  /// <summary>What whoever aims a turret fires with their other trigger, such as the barrel beside its gun; or -1.</summary>
   public int BesideGun(int turret) {
-    for (var i = turret + 1; i < Spec.Turrets.Count; i++) {
-      if (Spec.Turrets[i].Coaxial && Spec.Turrets[i].On == turret) { return i; }
+    for (var i = 0; i < Spec.Turrets.Count; i++) {
+      if (Spec.Turrets[i].SecondOf == turret) { return i; }
     }
     return -1;
   }
@@ -406,9 +406,9 @@ public partial class Vehicle : RigidBody3D {
     return (input.Second && BesideGun(turret) is >= 0 and var beside && TryFire(beside)) || fired;
   }
 
-  /// <summary>Whoever aims a turret, or the gun it is beside; <see cref="Crew.Nobody"/> if nobody does.</summary>
+  /// <summary>Whoever aims a turret, or the gun it is the second of; <see cref="Crew.Nobody"/> if nobody does.</summary>
   public long GunnerOf(int turret) {
-    if (Spec.Turrets[turret].Coaxial) { turret = Spec.Turrets[turret].On; }
+    if (Spec.Turrets[turret].SecondOf is >= 0 and var first) { turret = first; }
     for (var seat = 0; seat < Spec.Seats.Count; seat++) {
       if (Spec.Seats[seat].Aims && Spec.Seats[seat].Turret == turret) { return Crew[seat]; }
     }
@@ -429,6 +429,7 @@ public partial class Vehicle : RigidBody3D {
   public void Fire(int turret) {
     Turrets[turret].Reload = Spec.Turrets[turret].ReloadTime;
     var muzzle = MuzzleTransform(turret);
+    Turrets[turret].Left = !Turrets[turret].Left;
     if (_displayOnly) {
       Fired?.Invoke(turret, muzzle);
       return;

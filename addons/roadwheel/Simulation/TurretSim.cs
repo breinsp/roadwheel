@@ -14,6 +14,9 @@ public sealed class TurretSim {
   /// <summary>Seconds until it can fire again.</summary>
   public float Reload { get; set; }
 
+  /// <summary>The left one of two is next. See <see cref="TurretSpec.Apart"/>.</summary>
+  public bool Left { get; internal set; }
+
   /// <summary>Neither turns nor tilts.</summary>
   public bool Stuck { get; internal set; }
   /// <summary>Does not fire.</summary>
