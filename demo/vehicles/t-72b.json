@@ -32,9 +32,9 @@
     { "center": [1.4, 1.23, -1.05], "size": [0.6, 0.25, 1.24], "top": [0.94, 0.98], "mirror": true, "solid": true },
     { "center": [-1.71, 1.2, 1.75], "size": [0.2, 0.2, 0.5], "color": "#2a2a26" },
     // Skirts of rubber, bricks on the front half of them.
-    { "center": [1.765, 0.92, -2.3], "size": [0.035, 0.42, 1.5], "color": "#2b2d25", "mirror": true, "repeat": 4, "step": [0, 0, 1.53], "loose": true },
-    { "center": [1.8, 1.0, -2.75], "size": [0.07, 0.24, 0.3], "mirror": true, "repeat": 7, "step": [0, 0, 0.36], "shade": 0.96, "loose": true },
-    { "center": [1.8, 0.74, -2.75], "size": [0.07, 0.24, 0.3], "mirror": true, "repeat": 7, "step": [0, 0, 0.36], "shade": 0.9, "loose": true },
+    { "center": [1.765, 0.95, -2.3], "size": [0.035, 0.36, 1.5], "color": "#2b2d25", "mirror": true, "repeat": 4, "step": [0, 0, 1.53], "loose": true },
+    { "center": [1.8, 1.08, -2.75], "size": [0.07, 0.2, 0.3], "mirror": true, "repeat": 7, "step": [0, 0, 0.36], "shade": 0.96, "loose": true },
+    { "center": [1.8, 0.86, -2.75], "size": [0.07, 0.2, 0.3], "mirror": true, "repeat": 7, "step": [0, 0, 0.36], "shade": 0.9, "loose": true },
     // Bricks of reactive armor on the bow, three rows.
     { "center": [0.15, 1.04, -3.24], "size": [0.26, 0.07, 0.3], "turn": [-20.7, 0, 0], "mirror": true, "repeat": 4, "step": [0.29, 0, 0], "shade": 0.96, "loose": true },
     { "center": [0.15, 1.165, -2.91], "size": [0.26, 0.07, 0.3], "turn": [-20.7, 0, 0], "mirror": true, "repeat": 4, "step": [0.29, 0, 0], "loose": true },
@@ -65,15 +65,15 @@
     "reload": 7, "rate": [24, 14], "pitch": [-6, 14],
     "parts": [
       { "center": [0, 0.02, 0.05], "size": [2.3, 0.08, 2.3], "round": 16, "shade": 0.5 },
-      // Low and round, thickest beside the gun.
+      // Low and round, thickest beside the gun, with a roof that rises to the hatches.
       { "center": [0, 0.33, 0], "size": [0, 0.56, 0], "top": [0.84, 0.84], "lean": 0.06, "solid": true,
         "outline": [[-0.4, -1.42], [0.4, -1.42], [1.05, -1.1], [1.36, -0.5], [1.36, 0.25], [1.05, 0.9], [0.5, 1.24], [-0.5, 1.24], [-1.05, 0.9], [-1.36, 0.25], [-1.36, -0.5], [-1.05, -1.1]] },
-      { "center": [0, 0.7, 0.06], "size": [0, 0.18, 0], "top": [0.72, 0.72], "lean": 0.05, "solid": true,
+      { "center": [0, 0.7, 0.06], "size": [0, 0.18, 0], "top": [0.72, 0.58], "lean": 0.24, "solid": true,
         "outline": [[-0.34, -1.19], [0.34, -1.19], [0.88, -0.92], [1.14, -0.42], [1.14, 0.21], [0.88, 0.76], [0.42, 1.04], [-0.42, 1.04], [-0.88, 0.76], [-1.14, 0.21], [-1.14, -0.42], [-0.88, -0.92]] },
       // Bricks in a wedge on the cheeks, and on the roof before the hatches.
       { "center": [0.5, 0.22, -1.5], "size": [0.27, 0.22, 0.2], "turn": [0, -38, 0], "mirror": true, "repeat": 4, "step": [0.23, 0, 0.19], "shade": 0.96, "loose": true },
       { "center": [0.5, 0.47, -1.46], "size": [0.27, 0.22, 0.2], "turn": [-14, -38, 0], "mirror": true, "repeat": 4, "step": [0.23, 0, 0.19], "loose": true },
-      { "center": [0.32, 0.74, -0.98], "size": [0.26, 0.06, 0.26], "turn": [-14, 0, 0], "mirror": true, "repeat": 3, "step": [0.27, -0.01, 0.13], "shade": 0.96, "loose": true },
+      { "center": [0.32, 0.72, -0.86], "size": [0.26, 0.06, 0.26], "turn": [-14, 0, 0], "mirror": true, "repeat": 3, "step": [0.27, -0.01, 0.13], "shade": 0.96, "loose": true },
       // The searchlight beside the gun.
       { "center": [0.62, 0.55, -1.82], "size": [0.38, 0.2, 0.38], "round": 12, "turn": [90, 0, 0], "shade": 0.8, "loose": true },
       { "center": [0.62, 0.55, -1.93], "size": [0.32, 0.02, 0.32], "round": 12, "turn": [90, 0, 0], "color": "#2a1216", "roughness": 0.1, "loose": true },

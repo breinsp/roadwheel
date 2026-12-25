@@ -1,121 +1,143 @@
 {
-  // Hull 7.92 m, 9.83 m with the gun forward, 3.66 m wide, 2.44 m to the turret's roof, 63 t, gas turbine of 1500 hp.
+  // Hull 7.92 m, 9.83 m with the gun forward, 3.66 m wide, 2.38 m to the turret's roof, 63 t, gas turbine of 1500 hp.
   "style": "tank", "engine": "turbine",
   "name": "M1A1 Abrams",
-  "length": 7.92, "width": 3.66, "height": 2.44, "clearance": 0.48,
+  "length": 7.92, "width": 3.66, "height": 2.38, "clearance": 0.48,
   "mass": 61300, "powerKw": 1120, "topSpeed": 18.6, "redlineRpm": 3000, "gears": 4,
   "gunCaliber": 120, "turretAt": [0, 1.5, -0.15],
   "paint": "#5b6044", "rims": "#4a4e38",
   "sag": 0.13, "travel": 0.42, "damping": 0.5,
   "wheels": [
-    { "x": 1.42, "z": -2.28, "radius": 0.37, "width": 0.63, "track": true },
-    { "x": 1.42, "z": -1.51, "radius": 0.37, "width": 0.63, "track": true },
-    { "x": 1.42, "z": -0.74, "radius": 0.37, "width": 0.63, "track": true },
-    { "x": 1.42, "z": 0.03, "radius": 0.37, "width": 0.63, "track": true },
-    { "x": 1.42, "z": 0.80, "radius": 0.37, "width": 0.63, "track": true },
-    { "x": 1.42, "z": 1.57, "radius": 0.37, "width": 0.63, "track": true },
-    { "x": 1.42, "z": 2.34, "radius": 0.37, "width": 0.63, "track": true }
+    { "x": 1.42, "z": -2.28, "radius": 0.39, "width": 0.63, "track": true },
+    { "x": 1.42, "z": -1.38, "radius": 0.39, "width": 0.63, "track": true },
+    { "x": 1.42, "z": -0.63, "radius": 0.39, "width": 0.63, "track": true },
+    { "x": 1.42, "z": 0.11, "radius": 0.39, "width": 0.63, "track": true },
+    { "x": 1.42, "z": 0.85, "radius": 0.39, "width": 0.63, "track": true },
+    { "x": 1.42, "z": 1.58, "radius": 0.39, "width": 0.63, "track": true },
+    { "x": 1.42, "z": 2.32, "radius": 0.39, "width": 0.63, "track": true }
   ],
-  "track": { "idler": [-3.14, 0.70], "sprocket": [3.24, 0.74], "radius": 0.36 },
-  "exhausts": [{ "place": [0, 1.16, 4.0], "direction": [0, 0, 1], "radius": 0.2 }],
-  "engineAt": [0, 1.5, 2.6],
+  "track": { "idler": [-3.1, 0.76], "sprocket": [3.15, 0.8], "radius": 0.38 },
+  "exhausts": [{ "place": [0, 1.3, 4.0], "direction": [0, 0, 1], "radius": 0.2 }],
+  "engineAt": [0, 1.66, 2.8],
   "parts": [
     // Side views, turned by 90 degrees: the outline is [up, back] and "size" y the width.
     { "center": [0, 0.9, 0], "size": [0, 2.1, 0], "turn": [0, 0, 90], "shade": 0.75, "solid": true,
-      "outline": [[-0.42, -3.0], [0.15, -3.94], [0.3, -3.6], [0.3, 3.8], [-0.1, 3.8], [-0.42, 3.4]] },
-    { "center": [0, 1.3, 0], "size": [0, 2.24, 0], "turn": [0, 0, 90], "solid": true,
-      "outline": [[-0.25, -3.96], [-0.17, -3.93], [0.18, -1.95], [0.2, 3.72], [-0.15, 3.9], [-0.3, 3.8]] },
-    { "center": [0, 1.3, 0], "size": [0, 3.54, 0], "turn": [0, 0, 90], "solid": true,
-      "outline": [[-0.14, -3.45], [-0.1, -3.5], [0.15, -1.95], [0.17, 3.55], [-0.14, 3.7]] },
+      "outline": [[-0.42, -3.2], [0.27, -3.9], [0.4, -3.84], [0.4, 3.76], [-0.1, 3.76], [-0.42, 3.35]] },
+    { "center": [0, 1.35, 0], "size": [0, 2.24, 0], "turn": [0, 0, 90], "solid": true,
+      "outline": [[-0.2, -3.9], [-0.15, -3.93], [0.03, -3.62], [0.15, -1.6], [0.15, 3.76], [-0.35, 3.76]] },
+    { "center": [0, 1.35, 0], "size": [0, 3.54, 0], "turn": [0, 0, 90], "solid": true,
+      "outline": [[-0.13, -3.7], [0.02, -3.6], [0.15, -1.6], [0.15, 3.74], [-0.25, 3.74], [-0.25, -3.1]] },
+    // The deck over the engine is higher than the one under the turret.
+    { "center": [0, 1.58, 0], "size": [0, 3.5, 0], "turn": [0, 0, 90], "solid": true, "shade": 0.98,
+      "outline": [[-0.08, 1.15], [0.08, 2.15], [0.08, 3.74], [-0.08, 3.75]] },
     // Mudguards.
-    { "center": [1.45, 1.1, -3.62], "size": [0.64, 0.04, 0.42], "turn": [-32, 0, 0], "mirror": true, "loose": true },
+    { "center": [1.43, 1.3, -3.78], "size": [0.66, 0.04, 0.34], "turn": [-34, 0, 0], "mirror": true, "loose": true },
+    { "center": [1.43, 1.08, -3.88], "size": [0.66, 0.26, 0.03], "color": "#1e1e1e", "mirror": true, "loose": true },
     { "center": [1.45, 1.02, 3.76], "size": [0.6, 0.4, 0.03], "color": "#1e1e1e", "mirror": true, "loose": true },
-    // Skirts: armor in front, thinner plates behind, and a short one over the sprocket.
-    { "center": [1.785, 1.03, -2.86], "size": [0.09, 0.62, 0.93], "mirror": true, "repeat": 3, "step": [0, 0, 0.95], "loose": true },
-    { "center": [1.775, 1.03, -0.01], "size": [0.05, 0.62, 0.93], "mirror": true, "repeat": 3, "step": [0, 0, 0.95], "shade": 0.95, "loose": true },
-    { "center": [1.775, 1.2, 2.93], "size": [0.05, 0.28, 1.05], "mirror": true, "shade": 0.95, "loose": true },
-    { "center": [1.81, 1.27, -2.86], "size": [0.06, 0.07, 0.16], "mirror": true, "repeat": 6, "step": [0, 0, 0.95], "shade": 0.6 },
+    // Skirts: a long one in front, cut off along the track, shorter ones behind it, and a low one over the sprocket.
+    { "center": [1.79, 1.0, 0], "size": [0, 0.08, 0], "turn": [0, 0, 90], "mirror": true, "loose": true,
+      "outline": [[-0.31, -3.34], [0.2, -3.86], [0.32, -3.7], [0.32, -1.79], [-0.32, -1.79]] },
+    { "center": [1.79, 1.0, -1.325], "size": [0.08, 0.64, 0.87], "mirror": true, "loose": true },
+    { "center": [1.785, 1.0, -0.585], "size": [0.07, 0.64, 0.55], "mirror": true, "loose": true },
+    { "center": [1.785, 1.0, 0.03], "size": [0.07, 0.64, 0.62], "mirror": true, "loose": true },
+    { "center": [1.78, 1.0, 0.765], "size": [0.06, 0.64, 0.79], "mirror": true, "shade": 0.96, "loose": true },
+    { "center": [1.78, 1.0, 1.88], "size": [0.06, 0.64, 1.38], "mirror": true, "shade": 0.96, "loose": true },
+    { "center": [1.78, 1.18, 3.16], "size": [0.06, 0.28, 1.12], "mirror": true, "shade": 0.96, "loose": true },
+    { "center": [1.81, 1.23, -1.6], "size": [0.05, 0.05, 0.14], "mirror": true, "repeat": 5, "step": [0, 0, 0.78], "shade": 0.6 },
     // Driver.
-    { "center": [0, 1.46, -2.12], "size": [0.92, 0.09, 0.62], "turn": [-8, 0, 0], "top": [0.9, 0.85], "shade": 0.93 },
-    { "center": [0, 1.46, -2.47], "size": [0.24, 0.1, 0.07], "color": "#10181e", "roughness": 0.15 },
-    { "center": [0.33, 1.46, -2.41], "size": [0.24, 0.1, 0.07], "turn": [0, -28, 0], "color": "#10181e", "roughness": 0.15, "mirror": true },
+    { "center": [0, 1.48, -2.12], "size": [0.92, 0.09, 0.62], "turn": [-8, 0, 0], "top": [0.9, 0.85], "shade": 0.93 },
+    { "center": [0, 1.48, -2.47], "size": [0.24, 0.1, 0.07], "color": "#10181e", "roughness": 0.15 },
+    { "center": [0.33, 1.48, -2.41], "size": [0.24, 0.1, 0.07], "turn": [0, -28, 0], "color": "#10181e", "roughness": 0.15, "mirror": true },
     // Lamps with their guards, tow hooks.
-    { "center": [0.92, 1.29, -3.3], "size": [0.3, 0.14, 0.12], "shade": 0.7, "mirror": true },
-    { "center": [0.92, 1.29, -3.37], "size": [0.22, 0.09, 0.03], "color": "#f2ecc8", "roughness": 0.2, "mirror": true, "loose": true },
-    { "center": [0.92, 1.39, -3.34], "size": [0.38, 0.025, 0.2], "color": "#26271f", "mirror": true, "loose": true },
-    { "center": [0.72, 0.86, -3.66], "size": [0.1, 0.16, 0.2], "color": "#26271f", "mirror": true },
-    { "center": [0.95, 0.72, 3.88], "size": [0.1, 0.16, 0.18], "color": "#26271f", "mirror": true },
+    { "center": [0.88, 1.36, -3.72], "size": [0.4, 0.15, 0.14], "shade": 0.7, "mirror": true },
+    { "center": [0.92, 1.36, -3.8], "size": [0.24, 0.09, 0.03], "color": "#f2ecc8", "roughness": 0.2, "mirror": true, "loose": true },
+    { "center": [0.88, 1.46, -3.76], "size": [0.46, 0.025, 0.22], "color": "#26271f", "mirror": true, "loose": true },
+    { "center": [0.72, 0.86, -3.72], "size": [0.1, 0.16, 0.2], "color": "#26271f", "mirror": true },
+    { "center": [0.95, 0.9, 3.84], "size": [0.1, 0.16, 0.2], "color": "#26271f", "mirror": true },
     // Engine deck.
-    { "center": [0.56, 1.505, 2.45], "size": [1.04, 0.03, 1.5], "shade": 0.9, "mirror": true },
-    { "center": [0.56, 1.525, 1.95], "size": [0.86, 0.02, 0.05], "shade": 0.55, "mirror": true, "repeat": 9, "step": [0, 0, 0.13] },
-    { "center": [1.42, 1.475, 1.6], "size": [0.5, 0.03, 0.9], "shade": 0.9, "mirror": true, "repeat": 2, "step": [0, 0, 1.0] },
-    { "center": [1.42, 1.48, -1.0], "size": [0.4, 0.03, 0.4], "round": 10, "shade": 0.85, "mirror": true },
+    { "center": [0.56, 1.665, 2.92], "size": [1.04, 0.03, 1.5], "shade": 0.9, "mirror": true },
+    { "center": [0.56, 1.685, 2.4], "size": [0.86, 0.02, 0.05], "shade": 0.55, "mirror": true, "repeat": 9, "step": [0, 0, 0.13] },
+    { "center": [1.42, 1.665, 2.95], "size": [0.5, 0.03, 1.1], "shade": 0.9, "mirror": true },
+    { "center": [1.42, 1.685, 3.3], "size": [0.2, 0.05, 0.2], "round": 8, "shade": 0.8, "mirror": true },
+    { "center": [1.42, 1.5, -1.0], "size": [0.4, 0.03, 0.4], "round": 10, "shade": 0.85, "mirror": true },
     // Grille doors at the back.
-    { "center": [0, 1.17, 3.9], "size": [1.96, 0.5, 0.06], "color": "#1b1c18" },
-    { "center": [0, 0.97, 3.94], "size": [1.96, 0.035, 0.05], "repeat": 7, "step": [0, 0.068, 0], "shade": 0.8 },
-    { "center": [0, 1.17, 3.95], "size": [0.07, 0.5, 0.07], "shade": 0.85 },
-    { "center": [0.98, 1.17, 3.95], "size": [0.07, 0.5, 0.07], "shade": 0.85, "mirror": true },
-    { "center": [1.42, 1.34, 3.68], "size": [0.2, 0.1, 0.06], "color": "#8e1410", "roughness": 0.3, "mirror": true, "loose": true },
+    { "center": [0, 1.33, 3.82], "size": [2.1, 0.62, 0.14] },
+    { "center": [0, 1.3, 3.9], "size": [1.96, 0.5, 0.04], "color": "#1b1c18" },
+    { "center": [0, 1.1, 3.93], "size": [1.96, 0.035, 0.05], "repeat": 7, "step": [0, 0.068, 0], "shade": 0.8 },
+    { "center": [0, 1.3, 3.94], "size": [0.07, 0.5, 0.07], "shade": 0.85 },
+    { "center": [0.98, 1.3, 3.94], "size": [0.07, 0.5, 0.07], "shade": 0.85, "mirror": true },
+    { "center": [1.5, 1.46, 3.77], "size": [0.2, 0.12, 0.06], "color": "#8e1410", "roughness": 0.3, "mirror": true, "loose": true },
     // Tow cable along the left, tools on the right.
-    { "center": [-1.62, 1.49, 0.2], "size": [0.04, 0.04, 2.2], "color": "#2a2a28", "loose": true },
-    { "center": [1.62, 1.49, 0.2], "size": [0.05, 0.04, 1.3], "color": "#6a5232", "loose": true }
+    { "center": [-1.68, 1.52, -0.2], "size": [0.04, 0.04, 2.2], "color": "#2a2a28", "loose": true },
+    { "center": [1.68, 1.52, -0.1], "size": [0.05, 0.04, 1.3], "color": "#6a5232", "loose": true }
   ],
   "turret": {
-    "gun": [0, 0.4, -1.6], "barrelLength": 4.12, "barrelRadius": 0.1,
+    "gun": [0, 0.38, -1.6], "barrelLength": 4.12, "barrelRadius": 0.1,
     "reload": 6, "rate": [40, 25], "pitch": [-10, 20],
     "parts": [
-      { "center": [0, 0.03, 0], "size": [2.3, 0.1, 2.3], "round": 16, "shade": 0.5 },
-      // The wedge: cheeks that run back from the gun, sides, and the ammunition at the back.
-      { "center": [0, 0.5, 0], "size": [0, 0.86, 0], "top": [0.85, 0.83], "lean": 0.24, "solid": true,
-        "outline": [[-0.52, -2.08], [0.52, -2.08], [1.6, -1.35], [1.72, 0.3], [1.55, 2.3], [-1.55, 2.3], [-1.72, 0.3], [-1.6, -1.35]] },
-      // Boxes along the sides.
-      { "center": [1.62, 0.52, 0.75], "size": [0.26, 0.5, 1.5], "top": [0.8, 0.96], "turn": [0, -4, 0], "shade": 0.95, "mirror": true, "loose": true },
-      { "center": [1.72, 0.52, 0.75], "size": [0.05, 0.42, 0.03], "turn": [0, -4, 0], "shade": 0.6, "mirror": true },
+      { "center": [0, 0.07, 0], "size": [2.6, 0.14, 2.6], "round": 16, "shade": 0.5 },
+      // Broad cheeks close to the gun, all sides leaning in, a roof that rises to the hatches, and at the back a belly that rises too.
+      { "center": [0, 0.235, 0], "size": [0, 0.23, 0], "top": [0.92, 0.975], "lean": 0.055, "solid": true,
+        "outline": [[-0.4, -2.1], [0.4, -2.1], [1.66, -1.63], [1.68, 0.15], [1.6, 1.1], [-1.6, 1.1], [-1.68, 0.15], [-1.66, -1.63]] },
+      { "center": [0, 0.555, 0], "size": [0, 0.41, 0], "top": [0.845, 0.954], "lean": 0.1, "solid": true,
+        "outline": [[-0.37, -1.99], [0.37, -1.99], [1.527, -1.534], [1.546, 0.2], [1.43, 2.35], [-1.43, 2.35], [-1.546, 0.2], [-1.527, -1.534]] },
+      { "center": [0, 0.815, 0], "size": [0, 0.11, 0], "top": [0.97, 0.56], "lean": 1.008, "solid": true,
+        "outline": [[-0.31, -1.8], [0.31, -1.8], [1.29, -1.364], [1.306, 0.29], [1.208, 2.34], [-1.208, 2.34], [-1.306, 0.29], [-1.29, -1.364]] },
+      { "center": [0, 0.235, 0], "size": [0, 2.84, 0], "turn": [0, 0, 90], "shade": 0.8,
+        "outline": [[-0.115, 1.05], [0.115, 1.05], [0.115, 2.34]] },
+      // Racks along the sides with bags behind their rails.
+      { "center": [1.5, 0.57, 1.2], "size": [0.3, 0.44, 2.2], "turn": [0, -3, 0], "shade": 0.9, "mirror": true, "loose": true },
+      { "center": [1.665, 0.4, 1.2], "size": [0.03, 0.03, 2.3], "turn": [0, -3, 0], "color": "#30332a", "mirror": true, "repeat": 3, "step": [0, 0.2, 0] },
+      { "center": [1.725, 0.58, 0.12], "size": [0.03, 0.46, 0.03], "color": "#30332a", "mirror": true, "repeat": 4, "step": [-0.037, 0, 0.72] },
+      { "center": [1.55, 0.36, -0.75], "size": [0.24, 0.24, 0.52], "shade": 0.9, "mirror": true, "loose": true },
       // Smoke launchers.
-      { "center": [1.6, 0.5, -0.75], "size": [0.2, 0.34, 0.4], "turn": [0, -30, 0], "shade": 0.8, "mirror": true, "loose": true },
-      { "center": [1.62, 0.42, -0.98], "size": [0.09, 0.2, 0.09], "round": 6, "turn": [-70, -30, 0], "color": "#23241e", "mirror": true, "repeat": 2, "step": [0, 0.16, 0] },
-      { "center": [1.74, 0.42, -0.91], "size": [0.09, 0.2, 0.09], "round": 6, "turn": [-70, -45, 0], "color": "#23241e", "mirror": true, "repeat": 2, "step": [0, 0.16, 0] },
+      { "center": [1.5, 0.66, -0.4], "size": [0.2, 0.3, 0.36], "turn": [0, -30, 0], "shade": 0.8, "mirror": true, "loose": true },
+      { "center": [1.5, 0.6, -0.62], "size": [0.09, 0.2, 0.09], "round": 6, "turn": [-60, -30, 0], "color": "#23241e", "mirror": true, "repeat": 2, "step": [0, 0.15, 0] },
+      { "center": [1.62, 0.6, -0.55], "size": [0.09, 0.2, 0.09], "round": 6, "turn": [-60, -45, 0], "color": "#23241e", "mirror": true, "repeat": 2, "step": [0, 0.15, 0] },
       // The gunner's sight.
-      { "center": [0.62, 1.02, -0.72], "size": [0.42, 0.26, 0.62], "top": [0.9, 0.86], "lean": 0.04, "shade": 0.95 },
-      { "center": [0.62, 1.03, -1.03], "size": [0.3, 0.16, 0.04], "color": "#132430", "roughness": 0.1 },
+      { "center": [0.65, 0.91, -0.5], "size": [0.5, 0.26, 0.6], "top": [0.92, 0.9], "lean": 0.03, "shade": 0.95 },
+      { "center": [0.65, 0.93, -0.8], "size": [0.36, 0.15, 0.04], "color": "#132430", "roughness": 0.1 },
       // Commander, with the heavy machine gun.
-      { "center": [0.56, 0.99, 0.22], "size": [1.04, 0.14, 1.04], "round": 12, "shade": 0.92 },
+      { "center": [0.46, 0.9, 0.45], "size": [1.04, 0.12, 1.04], "round": 12, "shade": 0.92 },
       // Loader, with the lighter one.
-      { "center": [-0.6, 0.97, 0.3], "size": [0.86, 0.1, 0.86], "round": 12, "shade": 0.92 },
-      { "center": [-0.6, 1.04, 0.3], "size": [0.68, 0.06, 0.68], "round": 10 },
+      { "center": [-0.56, 0.89, 0.45], "size": [0.86, 0.09, 0.86], "round": 12, "shade": 0.92 },
+      { "center": [-0.56, 0.95, 0.45], "size": [0.66, 0.05, 0.66], "round": 10 },
       // Blow-out panels over the ammunition.
-      { "center": [0.48, 0.945, 1.5], "size": [0.86, 0.03, 0.9], "shade": 0.88, "mirror": true },
+      { "center": [0.42, 0.88, 1.66], "size": [0.8, 0.03, 1.0], "shade": 0.88, "mirror": true },
       // Rack at the back, with what a crew brings.
-      { "center": [0, 0.3, 2.58], "size": [2.9, 0.04, 0.55], "color": "#30332a" },
-      { "center": [0, 0.52, 2.86], "size": [2.94, 0.035, 0.035], "color": "#30332a", "repeat": 2, "step": [0, 0.2, 0] },
-      { "center": [1.46, 0.52, 2.58], "size": [0.035, 0.035, 0.58], "color": "#30332a", "mirror": true, "repeat": 2, "step": [0, 0.2, 0] },
-      { "center": [-1.46, 0.51, 2.86], "size": [0.035, 0.42, 0.035], "color": "#30332a", "repeat": 7, "step": [0.4867, 0, 0] },
-      { "center": [-0.95, 0.5, 2.57], "size": [0.75, 0.36, 0.42], "color": "#6d6748", "loose": true },
-      { "center": [-0.1, 0.48, 2.57], "size": [0.34, 0.8, 0.34], "round": 8, "turn": [0, 0, 90], "color": "#4d5236", "loose": true },
-      { "center": [0.75, 0.52, 2.57], "size": [0.6, 0.4, 0.4], "color": "#574c34", "loose": true },
-      { "center": [1.23, 0.5, 2.57], "size": [0.18, 0.44, 0.34], "color": "#434a30", "loose": true },
+      { "center": [0, 0.34, 2.66], "size": [2.7, 0.04, 0.55], "color": "#30332a" },
+      { "center": [0, 0.54, 2.94], "size": [2.74, 0.035, 0.035], "color": "#30332a", "repeat": 2, "step": [0, 0.2, 0] },
+      { "center": [1.36, 0.54, 2.66], "size": [0.035, 0.035, 0.58], "color": "#30332a", "mirror": true, "repeat": 2, "step": [0, 0.2, 0] },
+      { "center": [-1.36, 0.54, 2.94], "size": [0.035, 0.42, 0.035], "color": "#30332a", "repeat": 7, "step": [0.4533, 0, 0] },
+      { "center": [-0.9, 0.53, 2.65], "size": [0.7, 0.36, 0.42], "color": "#6d6748", "loose": true },
+      { "center": [-0.1, 0.52, 2.65], "size": [0.34, 0.8, 0.34], "round": 8, "turn": [0, 0, 90], "color": "#4d5236", "loose": true },
+      { "center": [0.7, 0.55, 2.65], "size": [0.6, 0.4, 0.4], "color": "#574c34", "loose": true },
+      { "center": [1.16, 0.53, 2.65], "size": [0.18, 0.44, 0.34], "color": "#434a30", "loose": true },
       // Antennas and the wind sensor.
-      { "center": [1.2, 1.05, 2.05], "size": [0.12, 0.24, 0.12], "round": 6, "shade": 0.7, "mirror": true },
-      { "center": [1.2, 2.2, 2.05], "size": [0.022, 2.1, 0.022], "color": "#1c1d1a", "mirror": true, "loose": true },
-      { "center": [0, 1.15, 2.15], "size": [0.05, 0.45, 0.05], "color": "#23241e", "loose": true }
+      { "center": [1.1, 0.98, 2.2], "size": [0.12, 0.24, 0.12], "round": 6, "shade": 0.7, "mirror": true },
+      { "center": [1.1, 2.13, 2.2], "size": [0.022, 2.1, 0.022], "color": "#1c1d1a", "mirror": true, "loose": true },
+      { "center": [0.15, 1.08, 2.28], "size": [0.05, 0.45, 0.05], "color": "#23241e", "loose": true }
     ],
     "gunParts": [
-      { "center": [0, 0.02, -0.38], "size": [0.96, 0.62, 0.72], "top": [0.94, 0.8], "lean": 0.05, "shade": 0.93 },
-      { "center": [0, 0, -0.82], "size": [0.38, 0.3, 0.38], "round": 10, "turn": [-90, 0, 0], "top": [0.8, 0.8], "shade": 0.85 },
-      { "center": [0, 0, -1.55], "size": [0.24, 1.5, 0.24], "round": 10, "turn": [-90, 0, 0], "top": [0.95, 0.95] },
-      { "center": [0, 0, -2.45], "size": [0.33, 0.72, 0.33], "round": 10, "turn": [-90, 0, 0], "shade": 0.95 },
-      { "center": [0, 0, -3.42], "size": [0.21, 1.3, 0.21], "round": 10, "turn": [-90, 0, 0], "top": [0.86, 0.86] },
+      // The shield lies flush between the cheeks, at their slope; a round collar holds the barrel.
+      { "center": [0, 0, 0], "size": [0, 0.76, 0], "turn": [0, 0, 90],
+        "outline": [[-0.26, -0.525], [-0.03, -0.425], [0.34, -0.235], [0.34, 0.1], [-0.26, 0.1]] },
+      { "center": [0, 0, -0.62], "size": [0.38, 0.5, 0.38], "round": 12, "turn": [-90, 0, 0], "top": [0.72, 0.72], "shade": 0.9 },
+      { "center": [0, 0, -1.3], "size": [0.24, 0.9, 0.24], "round": 10, "turn": [-90, 0, 0] },
+      { "center": [0, 0, -1.22], "size": [0.28, 0.1, 0.28], "round": 10, "turn": [-90, 0, 0], "shade": 0.7 },
+      { "center": [0, 0, -2.02], "size": [0.35, 0.62, 0.35], "round": 10, "turn": [-90, 0, 0], "shade": 0.95 },
+      { "center": [0, 0, -3.2], "size": [0.22, 1.78, 0.22], "round": 10, "turn": [-90, 0, 0], "top": [0.86, 0.86] },
       { "center": [0, 0, -4.07], "size": [0.21, 0.1, 0.21], "round": 10, "turn": [-90, 0, 0], "shade": 0.7 },
       { "center": [0, 0, -4.121], "size": [0.12, 0.01, 0.12], "round": 10, "turn": [-90, 0, 0], "color": "#0b0b0b" },
       { "center": [0, 0.12, -4.05], "size": [0.05, 0.06, 0.1], "shade": 0.6 },
-      { "center": [0.33, 0.06, -0.76], "size": [0.05, 0.12, 0.05], "round": 6, "turn": [90, 0, 0], "color": "#101010" }
+      { "center": [0.27, 0.06, -0.4], "size": [0.05, 0.12, 0.05], "round": 6, "turn": [90, 0, 0], "color": "#101010" }
     ]
   },
   "guns": [
     // The hole beside the cannon.
-    { "coaxial": true, "caliber": 7.62, "place": [0.33, 0.06, -0.82], "reload": 0.08 },
+    { "coaxial": true, "caliber": 7.62, "place": [0.27, 0.06, -0.5], "reload": 0.08 },
     // The commander's cupola turns with the heavy machine gun.
-    { "caliber": 12.7, "place": [0.56, 1.06, 0.3], "gun": [0, 0.25, -0.55], "barrelLength": 1.3, "reload": 0.12, "rate": [100, 70], "pitch": [-10, 60],
+    { "caliber": 12.7, "place": [0.46, 0.96, 0.45], "gun": [0, 0.25, -0.55], "barrelLength": 1.3, "reload": 0.12, "rate": [100, 70], "pitch": [-10, 60],
       "parts": [
         { "center": [0, 0.04, 0], "size": [0.66, 0.08, 0.66], "round": 10, "top": [0.85, 0.85] },
         { "center": [0, 0.04, -0.46], "size": [0.2, 0.1, 0.06], "color": "#10181e", "roughness": 0.15 },
@@ -128,7 +150,7 @@
         { "center": [0.2, -0.03, 0], "size": [0.2, 0.2, 0.3], "color": "#3f432e" }
       ] },
     // The loader's, on a ring around the hatch.
-    { "caliber": 7.62, "place": [-0.6, 1.07, 0.3], "gun": [0, 0.15, -0.5], "barrelLength": 0.78, "reload": 0.08, "pitch": [-10, 50], "arc": 110,
+    { "caliber": 7.62, "place": [-0.56, 0.98, 0.45], "gun": [0, 0.15, -0.5], "barrelLength": 0.78, "reload": 0.08, "pitch": [-10, 50], "arc": 110,
       "parts": [
         { "center": [0, 0.07, -0.47], "size": [0.06, 0.16, 0.06], "color": "#1f201d" }
       ],
