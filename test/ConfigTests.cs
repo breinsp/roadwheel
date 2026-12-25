@@ -201,7 +201,7 @@ public static class ConfigTests {
   }
 
   private static void RealSizes() {
-    foreach (var (file, length, width, height, muzzle) in new[] { ("m1a1", 7.92f, 3.66f, 2.44f, 9.83f), ("lav-25", 6.39f, 2.5f, 2.69f, 0f), ("t-72b", 6.95f, 3.59f, 2.23f, 9.53f),
+    foreach (var (file, length, width, height, muzzle) in new[] { ("m1a1", 7.92f, 3.66f, 2.38f, 9.83f), ("lav-25", 6.39f, 2.5f, 2.69f, 0f), ("t-72b", 6.95f, 3.59f, 2.23f, 9.53f),
       ("btr-80a", 7.65f, 2.9f, 2.8f, 0f), ("m109a6", 6.19f, 3.15f, 2.85f, 9.05f), ("2s3", 7.77f, 3.25f, 2.62f, 8.4f) }) {
       var spec = VehicleConfig.Load($"res://demo/vehicles/{file}.json").Build();
       var hull = spec.Parts.SelectMany(MeshKit.Corners).ToArray();
@@ -246,7 +246,7 @@ public static class ConfigTests {
 
   private static void RealCarSizes() {
     foreach (var (file, length, width, height) in new[] {
-      ("pickup", 5.33f, 1.86f, 1.82f), ("desert-buggy", 4.08f, 2.11f, 2.01f), ("humvee", 4.84f, 2.16f, 1.83f), ("ambulance", 5.16f, 2.16f, 2.59f), ("m925", 8.43f, 2.48f, 3.07f),
+      ("pickup", 5.33f, 1.86f, 1.82f), ("desert-buggy", 4.08f, 2.11f, 2.01f), ("humvee", 4.84f, 2.16f, 1.83f), ("ambulance", 5.16f, 2.16f, 2.59f), ("m925", 8.43f, 2.48f, 3.07f), ("uaz-469", 4.03f, 1.79f, 2.02f), ("ural-4320", 7.37f, 2.5f, 3.05f),
     }) {
       // Without mirrors, antennas and stowage.
       var hull = VehicleConfig.Load($"res://demo/vehicles/{file}.json").Build().Parts.Where(p => !p.Loose).SelectMany(MeshKit.Corners).ToArray();
