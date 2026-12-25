@@ -199,16 +199,19 @@ public static class ConfigTests {
   }
 
   private static void RealSizes() {
-    foreach (var (file, length, width, height, muzzle) in new[] { ("m1a1", 7.92f, 3.66f, 2.44f, 9.83f), ("lav-25", 6.39f, 2.5f, 2.69f, 0f) }) {
+    foreach (var (file, length, width, height, muzzle) in new[] { ("m1a1", 7.92f, 3.66f, 2.44f, 9.83f), ("lav-25", 6.39f, 2.5f, 2.69f, 0f), ("t-72b", 6.95f, 3.59f, 2.23f, 9.53f),
+      ("btr-80a", 7.65f, 2.9f, 2.8f, 0f) }) {
       var spec = VehicleConfig.Load($"res://demo/vehicles/{file}.json").Build();
       var hull = spec.Parts.SelectMany(MeshKit.Corners).ToArray();
+      // Without drums and logs that hang on behind.
+      var firm = spec.Parts.Where(p => !p.Loose).SelectMany(MeshKit.Corners).ToArray();
       var roof = spec.Turrets[0].Pivot.Y + spec.Turrets[0].Parts.Where(p => p.Solid).SelectMany(MeshKit.Corners).Max(c => c.Y);
-      var (l, w) = (hull.Max(c => c.Z) - hull.Min(c => c.Z), hull.Max(c => c.X) - hull.Min(c => c.X));
+      var (l, w) = (firm.Max(c => c.Z) - firm.Min(c => c.Z), hull.Max(c => c.X) - hull.Min(c => c.X));
       Check(MathF.Abs(l - length) < 0.12f && MathF.Abs(w - width) < 0.12f, $"{file} is {l:0.00} m long and {w:0.00} m wide");
       Check(roof <= height + 0.02f && roof > height - 0.3f, $"the roof of {file} is {roof:0.00} m high");
       if (muzzle > 0f) {
         var gun = spec.Turrets[0];
-        var forward = hull.Max(c => c.Z) - (gun.Pivot.Z + gun.Trunnion.Z - gun.BarrelLength);
+        var forward = firm.Max(c => c.Z) - (gun.Pivot.Z + gun.Trunnion.Z - gun.BarrelLength);
         Check(MathF.Abs(forward - muzzle) < 0.12f, $"{file} is {forward:0.00} m long with its gun");
       }
     }
