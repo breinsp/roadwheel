@@ -398,9 +398,10 @@ public partial class Vehicle : RigidBody3D {
     GlobalTransform * GunFrame(turret) * new Transform3D(Basis.Identity, new Vector3(Spec.Turrets[turret].Apart * (Turrets[turret].Left ? -0.5f : 0.5f), 0f, -Spec.Turrets[turret].BarrelLength));
 
   /// <summary>What whoever aims a turret fires with their other trigger, such as the barrel beside its gun; or -1.</summary>
-  public int BesideGun(int turret) {
+  /// <param name="other">Which of them, if there are several: 0 for the first.</param>
+  public int BesideGun(int turret, int other = 0) {
     for (var i = 0; i < Spec.Turrets.Count; i++) {
-      if (Spec.Turrets[i].SecondOf == turret) { return i; }
+      if (Spec.Turrets[i].SecondOf == turret && other-- == 0) { return i; }
     }
     return -1;
   }
@@ -409,7 +410,7 @@ public partial class Vehicle : RigidBody3D {
   public bool Operate(int turret, GunInput input) {
     Aims[turret] = input.Aim;
     var fired = input.Fire && TryFire(turret);
-    return (input.Second && BesideGun(turret) is >= 0 and var beside && TryFire(beside)) || fired;
+    return (input.Second && BesideGun(turret, input.Other) is >= 0 and var beside && TryFire(beside)) || fired;
   }
 
   /// <summary>Whoever aims a turret, or the gun it is the second of; <see cref="Crew.Nobody"/> if nobody does.</summary>
