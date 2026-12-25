@@ -31,6 +31,9 @@ public static class WingTests {
     tests.Add("wings", "With its wheels in it slides on its belly until it is put back on them", OnItsBelly);
     tests.Add("wings", "In the physics engine it takes off from the ground", InWorld);
     tests.Add("wings", "Its pilot sees it at once, and a lost input does not leave the lever elsewhere", Predicted);
+    tests.Add("wings", "Its rudders, ailerons and flaps follow the stick", Moves);
+    tests.Add("wings", "Each of them moves the way that has the effect", Hinges);
+    tests.Add("wings", "Whoever watches sees them move, and one without them flies as before", Watched);
     tests.Add("wings", "Wings too small are an error that says so", Small);
   }
 
@@ -61,6 +64,74 @@ public static class WingTests {
       await _tests.Ticks(1);
     }
     Check(vehicle.GlobalPosition.Y >= 80f && !vehicle.Sim.WheelsOut && MathF.Abs(vehicle.GlobalPosition.X) < 5f, $"{vehicle.GlobalPosition}, {vehicle.Speed} m/s");
+  }
+
+  private static void Moves() {
+    var spec = Garage.Plane.Build();
+    var slowest = spec.Wings!.StallSpeed(spec.Mass);
+    var slow = Flying(spec, 200f, slowest * 1.3f);
+    slow.Run(0.05f, _ => new VehicleInput(0f, 1f, Climb: 1f, Side: -1f, Free: true));
+    Check(slow.Sim.Surfaces is { Roll: > -0.7f and < -0.3f, Pitch: > 0.3f and < 0.7f, Yaw: > 0.3f and < 0.7f }, $"at once: {slow.Sim.Surfaces}");
+    slow.Run(0.2f, _ => new VehicleInput(0f, 1f, Climb: 1f, Side: -1f, Free: true));
+    Check(slow.Sim.Surfaces is { Roll: < -0.9f, Pitch: > 0.9f, Yaw: > 0.9f, Flaps: > 0.1f }, $"not all the way: {slow.Sim.Surfaces}");
+    slow.Run(0.3f, _ => new VehicleInput(0f, 0f, Free: true));
+    Check(slow.Sim.Surfaces is { Roll: 0f, Pitch: 0f, Yaw: 0f, Brake: 0f }, $"not back: {slow.Sim.Surfaces}");
+    var fast = Flying(spec, 200f, slowest * 3.5f);
+    fast.Run(0.3f, _ => new VehicleInput(1f, 0f, Side: 1f, Free: true));
+    Check(fast.Sim.Surfaces.Roll is > 0.35f and < 0.7f, $"fast: {fast.Sim.Surfaces}");
+    fast.Run(3f, _ => new VehicleInput(-1f, 0f, Free: true));
+    Check(fast.Sim.Surfaces.Brake > 0.9f, $"no brake: {fast.Sim.Surfaces}");
+  }
+
+  private static void Hinges() {
+    var flat = new PartSpec(new Vector3(4f, 1f, 2f), new Vector3(3f, 0.1f, 0.5f), Colors.White);
+    var fin = new PartSpec(new Vector3(0f, 2f, 5f), new Vector3(0.1f, 2f, 0.5f), Colors.White);
+    // Where the rear edge goes.
+    Vector3 Goes(PartSpec part, SurfaceSpec moves, ControlSurfaces to) {
+      var hinge = Hinge.Of(part);
+      return hinge.Turned(moves, to) * Vector3.Back;
+    }
+    var (right, up, side) = (new ControlSurfaces(1f, 0f, 0f, 0f, 0f), new ControlSurfaces(0f, 1f, 0f, 0f, 0f), new ControlSurfaces(0f, 0f, 1f, 0f, 0f));
+    var (flaps, brake) = (new ControlSurfaces(0f, 0f, 0f, 1f, 0f), new ControlSurfaces(0f, 0f, 0f, 0f, 1f));
+    var other = PartSpec.Expand([flat with { Mirror = true, Turn = new Vector3(0f, 3f, 7f) }], Colors.White);
+    Check(Hinge.Of(flat).Place.DistanceTo(new Vector3(4f, 1f, 1.75f)) < 0.001f, $"hinged at {Hinge.Of(flat).Place}");
+    Check(Goes(other[0], new SurfaceSpec { Roll = 20f }, right).Y > 0.3f && Goes(other[1], new SurfaceSpec { Roll = 20f }, right).Y < -0.3f, "ailerons");
+    foreach (var one in other) {
+      Check(Goes(one, new SurfaceSpec { Pitch = 20f }, up).Y > 0.3f && Goes(one, new SurfaceSpec { Flaps = 20f }, flaps).Y < -0.3f, "elevators or flaps");
+      Check(Goes(one, new SurfaceSpec { Brake = 40f }, brake).Y < -0.5f && Goes(one, new SurfaceSpec { Brake = -40f }, brake).Y > 0.5f, "brakes");
+    }
+    Check(Goes(fin, new SurfaceSpec { Yaw = 20f }, side).X > 0.3f, "a rudder");
+    // The same fin as an outline on its side, and a tail in the shape of a V that does two things.
+    var drawn = new PartSpec(fin.Center, new Vector3(1f, 0.1f, 1f), Colors.White) { Outline = [new(-1f, -0.2f), new(1f, -0.1f), new(1f, 0.3f), new(-1f, 0.3f)], Turn = new Vector3(0f, 0f, 90f) };
+    Check(Goes(drawn, new SurfaceSpec { Yaw = 20f }, side).X > 0.3f, "a drawn rudder");
+    foreach (var one in PartSpec.Expand([flat with { Mirror = true, Turn = new Vector3(0f, 0f, 45f) }], Colors.White)) {
+      var both = new SurfaceSpec { Yaw = 20f, Pitch = 20f };
+      Check(Goes(one, both, side).X > 0.2f && Goes(one, both, up).Y > 0.2f, "a tail like a V");
+    }
+  }
+
+  private static async Task Watched() {
+    var world = World();
+    var (flown, seen) = (Spawn(world), Spawn(world));
+    var pose = new VehiclePose(flown.Spec);
+    flown.Crew.TrySit(1, 0);
+    flown.Input = new VehicleInput(0f, 1f, Side: 1f, Climb: 1f);
+    await _tests.Ticks(30);
+    flown.ReadPose(pose);
+    seen.Sim.Show(pose);
+    seen.Model!.Refresh(0f);
+    flown.Model!.Refresh(0f);
+    var count = 0;
+    foreach (var child in flown.Model.GetChildren()) {
+      if (child is not MeshInstance3D surface || !surface.Name.ToString().StartsWith("Surface")) { continue; }
+      count++;
+      Check(seen.Model.GetNode<Node3D>(surface.Name.ToString()).Basis.IsEqualApprox(surface.Basis), $"{surface.Name} is elsewhere");
+    }
+    Check(count == 12 && pose.Surfaces is { Roll: 1f, Pitch: 1f, Yaw: 1f }, $"{count} of them, {pose.Surfaces}");
+    var plain = Garage.Plane.Build();
+    var bare = Vehicle.Create(plain with { Parts = [.. plain.Parts.Where(part => part.Moves is null)] });
+    world.AddChild(bare);
+    bare.Model!.Refresh(0f);
   }
 
   private static void ByHand() {

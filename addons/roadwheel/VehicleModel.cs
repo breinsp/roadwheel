@@ -33,6 +33,8 @@ public partial class VehicleModel : Node3D {
   private float _turned;
   private MeshInstance3D? _gear;
   private MeshInstance3D[] _flames = [];
+  private Surface[] _surfaces = [];
+  private MeshInstance3D[] _surfaceBodies = [];
   /// <summary>How far the wheels are in, 0 to 1.</summary>
   private float _folded = -1f;
 
@@ -113,7 +115,7 @@ public partial class VehicleModel : Node3D {
     // Glass does not last in a fire.
     var burnt = step > Steps;
     for (var i = 0; i < parts.Count; i++) {
-      if (IsGone(parts[i], i, step) || parts[i].Hidden || parts[i].Gear) { continue; }
+      if (IsGone(parts[i], i, step) || parts[i].Hidden || parts[i].Gear || parts[i].Moves is not null) { continue; }
       if (parts[i].IsClear) {
         if (!burnt) { clear.Part(parts[i]); }
       }
@@ -139,6 +141,7 @@ public partial class VehicleModel : Node3D {
     }
     if (from != to || _hull.Mesh != Hull(spec.Parts, to)) {
       _hull.Mesh = Hull(spec.Parts, to);
+      for (var i = 0; i < _surfaces.Length; i++) { _surfaceBodies[i].Mesh = Hull(_surfaces[i].Parts, to); }
       if (sudden) { Shed(spec.Parts, from, to, GlobalTransform); }
       for (var t = 0; t < _turrets.Length; t++) {
         _turretBodies[t].Mesh = Hull(spec.Turrets[t].Parts, to);
@@ -301,6 +304,11 @@ public partial class VehicleModel : Node3D {
     }
     if (spec.Wings is { } wings) {
       AddChild(_gear = new MeshInstance3D { Name = "Gear", Mesh = _gears.GetValue(spec.Parts, Legs) });
+      _surfaces = _movable.GetValue(spec.Parts, Surface.Of);
+      _surfaceBodies = new MeshInstance3D[_surfaces.Length];
+      for (var i = 0; i < _surfaces.Length; i++) {
+        AddChild(_surfaceBodies[i] = new MeshInstance3D { Name = $"Surface{i}", Mesh = Hull(_surfaces[i].Parts), Position = _surfaces[i].Hinge.Place });
+      }
       if (wings.Burner) {
         _flames = new MeshInstance3D[spec.Exhausts.Count];
         for (var i = 0; i < _flames.Length; i++) { AddChild(_flames[i] = Flame(spec.Exhausts[i])); }
@@ -310,6 +318,20 @@ public partial class VehicleModel : Node3D {
   }
 
   private static readonly ConditionalWeakTable<IReadOnlyList<PartSpec>, ArrayMesh> _gears = [];
+  private static readonly ConditionalWeakTable<IReadOnlyList<PartSpec>, Surface[]> _movable = [];
+
+  /// <summary>A part that turns about its hinge, as a list of its own: that is what meshes are shared by.</summary>
+  private sealed record Surface(Hinge Hinge, SurfaceSpec Moves, IReadOnlyList<PartSpec> Parts) {
+    public static Surface[] Of(IReadOnlyList<PartSpec> parts) {
+      var all = new List<Surface>();
+      foreach (var part in parts) {
+        if (part.Moves is not { } moves || part.Hidden) { continue; }
+        var hinge = Hinge.Of(part);
+        all.Add(new Surface(hinge, moves, [part with { Center = part.Center - hinge.Place, Moves = null, Loose = false }]));
+      }
+      return [.. all];
+    }
+  }
 
   private static ArrayMesh Legs(IReadOnlyList<PartSpec> parts) {
     var kit = new MeshKit();
@@ -348,6 +370,7 @@ public partial class VehicleModel : Node3D {
       wheel.Visible = visible;
       wheel.Position += up;
     }
+    for (var i = 0; i < _surfaces.Length; i++) { _surfaceBodies[i].Basis = _surfaces[i].Hinge.Turned(_surfaces[i].Moves, sim.Surfaces); }
     var burns = Math.Clamp((sim.Load - 0.86f) / 0.1f, 0f, 1f);
     _turned = Mathf.PosMod(_turned + (dt * 71f), MathF.Tau);
     for (var i = 0; i < _flames.Length; i++) {

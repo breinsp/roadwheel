@@ -41,11 +41,14 @@
     { "center": [0, 2.24, 4.75], "size": [1.2, 4.6, 1.24], "turn": [90, 0, 0], "top": [0.62, 0.5], "lean": -0.12, "solid": true },
     { "center": [0, 2.34, 7.3], "size": [0.72, 0.6, 0.56], "turn": [90, 0, 0], "top": [0.35, 0.5] },
     // Wings: straight inside, bent up and tapered outside, with drooping tips.
-    { "center": [0, 1.72, 0.1], "size": [1, 0.36, 1], "outline": [[-2.75, -1.52], [2.75, -1.52], [2.75, 1.52], [-2.75, 1.52]], "top": [1, 0.8], "solid": true },
-    { "center": [2.7, 1.74, 0.1], "size": [1, 0.27, 1], "outline": [[0, -1.52], [5.95, -0.78], [5.95, 1.2], [0, 1.52]], "turn": [0, 0, 7], "mirror": true, "solid": true },
+    { "center": [0, 1.72, 0.1], "size": [1, 0.36, 1], "outline": [[-2.75, -1.52], [2.75, -1.52], [2.75, 1.02], [-2.75, 1.02]], "top": [1, 0.9], "lean": 0.1, "solid": true },
+    { "center": [2.7, 1.74, 0.1], "size": [1, 0.27, 1], "outline": [[0, -1.52], [5.95, -0.78], [5.95, 0.78], [0, 1.02]], "turn": [0, 0, 7], "mirror": true, "solid": true },
     { "center": [8.62, 2.38, 0.36], "size": [0.12, 0.42, 1.98], "turn": [0, 0, 20], "top": [1, 0.8], "mirror": true, "shade": 0.92 },
-    { "center": [4.3, 2.08, 1.36], "size": [2.7, 0.03, 0.34], "turn": [0, 0, 7], "mirror": true, "shade": 0.86 },
-    { "center": [7.0, 2.41, 1.18], "size": [2.4, 0.03, 0.34], "turn": [0, 0, 7], "mirror": true, "shade": 0.86 },
+    // Behind them flaps, and ailerons whose halves open as air brakes.
+    { "center": [1.52, 1.72, 1.37], "size": [1.6, 0.33, 0.5], "top": [1, 0.2], "lean": -0.2, "mirror": true, "shade": 0.93, "moves": { "flaps": 25 } },
+    { "center": [4.24, 1.93, 1.29], "size": [2.38, 0.25, 0.47], "top": [1, 0.2], "lean": -0.19, "turn": [0, 2.3, 7], "mirror": true, "shade": 0.93, "moves": { "flaps": 25 } },
+    { "center": [6.96, 2.3, 1.16], "size": [2.88, 0.17, 0.43], "top": [1, 0.2], "lean": -0.17, "turn": [0, 2.3, 7], "mirror": true, "shade": 0.9, "moves": { "roll": 20, "brake": -45 } },
+    { "center": [6.98, 2.18, 1.16], "size": [2.88, 0.07, 0.43], "turn": [0, 2.3, 7], "mirror": true, "shade": 0.9, "moves": { "roll": 20, "brake": 45 } },
     // The pods that the wheels fold into.
     { "center": [2.62, 1.5, 0.0], "size": [0.62, 2.5, 0.56], "turn": [90, 0, 0], "round": 10, "mirror": true, "solid": true },
     { "center": [2.62, 1.5, -1.55], "size": [0.62, 0.62, 0.56], "turn": [-90, 0, 0], "round": 10, "top": [0.35, 0.35], "mirror": true },
@@ -59,10 +62,10 @@
     { "center": [1.35, 3.3, 4.985], "size": [0.72, 0.04, 0.72], "round": 12, "turn": [90, 0, 0], "color": "#0d0d0d", "mirror": true },
     { "center": [0.68, 2.98, 3.1], "size": [0.75, 0.26, 1.9], "turn": [0, 0, 22], "mirror": true },
     // Tail: one wing, and a fin at either end of it.
-    { "center": [0, 2.5, 7.1], "size": [5.74, 0.2, 1.65], "top": [1, 0.75], "solid": true },
-    { "center": [2.87, 3.16, 7.1], "size": [0.16, 2.6, 1.95], "top": [0.8, 0.68], "lean": 0.1, "mirror": true, "solid": true },
-    { "center": [2.87, 3.2, 7.78], "size": [0.18, 2.0, 0.04], "mirror": true, "shade": 0.8 },
-    { "center": [0, 2.6, 7.7], "size": [5.3, 0.04, 0.3], "shade": 0.86 },
+    { "center": [0, 2.5, 6.88], "size": [5.74, 0.2, 1.2], "top": [1, 0.85], "lean": 0.09, "solid": true },
+    { "center": [2.87, 3.16, 6.88], "size": [0.16, 2.6, 1.5], "top": [0.8, 0.62], "lean": 0.12, "mirror": true, "solid": true },
+    { "center": [2.87, 3.16, 7.75], "size": [0.13, 2.25, 0.42], "top": [0.85, 0.9], "turn": [-3.6, 0, 0], "mirror": true, "shade": 0.92, "moves": { "yaw": 25 } },
+    { "center": [1.53, 2.5, 7.7], "size": [2.4, 0.18, 0.45], "top": [1, 0.2], "lean": -0.18, "mirror": true, "shade": 0.92, "moves": { "pitch": 22 } },
     // Pylons, and what hangs there that is no weapon here: a pod against missiles.
     { "center": [3.55, 1.58, 0.1], "size": [0.1, 0.42, 1.5], "top": [1, 1.2], "mirror": true },
     { "center": [4.75, 1.74, 0.1], "size": [0.1, 0.36, 1.4], "mirror": true },

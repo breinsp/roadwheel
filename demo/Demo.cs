@@ -281,6 +281,11 @@ public partial class Demo : Node3D {
           model.Break(damage);
         }
         if (Option("--ticks=") is { Length: > 0 } wait) { ticks = wait.ToInt(); }
+        // --stick=1,0,-1 for one with wings that stands there: roll, pull, turn; its brakes are out.
+        if (Option("--stick=").Split(',') is { Length: 3 } stick) {
+          model.Crew.TrySit(-52, 0);
+          model.Input = new VehicleInput(-1f, stick[2].ToFloat(), Climb: stick[1].ToFloat(), Side: stick[0].ToFloat());
+        }
         // --fly=20 for how many meters up it goes first.
         if (Option("--fly=") is { Length: > 0 } fly) {
           model.Crew.TrySit(-52, 0);

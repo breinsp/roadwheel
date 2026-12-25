@@ -156,6 +156,15 @@ and [lav-25.json](../demo/vehicles/lav-25.json) for real vehicles with everythin
 | `hidden` | is not drawn; with `solid`, what a cab of thin walls collides with |
 | `loose` | comes off when the vehicle is damaged |
 | `gear` | goes in with the wheels, on something with wings |
+| `moves` | moves with the controls, on something with wings: [see below](#rudders-ailerons-and-flaps) |
+
+### Rudders, ailerons and flaps
+
+`"moves": { "roll": 20 }` makes a part turn about its front edge, by up to so many degrees: `roll` for an aileron,
+`pitch` for an elevator, `yaw` for a rudder, `flaps` for what comes out when it is slow, and `brake` for an air brake.
+The rear edge goes the way that has the effect, and a mirrored part the other way where that is right. A part can do
+several of these. A negative number turns it around: two halves of an aileron with `"brake": 45` and `"brake": -45` open
+like a mouth. They are there to be seen; how it flies follows from `wings`.
 
 With `"turn": [0, 0, 90]` an `outline` becomes a side view: its first number is up, its second back, and
 `size` y is the width. With `"turn": [90, 0, 0]` a `round` part points along the vehicle.

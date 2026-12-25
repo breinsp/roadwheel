@@ -32,6 +32,8 @@ public sealed class VehiclePose {
   public readonly float[] Speeds;
   /// <summary>Yaw and pitch of each turret, radians.</summary>
   public readonly Vector2[] Turrets;
+  /// <summary>Of something with wings.</summary>
+  public ControlSurfaces Surfaces;
   private readonly int _turning;
 
   public VehiclePose(VehicleSpec spec) {
@@ -45,13 +47,14 @@ public sealed class VehiclePose {
   }
 
   /// <summary>The same for every pose of a vehicle.</summary>
-  public int ByteSize => FixedSize + Hubs.Length + (Speeds.Length * 2) + (_turning * 4);
+  public int ByteSize => FixedSize + Hubs.Length + (Speeds.Length * 2) + (_turning * 4) + (Spec.Wings is null ? 0 : ControlSurfaces.ByteSize);
 
   public Transform3D Transform => new(new Basis(Rotation), Position);
 
   public void CopyFrom(VehiclePose other) {
     (Position, Rotation, Velocity, Spin) = (other.Position, other.Rotation, other.Velocity, other.Spin);
     (Steer, EngineSpeed, Gear, Load) = (other.Steer, other.EngineSpeed, other.Gear, other.Load);
+    Surfaces = other.Surfaces;
     other.Hubs.CopyTo(Hubs, 0);
     other.Speeds.CopyTo(Speeds, 0);
     other.Turrets.CopyTo(Turrets, 0);
@@ -71,6 +74,7 @@ public sealed class VehiclePose {
     EngineSpeed = Mathf.Lerp(a.EngineSpeed, b.EngineSpeed, s);
     Gear = s < 0.5f ? a.Gear : b.Gear;
     Load = Mathf.Lerp(a.Load, b.Load, s);
+    Surfaces = ControlSurfaces.Blend(a.Surfaces, b.Surfaces, s);
     for (var i = 0; i < Hubs.Length; i++) { Hubs[i] = Mathf.Lerp(a.Hubs[i], b.Hubs[i], s); }
     for (var i = 0; i < Speeds.Length; i++) { Speeds[i] = Mathf.Lerp(a.Speeds[i], b.Speeds[i], s); }
     for (var i = 0; i < Turrets.Length; i++) {
@@ -121,6 +125,7 @@ public sealed class VehiclePose {
       BinaryPrimitives.WriteInt16LittleEndian(to[(at + 2)..], Angle.Pack(Turrets[i].Y));
       at += 4;
     }
+    if (Spec.Wings is not null) { Surfaces.Write(to[at..]); }
   }
 
   /// <summary>False, and nothing changed, if these bytes are no pose of this vehicle.</summary>
@@ -144,6 +149,7 @@ public sealed class VehiclePose {
     for (var i = 0; i < Hubs.Length; i++) { Hubs[i] = from[FixedSize + i] / 255f * Spec.Wheels[i].Travel; }
     for (var i = 0; i < Speeds.Length; i++) { Speeds[i] = (float)BinaryPrimitives.ReadHalfLittleEndian(wheels[(i * 2)..]); }
     var turrets = wheels[(Speeds.Length * 2)..];
+    if (Spec.Wings is not null) { Surfaces = ControlSurfaces.Read(turrets[(_turning * 4)..]); }
     for (var (i, at) = (0, 0); i < Turrets.Length; i++) {
       if (Spec.Turrets[i].Coaxial || Spec.Turrets[i].Fixed) { continue; }
       Turrets[i] = new Vector2(

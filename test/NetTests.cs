@@ -101,6 +101,7 @@ public static class NetTests {
       Rotation = new Quaternion(Some(1f), Some(1f), Some(1f), Some(1f)).Normalized(),
       Velocity = new Vector3(Some(40f), Some(40f), Some(40f)), Spin = new Vector3(Some(6f), Some(6f), Some(6f)),
       Steer = Some(1f), EngineSpeed = random.NextSingle() * 700f, Gear = random.Next(-1, 7), Load = random.NextSingle(),
+      Surfaces = new ControlSurfaces(Some(1f), Some(1f), Some(1f), random.NextSingle(), random.NextSingle()),
     };
     for (var i = 0; i < pose.Hubs.Length; i++) { pose.Hubs[i] = random.NextSingle() * spec.Wheels[i].Travel; }
     for (var i = 0; i < pose.Speeds.Length; i++) { pose.Speeds[i] = Some(120f); }
@@ -110,7 +111,7 @@ public static class NetTests {
 
   private static void Poses() {
     var random = new Random(1);
-    foreach (var blueprint in Garage.All.Append(Garage.Helicopter)) {
+    foreach (var blueprint in Garage.All.Append(Garage.Helicopter).Append(Garage.Plane)) {
       var spec = blueprint.Build();
       var back = new VehiclePose(spec);
       for (var i = 0; i < 300; i++) {
@@ -122,6 +123,8 @@ public static class NetTests {
         Check(back.Velocity.DistanceTo(pose.Velocity) < 0.03f && back.Spin.DistanceTo(pose.Spin) < 0.004f, $"{pose.Velocity} became {back.Velocity}");
         Check(pose.Hubs.Zip(back.Hubs).All(h => MathF.Abs(h.First - h.Second) < 0.002f), "hubs are off");
         Check(pose.Speeds.Zip(back.Speeds).All(h => MathF.Abs(h.First - h.Second) < 0.05f), "wheels are off");
+        var (sent, got) = (pose.Surfaces, back.Surfaces);
+        Check(spec.Wings is null || (MathF.Abs(sent.Roll - got.Roll) + MathF.Abs(sent.Pitch - got.Pitch) + MathF.Abs(sent.Yaw - got.Yaw) + MathF.Abs(sent.Flaps - got.Flaps) + MathF.Abs(sent.Brake - got.Brake)) < 0.025f, $"{sent} became {got}");
         Check(pose.Turrets.Zip(back.Turrets).All(h => h.First.DistanceTo(h.Second) < 0.001f), "turrets are off");
       }
       Check(back.ByteSize < 70, $"{spec.Name} takes {back.ByteSize} bytes");
