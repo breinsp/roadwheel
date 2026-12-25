@@ -84,7 +84,7 @@ the pilot's seat the engine is off, so a helicopter that is left in the air come
 Wings lift with the square of the speed and with how steeply the air meets them, up to an angle at which they
 stall. Lift costs drag, so a tight bend costs speed. `Drive` moves a throttle lever that stays where it is put; at
 zero, more of the same brakes. `Climb` pulls, no harder than the wings and the pilot bear, `Side` rolls, and with
-hands off the wings come level, unless `Free` is set. The flaps set themselves, so that level flight needs no pulling, and the wheels go
+hands off the wings come level, unless `Free` is set. The flaps set themselves, so that level flight needs no pulling, on its back neither, and the wheels go
 in and out by themselves. `VehicleSim.Toward` works out the controls that bring the nose to a direction, which is
 how a mouse or a computer flies one.
 

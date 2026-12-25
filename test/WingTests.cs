@@ -21,6 +21,8 @@ public static class WingTests {
     tests.Add("wings", "It turns to where the pilot points, and stays there", Points);
     tests.Add("wings", "Slow, it sinks instead of standing on its tail, and flies on once it is fast", Stalls);
     tests.Add("wings", "It pulls no harder than it may", Loads);
+    tests.Add("wings", "Loops both ways and rolls bring it back to where it was", Loops);
+    tests.Add("wings", "On its back it flies where its nose points, as it does upright", OnItsBack);
     tests.Add("wings", "It comes down, touches softly, and brakes to a stop", Lands);
     tests.Add("wings", "Without its engine it glides", Glides);
     tests.Add("wings", "Wild sticks break nothing", Wild);
@@ -315,6 +317,50 @@ public static class WingTests {
     Check(bench.Body.Velocity.Y < -3f, $"does not sink: {bench.Body.Velocity}");
     bench.Run(25f, b => b.Sim.Toward(b.Body, new Vector3(b.Body.Velocity.X, 0f, b.Body.Velocity.Z), 1f));
     Check(bench.Body.Velocity.Y > -3f && bench.Speed > 70f && bench.Height > 100f, $"{bench.Body.Velocity}, {bench.Height} m");
+  }
+
+  /// <summary>Those that fly, as their files say.</summary>
+  private static VehicleSpec[] Planes() => [.. new[] { "a-10", "su-25" }.Select(name => VehicleConfig.Load($"res://demo/vehicles/{name}.json").Build())];
+
+  private static void OnItsBack() {
+    var hold = new VehicleInput(0f, 0f, Free: true);
+    foreach (var spec in Planes()) {
+      foreach (var bank in new[] { 0f, 60f, -60f, 90f, -90f, 135f, 180f }) {
+        var bench = Flying(spec);
+        bench.Body.Rotation *= new Basis(Vector3.Forward, Mathf.DegToRad(bank));
+        bench.Run(5f, hold); // the wings take a moment to push the other way
+        var off = Mathf.RadToDeg(bench.Ahead.AngleTo(bench.Body.Velocity));
+        var (nose, aside) = (Mathf.RadToDeg(MathF.Asin(bench.Ahead.Y)), Mathf.RadToDeg(MathF.Atan2(bench.Ahead.X, -bench.Ahead.Z)));
+        GD.Print($"      {spec.Name} at {bank:0}°: nose {nose:+0.0;-0.0}° up, {aside:+0.0;-0.0}° to the right after 5 s, {off:0.00}° beside its path");
+        Check(off < 0.5f, $"{spec.Name} at {bank}°: flies {off}° beside its nose");
+        Check(MathF.Abs(nose) < 1f || (nose < 0f && MathF.Abs(bank) is > 45f and < 150f), $"{spec.Name} at {bank}°: nose {nose}°");
+        // It turns to the side it leans to.
+        Check(bank == 0f || MathF.Abs(bank) >= 90f || aside * bank > 0f, $"{spec.Name} at {bank}°: went {aside}°");
+      }
+    }
+  }
+
+  private static void Loops() {
+    foreach (var spec in Planes()) {
+      foreach (var stick in new[] { 1f, -1f }) {
+        var bench = Flying(spec, 3000f, 170f);
+        var (turned, from) = (0f, bench.Time);
+        while (MathF.Abs(turned) < Mathf.Tau && bench.Time < from + 60f) {
+          bench.Run(Bench.Tick, new VehicleInput(1f, 0f, Climb: stick, Free: true));
+          turned += bench.Body.Spin.Dot(bench.Body.Rotation.X) * Bench.Tick;
+        }
+        var off = Mathf.RadToDeg(bench.Ahead.AngleTo(Vector3.Forward));
+        Check(MathF.Abs(turned) >= Mathf.Tau && off < 2f && bench.Body.Rotation.Y.Y > 0.99f, $"{spec.Name}: a loop of {stick} ends {off}° off after {bench.Time - from} s");
+      }
+      var roll = Flying(spec);
+      var (rolled, began) = (0f, roll.Time);
+      while (rolled < Mathf.Tau && roll.Time < began + 10f) {
+        roll.Run(Bench.Tick, new VehicleInput(0f, 0f, Side: 1f, Free: true));
+        rolled -= roll.Body.Spin.Dot(roll.Body.Rotation.Z) * Bench.Tick;
+      }
+      var fell = Mathf.RadToDeg(roll.Ahead.AngleTo(Vector3.Forward));
+      Check(rolled >= Mathf.Tau && roll.Body.Rotation.Y.Y > 0.97f && fell < 10f, $"{spec.Name}: after a roll it points {fell}° elsewhere");
+    }
   }
 
   private static void Loads() {
