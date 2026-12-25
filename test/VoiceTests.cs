@@ -22,6 +22,8 @@ public static class VoiceTests {
     tests.Add("voice", "Growl makes an engine deeper, not quieter", Growls);
     tests.Add("voice", "A turbine has no beat, and whines", Turbine);
     tests.Add("voice", "A rotor beats as often as its blades pass, and slaps coming down", Beats);
+    tests.Add("voice", "A helicopter sounds different in its cockpit, and louder with load and speed", Cockpit);
+    tests.Add("voice", "Pulled up hard, a rotor slows down for a moment", Sags);
     tests.Add("voice", "Tracks and tires can be heard rolling", Rolls);
     foreach (var blueprint in Garage.All.Append(Garage.Helicopter).Append(Garage.Plane)) {
       tests.Add("voice", $"{blueprint.Name} never makes a sound that is no number", () => StaysFinite(blueprint));
@@ -75,7 +77,7 @@ public static class VoiceTests {
     var (voice, random, piece) = (new VehicleVoice(blueprint.Build()), new Random(7), new float[256]);
     float Some(float most) => random.Next(3) == 0 ? 0f : random.NextSingle() * most;
     for (var change = 0; change < 1500; change++) {
-      var input = new VoiceInput(random.Next(12) != 0, Some(6000f), Some(1f), Some(40f), Some(1f), Some(1f), Some(1f), Some(1f));
+      var input = new VoiceInput(random.Next(12) != 0, Some(6000f), Some(1f), Some(40f), Some(1f), Some(1f), Some(1f), Some(1f), Some(120f), Some(1f));
       for (var i = 0; i < 2; i++) {
         voice.Render(piece, input);
         Check(piece.All(float.IsFinite), $"broken at change {change}, with {input}");
@@ -209,6 +211,38 @@ public static class VoiceTests {
     Steady(voice, flies);
     Steady(voice, default, 1f, settle: 8);
     Check(voice.IsSilent, "never falls silent");
+  }
+
+  private static void Cockpit() {
+    var spec = Garage.Helicopter.Build();
+    Check(new VehicleVoice(spec).HasCockpit && !new VehicleVoice(Garage.Truck.Build()).HasCockpit, "a cockpit where there is none, or none");
+    var hovers = new VoiceInput(true, spec.Engine.RedlineRpm * 0.95f, 0.6f, 0f, 0f, 0f, Rotor: 1f, Inside: 1f);
+    float[] Hear(VoiceInput input) => Steady(new VehicleVoice(spec), input, seconds: 4f, settle: 6);
+    var (inside, outside) = (Hear(hovers), Hear(hovers with { Inside = 0f }));
+    var (bright, brightOutside) = (Bright(inside) / Level(inside), Bright(outside) / Level(outside));
+    Check(bright < brightOutside * 0.7f, $"as bright inside, {bright}, as outside, {brightOutside}");
+    var (fast, pulls) = (Level(Hear(hovers with { Air = 70f })), Level(Hear(hovers with { Load = 1f })));
+    GD.Print($"      level inside {Level(inside):0.00}, fast {fast:0.00}, pulling up {pulls:0.00}, outside {Level(outside):0.00}");
+    Check(Level(inside) is > 0.08f and < 0.4f && fast > Level(inside) * 1.15f && pulls > Level(inside) * 1.1f, $"{Level(inside)}, fast {fast}, pulling up {pulls}");
+  }
+
+  /// <summary>How much of it is above some 1500 Hz.</summary>
+  private static float Bright(float[] sound) {
+    var (low, high) = (0f, new float[sound.Length]);
+    for (var i = 0; i < sound.Length; i++) { high[i] = sound[i] - (low += (sound[i] - low) * 0.35f); }
+    return Level(high);
+  }
+
+  private static void Sags() {
+    var spec = Garage.Helicopter.Build();
+    var (voice, flies) = (new VehicleVoice(spec), new VoiceInput(true, spec.Engine.RedlineRpm * 0.95f, 0.5f, 0f, 0f, 0f, Rotor: 1f));
+    Steady(voice, flies, settle: 6);
+    var pulls = Steady(voice, flies with { Load = 1f }, seconds: 0.75f, settle: 0);
+    var after = Steady(voice, flies with { Load = 1f }, seconds: 0.75f, settle: 6);
+    // The small rotor hums with the large one.
+    var hums = spec.Rotor!.Speed * 5f * spec.Rotor.TailBlades / MathF.Tau;
+    float Pitch(float[] sound) => Enumerable.Range(-60, 81).Select(i => hums * (1f + (i / 1000f))).MaxBy(hertz => At(sound, hertz));
+    Check(Pitch(pulls) < Pitch(after) * 0.99f, $"{Pitch(pulls)} Hz as it pulls up, {Pitch(after)} Hz after");
   }
 
   private static void Rolls() {
