@@ -107,6 +107,7 @@ as it does. `rotor` changes what does not fit:
 | `tilt`, `bank` | how far it leans to speed up, and into a bend at speed, degrees | 20, 38 |
 | `climbRate`, `sinkRate` | m/s | 9, 8 |
 | `turnRate` | on the spot, degrees per second | 50 |
+| `pitchRate`, `rollRate` | how fast it leans while the pilot holds it himself, degrees per second | 32, 48 |
 
 The weight should be just below the rotor: set `balanceZ`.
 

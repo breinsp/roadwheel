@@ -15,7 +15,11 @@ using Godot;
 /// <param name="Handbrake">Locks the wheels that have one.</param>
 /// <param name="Climb">What flies: 1 up, -1 down, 0 holds its height.</param>
 /// <param name="Side">What flies: 1 leans to the right, -1 to the left.</param>
-public readonly record struct VehicleInput(float Drive, float Steer, float Brake = 0f, bool Handbrake = false, float Climb = 0f, float Side = 0f) {
+/// <param name="Free">
+/// What flies stays as it leans when the pilot lets go, instead of coming level: <paramref name="Drive"/>,
+/// <paramref name="Side"/> and <paramref name="Steer"/> say how fast a rotor pitches, rolls and turns, and not how far.
+/// </param>
+public readonly record struct VehicleInput(float Drive, float Steer, float Brake = 0f, bool Handbrake = false, float Climb = 0f, float Side = 0f, bool Free = false) {
   public static readonly VehicleInput Parked = new(0f, 0f, 0f, true);
 
   public const int ByteSize = 6;
@@ -36,14 +40,14 @@ public readonly record struct VehicleInput(float Drive, float Steer, float Brake
     to[0] = (byte)Pack(Drive);
     to[1] = (byte)Pack(Steer);
     to[2] = (byte)MathF.Round((float.IsFinite(Brake) ? Math.Clamp(Brake, 0f, 1f) : 0f) * 255f);
-    to[3] = Handbrake ? (byte)1 : (byte)0;
+    to[3] = (byte)((Handbrake ? 1 : 0) | (Free ? 2 : 0));
     to[4] = (byte)Pack(Climb);
     to[5] = (byte)Pack(Side);
   }
 
   /// <summary>Whatever the bytes are, the result is within its limits.</summary>
   public static VehicleInput Read(ReadOnlySpan<byte> from) =>
-    new(Unpack((sbyte)from[0]), Unpack((sbyte)from[1]), from[2] / 255f, (from[3] & 1) != 0, Unpack((sbyte)from[4]), Unpack((sbyte)from[5]));
+    new(Unpack((sbyte)from[0]), Unpack((sbyte)from[1]), from[2] / 255f, (from[3] & 1) != 0, Unpack((sbyte)from[4]), Unpack((sbyte)from[5]), (from[3] & 2) != 0);
 
   private static sbyte Pack(float value) => (sbyte)MathF.Round((float.IsFinite(value) ? Math.Clamp(value, -1f, 1f) : 0f) * 127f);
   private static float Unpack(sbyte value) => MathF.Max(-1f, value / 127f);

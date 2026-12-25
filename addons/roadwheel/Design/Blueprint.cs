@@ -81,6 +81,9 @@ public sealed record RotorPlacement {
   public float? SinkRate { get; init; }
   /// <summary>On the spot, degrees per second.</summary>
   public float? TurnRate { get; init; }
+  /// <summary>How fast it leans while the pilot holds it himself, degrees per second.</summary>
+  public float? PitchRate { get; init; }
+  public float? RollRate { get; init; }
 }
 
 /// <summary>Wings by hand. What is left out follows from size and weight.</summary>
@@ -423,6 +426,8 @@ public sealed record Blueprint {
       ClimbRate = Rotor?.ClimbRate ?? 9f,
       SinkRate = Rotor?.SinkRate ?? 8f,
       TurnRate = Mathf.DegToRad(Rotor?.TurnRate ?? 50f),
+      PitchRate = Mathf.DegToRad(Rotor?.PitchRate ?? 32f),
+      RollRate = Mathf.DegToRad(Rotor?.RollRate ?? 48f),
       TailHub = Rotor?.TailHub ?? new Vector3(Width * 0.12f, Height * 0.95f, Length * 0.47f),
       TailRadius = tail,
       TailBlades = Rotor?.TailBlades ?? 4,

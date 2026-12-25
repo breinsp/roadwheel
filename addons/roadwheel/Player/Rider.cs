@@ -18,6 +18,10 @@ public partial class Rider : CharacterBody3D {
   private static readonly StringName _jump = "roadwheel_jump";
   private static readonly StringName _run = "roadwheel_run";
   private static readonly StringName _use = "roadwheel_use";
+  private static readonly StringName _down = "roadwheel_down";
+  private static readonly StringName _turnLeft = "roadwheel_turn_left";
+  private static readonly StringName _hover = "roadwheel_auto_hover";
+  private static readonly StringName _point = "roadwheel_point";
   private static readonly StringName _seat = "roadwheel_next_seat";
   private static readonly StringName _view = "roadwheel_view";
   private static readonly StringName _fire = "roadwheel_fire";
@@ -47,6 +51,8 @@ public partial class Rider : CharacterBody3D {
   public int Seat => Vehicle?.Crew.SeatOf(Id) ?? -1;
   /// <summary>The camera is at the seat, not behind the vehicle.</summary>
   public bool FromInside => _inside;
+  /// <summary>A helicopter comes level, stops and holds its height by itself. Without, it stays as it leans.</summary>
+  public bool AutoHover { get; set; }
 
   public override void _Ready() {
     AddActions();
@@ -75,6 +81,10 @@ public partial class Rider : CharacterBody3D {
     Add(_jump, Key.Space, JoyButton.A);
     Add(_run, Key.Shift, JoyButton.LeftStick);
     Add(_use, Key.E, JoyButton.X);
+    Add(_down, Key.Ctrl, JoyButton.B);
+    Add(_turnLeft, Key.Q, JoyButton.Invalid);
+    Add(_hover, Key.H, JoyButton.DpadDown);
+    Add(_point, Key.Alt, JoyButton.LeftShoulder);
     Add(_seat, Key.F, JoyButton.Y);
     Add(_view, Key.V, JoyButton.RightStick);
     Add(_righten, Key.R, JoyButton.DpadUp);
@@ -107,8 +117,9 @@ public partial class Rider : CharacterBody3D {
     if (@event is InputEventMouseMotion motion && Godot.Input.MouseMode == Godot.Input.MouseModeEnum.Captured) {
       Look(-motion.Relative.X * MouseSensitivity, -motion.Relative.Y * MouseSensitivity);
     }
-    else if (@event.IsActionPressed(_use)) { Use(); }
+    else if (@event.IsActionPressed(_use) && !Flies) { Use(); }
     else if (Vehicle is null) { return; }
+    else if (@event.IsActionPressed(_hover)) { AutoHover = !AutoHover; }
     else if (@event.IsActionPressed(_seat)) { NextSeat(); }
     else if (@event.IsActionPressed(_view)) { _inside = !_inside; }
     else if (@event.IsActionPressed(_righten)) { Vehicle.Righten(); }
@@ -242,32 +253,33 @@ public partial class Rider : CharacterBody3D {
     MoveAndSlide();
   }
 
+  /// <summary>In the air, with the stick in hand: some keys then mean something else.</summary>
+  private bool Flies => Vehicle is { Spec.Flies: true } vehicle && SeatSpec is { Role: SeatRole.Driver } && vehicle.Sim.Height > 1f;
+
   /// <summary>
-  /// It flies to where the view points. W and S move the lever, A and D roll by hand, or steer on the ground, and
-  /// Space and Shift pull and push.
+  /// W and S pitch, A and D roll, Q and E turn. Space and Ctrl are up and down for a rotor, and the lever of an engine
+  /// for wings, which also fly to where the view points as long as Alt is held.
   /// </summary>
   private void Fly(Vehicle vehicle) {
-    var drive = Godot.Input.GetActionStrength(_forward) - Godot.Input.GetActionStrength(_back);
+    var pitch = Godot.Input.GetActionStrength(_forward) - Godot.Input.GetActionStrength(_back);
     var side = Godot.Input.GetActionStrength(_right) - Godot.Input.GetActionStrength(_left);
-    var climb = Godot.Input.GetActionStrength(_jump) - Godot.Input.GetActionStrength(_run);
-    var input = vehicle.Sim.WheelsOut && vehicle.Sim.Height < 1f
-      ? new VehicleInput(drive, side)
-      : vehicle.Toward(new Basis(Vector3.Up, _yaw) * new Basis(Vector3.Right, _pitch) * Vector3.Forward, drive);
-    if (side != 0f) { input = input with { Side = side }; }
-    if (climb != 0f) { input = input with { Climb = climb }; }
-    vehicle.Input = input;
+    var turn = (Flies ? Godot.Input.GetActionStrength(_use) : 0f) - Godot.Input.GetActionStrength(_turnLeft);
+    var lift = Godot.Input.GetActionStrength(_jump) - Godot.Input.GetActionStrength(_down);
+    if (vehicle.Spec.Wings is null) { vehicle.Input = new VehicleInput(pitch, turn, Climb: lift, Side: side, Free: !AutoHover); }
+    else if (Flies && Godot.Input.IsActionPressed(_point)) {
+      vehicle.Input = vehicle.Toward(new Basis(Vector3.Up, _yaw) * new Basis(Vector3.Right, _pitch) * Vector3.Forward, lift);
+    }
+    else { vehicle.Input = new VehicleInput(lift, turn, Climb: -pitch, Side: side, Free: true); }
   }
 
   private void Operate(Vehicle vehicle) {
     if (SeatSpec is not { } seat) { return; }
-    if (seat.Role == SeatRole.Driver && vehicle.Spec.Wings is not null) { Fly(vehicle); }
+    if (seat.Role == SeatRole.Driver && vehicle.Spec.Flies) { Fly(vehicle); }
     else if (seat.Role == SeatRole.Driver) {
-      var flies = vehicle.Spec.Rotor is not null;
       vehicle.Input = new VehicleInput(
         Godot.Input.GetActionStrength(_forward) - Godot.Input.GetActionStrength(_back),
         Godot.Input.GetActionStrength(_right) - Godot.Input.GetActionStrength(_left),
-        0f, !flies && Godot.Input.IsActionPressed(_jump),
-        flies ? Godot.Input.GetActionStrength(_jump) - Godot.Input.GetActionStrength(_run) : 0f);
+        0f, Godot.Input.IsActionPressed(_jump));
     }
     if (!seat.Aims) { return; }
     // Aim where the middle of the view hits, not in parallel to it.
@@ -299,7 +311,7 @@ public partial class Rider : CharacterBody3D {
       return;
     }
     // Swings back behind the vehicle by itself while driving.
-    if (seat.Role == SeatRole.Driver && vehicle.Spec.Wings is null && MathF.Abs(vehicle.Speed) > 3f && Godot.Input.GetLastMouseVelocity().LengthSquared() < 1f) {
+    if (seat.Role == SeatRole.Driver && !Godot.Input.IsActionPressed(_point) && MathF.Abs(vehicle.Speed) > 3f && Godot.Input.GetLastMouseVelocity().LengthSquared() < 1f) {
       var ahead = vehicle.Velocity * MathF.Sign(vehicle.Speed);
       var behind = MathF.Atan2(-ahead.X, -ahead.Z);
       _yaw = Mathf.LerpAngle(_yaw, behind, 1f - MathF.Exp(-1.6f * dt));
