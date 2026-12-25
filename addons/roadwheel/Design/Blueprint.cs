@@ -269,12 +269,13 @@ public sealed record Blueprint {
     for (var gear = 0; gear < Gears; gear++) {
       ratios.Add(top * MathF.Pow(spread, Gears - 1 - gear));
     }
-    var reverse = ratios[0] * 0.95f;
     var climbs = Flies ? 0f : Climbs ?? (IsTracked || places.All(w => w.Drive) ? 0.6f : 0f);
     // With a tenth to spare over its weight and the grass, from the torque there is as the clutch bites.
     var slope = MathF.Atan(climbs);
     var low = weight * (MathF.Sin(slope) + (0.05f * MathF.Cos(slope))) * 1.1f * radius / (peakTorque * 0.9f * 0.9f);
     var hasLow = climbs > 0f && low > ratios[0] * 1.05f;
+    // Backwards there is only one gear: between the low one and the first, slow but good for most hills.
+    var reverse = 0.95f * (hasLow ? MathF.Sqrt(low * ratios[0]) : ratios[0]);
     if (hasLow) { ratios.Insert(0, low); }
 
     var rotor = Style == BodyStyle.Helicopter ? MakeRotor() : null;

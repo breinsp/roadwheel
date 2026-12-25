@@ -506,10 +506,11 @@ public sealed partial class VehicleSim {
     var gear = Drive.Gear;
     var hill = uphill > _hill && throttle > 0f;
     var road = perRatio * ratios[gear - 1];
+    // Who lets go on a hill keeps the gear, as the next one would be the wrong one a moment later.
     // On soft ground the wheels always turn a bit faster than the road goes by, so the engine can be done with a gear first.
     var done = road > redline * Mathf.Lerp(0.5f, 0.93f, throttle) || (EngineRpm > redline * 0.96f && road > redline * 0.78f);
     if (gear < ratios.Length && done
-        && (!hill || Holds(speed - (uphill * (Spec.Gearbox.ShiftTime + 0.1f)), ratios[gear], throttle, uphill, 1.08f, 1.2f))) {
+        && (uphill <= _hill || (hill && Holds(speed - (uphill * (Spec.Gearbox.ShiftTime + 0.1f)), ratios[gear], throttle, uphill, 1.08f, 1.2f)))) {
       Shift(gear + 1);
     }
     else if (gear > (Spec.Gearbox.HasLow && !hill ? 2 : 1) && perRatio * ratios[gear - 2] < redline * Mathf.Lerp(0.36f, 0.72f, throttle)

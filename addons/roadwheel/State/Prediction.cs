@@ -15,6 +15,8 @@ public sealed class Prediction {
   private const int Capacity = 128;
   /// <summary>In which time tyres and dampers end most of a slide, a spin or a bounce, s.</summary>
   private const float Settling = 0.1f;
+  /// <summary>How long another gear can be a shift that only one has made so far, s.</summary>
+  private const float Shifting = 0.6f;
 
   private readonly Vehicle _vehicle;
   private readonly VehiclePose[] _poses = new VehiclePose[Capacity];
@@ -22,6 +24,8 @@ public sealed class Prediction {
   private readonly VehiclePose _incoming;
   private readonly float _tick;
   private int _first, _count;
+  /// <summary>Since which input the gears have differed.</summary>
+  private uint? _apart;
 
   public Prediction(Vehicle vehicle) {
     _vehicle = vehicle;
@@ -34,7 +38,7 @@ public sealed class Prediction {
   public float Error { get; private set; }
 
   /// <summary>Forgets everything, as after getting in or being put somewhere else.</summary>
-  public void Clear() => _count = 0;
+  public void Clear() => (_count, _apart) = (0, null);
 
   /// <summary>Remembers where the vehicle is now, one physics tick after it got input number so-and-so.</summary>
   public void Record(uint number) {
@@ -77,10 +81,21 @@ public sealed class Prediction {
         _vehicle.Sim.Drive.Throttle = Math.Clamp(_vehicle.Sim.Drive.Throttle + moved, 0f, 1f);
       }
     }
+    else { TakeGear(number, then.Gear, truth.Gear); }
     // The poses left are as good as if they had been right from here on.
     Drop(1);
     _vehicle.TakeTurrets(truth);
     return true;
+  }
+
+  /// <summary>Up a hill either of two gears may do, so after a shift that only one of them made they would stay apart.</summary>
+  private void TakeGear(uint number, int then, int truth) {
+    if (then == truth) { _apart = null; return; }
+    _apart ??= number;
+    if ((number - _apart.Value) * _tick < Shifting) { return; }
+    _apart = null;
+    for (var i = 1; i < _count; i++) { _poses[(_first + i) % Capacity].Gear = truth; }
+    (_vehicle.Sim.Drive.Gear, _vehicle.Sim.Drive.SinceShift) = (truth, 0f);
   }
 
   private void Drop(int poses) {

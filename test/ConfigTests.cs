@@ -38,6 +38,13 @@ public static class ConfigTests {
     var least = int.MaxValue;
     flat.Run(12f, b => { least = Math.Min(least, b.Sim.Drive.Gear); return new VehicleInput(b.Time < 6f ? 1f : -0.5f, 0f); });
     Check(!spec.Gearbox.HasLow || least != 1, "needs its low gear where it is level");
+    if (all) {
+      // Down there is no way on: back up again, from a standstill.
+      var back = new Bench(spec, -0.4f) { Surface = Surface.Grass };
+      back.Run(1f, VehicleInput.Parked);
+      back.Run(10f, _ => new VehicleInput(-1f, 0f));
+      Check(back.Speed < -0.5f, $"{back.Speed:0.0} m/s backwards up a slope of 0.4");
+    }
     foreach (var surface in new[] { Surface.Asphalt, Surface.Grass }) {
       foreach (var slope in new[] { 0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f }) {
         // What only some of its wheels drive gets as far as those hold.
@@ -49,6 +56,10 @@ public static class ConfigTests {
           if (b.Sim.Drive.Gear != gear) { (gear, shifts) = (b.Sim.Drive.Gear, shifts + 1); }
           return new VehicleInput(1f, 0f);
         });
+        gear = bench.Sim.Drive.Gear;
+        bench.Run(0.6f, _ => new VehicleInput(0f, 0f));
+        Check(slope < 0.3f || bench.Sim.Drive.Gear <= gear, $"changes up to {bench.Sim.Drive.Gear} from {gear} when let go up a slope of {slope}");
+        bench.Run(8f, _ => new VehicleInput(1f, 0f));
         Check(bench.Speed > 0.8f, $"{bench.Speed:0.0} m/s up a slope of {slope} on {surface.Name}");
         Check(shifts <= spec.Gearbox.Forward.Length + 1, $"changed gears {shifts} times up a slope of {slope} on {surface.Name}");
       }
