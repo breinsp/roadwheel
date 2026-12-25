@@ -259,8 +259,10 @@ public partial class Demo : Node3D {
         // One file from any side: --model=lav-25 --from=-6,2,-7, in the space of the vehicle.
         var model = Park(VehicleConfig.Load($"res://demo/vehicles/{Option("--model=")}.json"), new Vector3(60f, 0.3f, 0f), 0f);
         var from = Option("--from=").Split(',').Select(n => n.ToFloat()).ToArray();
-        // --beside=m1a1 for another one to its right, to compare them.
-        if (Option("--beside=") is { Length: > 0 } other) { Park(VehicleConfig.Load($"res://demo/vehicles/{other}.json"), new Vector3(65f, 0.3f, 0f), 0f); }
+        // --beside=m1a1 for another one to its right, to compare them, or --beside=a-10,18 for so many meters away.
+        if (Option("--beside=").Split(',') is [{ Length: > 0 } other, .. var away]) {
+          Park(VehicleConfig.Load($"res://demo/vehicles/{other}.json"), new Vector3(60f + (away.Length > 0 ? away[0].ToFloat() : 5f), 0.3f, 0f), 0f);
+        }
         // One direction for each turret: --aim=1,0,0/0,0,-1
         var aims = Option("--aim=").Split('/', System.StringSplitOptions.RemoveEmptyEntries);
         for (var i = 0; i < aims.Length && i < model.Aims.Length; i++) {
