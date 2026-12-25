@@ -14,6 +14,7 @@ public static class ConfigTests {
     foreach (var file in DirAccess.GetFilesAt("res://demo/vehicles").Where(f => f.EndsWith(".json"))) {
       if (VehicleConfig.Load($"res://demo/vehicles/{file}").Flies) { continue; }
       tests.Add("config", $"{file} stands level, drives, turns and stops", () => Drives(VehicleConfig.Load($"res://demo/vehicles/{file}")));
+      tests.Add("config", $"{file} gets up steep hills without changing gears all the way", () => Climbs(VehicleConfig.Load($"res://demo/vehicles/{file}")));
       tests.Add("config", $"{file} does so in the physics engine", () => InWorld(VehicleConfig.Load($"res://demo/vehicles/{file}")));
     }
     tests.Add("config", "The examples in the documentation work", Documented);
@@ -28,6 +29,30 @@ public static class ConfigTests {
     tests.Add("config", "Cars and trucks after real ones have their size", RealCarSizes);
     tests.Add("config", "Windows are see-through, and what is hidden still collides", Windows);
     tests.Add("config", "A seat says how somebody is in it", Seats);
+  }
+
+  private static void Climbs(Blueprint blueprint) {
+    var spec = blueprint.Build();
+    var all = spec.Wheels.All(w => w.Driven || w.Track >= 0);
+    var flat = new Bench(spec);
+    var least = int.MaxValue;
+    flat.Run(12f, b => { least = Math.Min(least, b.Sim.Drive.Gear); return new VehicleInput(b.Time < 6f ? 1f : -0.5f, 0f); });
+    Check(!spec.Gearbox.HasLow || least != 1, "needs its low gear where it is level");
+    foreach (var surface in new[] { Surface.Asphalt, Surface.Grass }) {
+      foreach (var slope in new[] { 0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f }) {
+        // What only some of its wheels drive gets as far as those hold.
+        if (!all && slope > 0.2f) { continue; }
+        var bench = new Bench(spec, slope) { Surface = surface };
+        bench.Run(1f, VehicleInput.Parked);
+        var (gear, shifts) = (bench.Sim.Drive.Gear, 0);
+        bench.Run(30f, b => {
+          if (b.Sim.Drive.Gear != gear) { (gear, shifts) = (b.Sim.Drive.Gear, shifts + 1); }
+          return new VehicleInput(1f, 0f);
+        });
+        Check(bench.Speed > 0.8f, $"{bench.Speed:0.0} m/s up a slope of {slope} on {surface.Name}");
+        Check(shifts <= spec.Gearbox.Forward.Length + 1, $"changed gears {shifts} times up a slope of {slope} on {surface.Name}");
+      }
+    }
   }
 
   private static void Drives(Blueprint blueprint) {

@@ -93,10 +93,16 @@ public sealed record EngineSpec {
 public sealed record GearboxSpec {
   /// <summary>Overall ratios, final drive included, first gear first.</summary>
   public required float[] Forward { get; init; }
+  /// <summary>Whether the first of them is only for hills. Elsewhere it starts in the second.</summary>
+  public bool HasLow { get; init; }
   public required float Reverse { get; init; }
   public required float ShiftTime { get; init; }
   public required float ClutchTorque { get; init; }
   public float Efficiency { get; init; } = 0.9f;
+
+  /// <summary>What a driver calls a gear: R, N, L for the low one, and 1 upward.</summary>
+  public string NameOf(int gear) => gear switch { < 0 => "R", 0 => "N", 1 when HasLow => "L", _ => (HasLow ? gear - 1 : gear).ToString() };
+
   /// <summary>Torque that holds driven wheels at one speed, N·m. 0 is an open differential.</summary>
   public float Lock { get; init; }
 }

@@ -100,6 +100,7 @@ fast on the spot and little at speed. A broken main rotor carries a bit less tha
 | weight per wheel and `Sag` | spring stiffness |
 | stiffness, weight and `Damping` | dampers |
 | `TopSpeed` and `RedlineRpm` | the highest gear; the others are spread below it |
+| weight, power and `Climbs` | a low gear for hills, if the others are too high for that slope |
 | `PowerKw` | torque curve, engine inertia, clutch |
 | grip and load | brakes that can just lock the wheels |
 | length, wheels and `Axles` | where the axles go, and the hull around them |

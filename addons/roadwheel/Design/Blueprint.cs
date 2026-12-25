@@ -171,6 +171,12 @@ public sealed record Blueprint {
   /// <summary>Whether a turbo can be heard; by default in diesels.</summary>
   public bool? Turbo { get; init; }
   public int Gears { get; init; } = 5;
+  /// <summary>
+  /// The slope it can climb, on grass: 0.6 rises 6 m over 10 m. Where <see cref="Gears"/> are too high for that it gets
+  /// a low one more, for hills only. By default 0.6 where every wheel or belt drives, and what the gears give where they
+  /// do not. Tires without grip still stop it earlier.
+  /// </summary>
+  public float? Climbs { get; init; }
   /// <summary>Axles, or road wheels on each side of a tracked vehicle.</summary>
   public int Axles { get; init; } = 2;
   public int SteeredAxles { get; init; } = 1;
@@ -259,10 +265,17 @@ public sealed record Blueprint {
     var radius = IsTracked ? sprocket : (places.Find(w => w.Drive) ?? places[0]).Radius!.Value;
     var top = redline * 0.96f / (TopSpeed / radius);
     var spread = MathF.Min(1.62f, MathF.Pow(IsTracked ? 9f : Mass > 5000f ? 8f : 4.6f, 1f / MathF.Max(1, Gears - 1)));
-    var ratios = new float[Gears];
+    var ratios = new List<float>();
     for (var gear = 0; gear < Gears; gear++) {
-      ratios[gear] = top * MathF.Pow(spread, Gears - 1 - gear);
+      ratios.Add(top * MathF.Pow(spread, Gears - 1 - gear));
     }
+    var reverse = ratios[0] * 0.95f;
+    var climbs = Flies ? 0f : Climbs ?? (IsTracked || places.All(w => w.Drive) ? 0.6f : 0f);
+    // With a tenth to spare over its weight and the grass, from the torque there is as the clutch bites.
+    var slope = MathF.Atan(climbs);
+    var low = weight * (MathF.Sin(slope) + (0.05f * MathF.Cos(slope))) * 1.1f * radius / (peakTorque * 0.9f * 0.9f);
+    var hasLow = climbs > 0f && low > ratios[0] * 1.05f;
+    if (hasLow) { ratios.Insert(0, low); }
 
     var rotor = Style == BodyStyle.Helicopter ? MakeRotor() : null;
     var kind = Engine ?? (Flies ? EngineKind.Turbine : RedlineRpm < 3500f ? EngineKind.Diesel : EngineKind.Petrol);
@@ -296,8 +309,9 @@ public sealed record Blueprint {
         Friction = peakTorque * 0.22f,
       },
       Gearbox = new GearboxSpec {
-        Forward = ratios,
-        Reverse = ratios[0] * 0.95f,
+        Forward = [.. ratios],
+        HasLow = hasLow,
+        Reverse = reverse,
         ShiftTime = Mass > 5000f ? 0.35f : 0.22f,
         ClutchTorque = peakTorque * 1.8f,
         Lock = DiffLock * weight * Grip * WheelRadius / wheels.Count,

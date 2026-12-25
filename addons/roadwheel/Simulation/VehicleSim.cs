@@ -239,7 +239,7 @@ public sealed partial class VehicleSim {
 
   /// <summary>Back to standing still with the engine idling.</summary>
   public void Reset() {
-    Drive = new DriveState { EngineSpeed = Spec.Engine.IdleRpm / RpmPerRad, Gear = 1, SinceShift = 10f };
+    Drive = new DriveState { EngineSpeed = Spec.Engine.IdleRpm / RpmPerRad, Gear = Spec.Gearbox.HasLow ? 2 : 1, SinceShift = 10f };
     Array.Clear(Wheels);
     Array.Clear(Reports);
     Array.Clear(TrackSpeeds);
@@ -297,7 +297,7 @@ public sealed partial class VehicleSim {
     var pedals = Spec.Rotor is not null ? new VehicleInput(0f, input.Steer, input.Brake, input.Handbrake)
       : Spec.Wings is not null ? new VehicleInput(0f, Math.Clamp(input.Steer + (Stands() ? input.Side : 0f), -1f, 1f), input.Brake, input.Handbrake)
       : input;
-    PrepareControls(pedals, speed, dt, out var throttle, out var brake);
+    PrepareControls(pedals, speed, -gravity.Dot(ahead), dt, out var throttle, out var brake);
     var (lift, firm, wanted) = (Vector3.Zero, Vector3.Zero, Vector3.Zero);
     if (Spec.Rotor is { } rotor) {
       throttle = Powered ? Math.Clamp(((Spec.Engine.RedlineRpm * 0.95f) - EngineRpm) / (Spec.Engine.RedlineRpm * 0.1f), 0f, 1f) : 0f;
@@ -440,7 +440,11 @@ public sealed partial class VehicleSim {
     }
   }
 
-  private void PrepareControls(in VehicleInput input, float speed, float dt, out float throttle, out float brake) {
+  /// <summary>From here on it chooses its gears for a hill: what its weight takes off its speed, m/s².</summary>
+  private const float _hill = 0.5f;
+
+  /// <param name="uphill">What its weight takes off its speed, m/s².</param>
+  private void PrepareControls(in VehicleInput input, float speed, float uphill, float dt, out float throttle, out float brake) {
     var drive = Math.Clamp(input.Drive, -1f, 1f);
     brake = Math.Clamp(input.Brake, 0f, 1f);
     throttle = 0f;
@@ -451,7 +455,7 @@ public sealed partial class VehicleSim {
     else if (drive < 0f && speed > 0.8f) { brake = MathF.Max(brake, -drive); }
     else if (drive > 0f) {
       throttle = drive;
-      if (Drive.Gear < 1) { Shift(1); }
+      if (Drive.Gear < 1 || (Drive.Gear == 1 && uphill < _hill && MathF.Abs(speed) < 0.5f)) { Shift(Start(throttle, uphill)); }
     }
     else if (drive < 0f) {
       throttle = -drive;
@@ -479,8 +483,12 @@ public sealed partial class VehicleSim {
     Drive.Steer = Mathf.MoveToward(Drive.Steer, target, Spec.Steering.Rate * (easing ? 1.5f : 1f) * dt);
     Drive.ShiftLeft = MathF.Max(0f, Drive.ShiftLeft - dt);
     Drive.SinceShift = MathF.Min(10f, Drive.SinceShift + dt);
-    ChooseGear(MathF.Abs(speed), throttle);
+    ChooseGear(MathF.Abs(speed), throttle, uphill);
   }
+
+  /// <summary>The gear to start in: the low one only on a hill that is too steep for the next.</summary>
+  private int Start(float throttle, float uphill) =>
+    Spec.Gearbox.HasLow && (uphill < _hill || Holds(0f, Spec.Gearbox.Forward[1], throttle, uphill, 1.12f, 1.2f)) ? 2 : 1;
 
   private void Shift(int gear) {
     if (Drive.Gear == gear) { return; }
@@ -489,19 +497,47 @@ public sealed partial class VehicleSim {
     Drive.SinceShift = 0f;
   }
 
-  private void ChooseGear(float speed, float throttle) {
+  private void ChooseGear(float speed, float throttle, float uphill) {
     if (Drive.Gear < 1 || Drive.SinceShift < Spec.Gearbox.ShiftTime + 0.35f) { return; }
     // By road speed rather than wheel speed, so spinning wheels do not shift up.
     var perRatio = speed / DrivenRadius() * RpmPerRad;
     var ratios = Spec.Gearbox.Forward;
     var redline = Spec.Engine.RedlineRpm;
     var gear = Drive.Gear;
-    if (gear < ratios.Length && perRatio * ratios[gear - 1] > redline * Mathf.Lerp(0.5f, 0.93f, throttle)) {
+    var hill = uphill > _hill && throttle > 0f;
+    var road = perRatio * ratios[gear - 1];
+    // On soft ground the wheels always turn a bit faster than the road goes by, so the engine can be done with a gear first.
+    var done = road > redline * Mathf.Lerp(0.5f, 0.93f, throttle) || (EngineRpm > redline * 0.96f && road > redline * 0.78f);
+    if (gear < ratios.Length && done
+        && (!hill || Holds(speed - (uphill * (Spec.Gearbox.ShiftTime + 0.1f)), ratios[gear], throttle, uphill, 1.12f, 1.2f))) {
       Shift(gear + 1);
     }
-    else if (gear > 1 && perRatio * ratios[gear - 2] < redline * Mathf.Lerp(0.36f, 0.72f, throttle)) {
+    else if (gear > (Spec.Gearbox.HasLow && !hill ? 2 : 1) && perRatio * ratios[gear - 2] < redline * Mathf.Lerp(0.36f, 0.72f, throttle)
+        && (!hill || !Holds(speed, ratios[gear - 1], throttle, uphill, 1.02f, 1.05f))) {
       Shift(gear - 1);
     }
+  }
+
+  /// <summary>
+  /// Whether the engine keeps the speed up a hill in a gear, with some to spare. Where it does, that gear is good enough
+  /// even at few turns, so it does not change up and down all the way.
+  /// </summary>
+  /// <param name="spare">How much more than the hill takes, as a factor.</param>
+  /// <param name="slipping">The same on top while the clutch slips.</param>
+  private bool Holds(float speed, float ratio, float throttle, float uphill, float spare, float slipping) {
+    var rpm = speed / DrivenRadius() * RpmPerRad * ratio;
+    var least = Spec.Engine.IdleRpm * 1.4f;
+    if (rpm < least) {
+      // The clutch slips, which has to be over soon: it takes more than just enough.
+      rpm = least;
+      spare *= slipping;
+    }
+    var rolling = 0f;
+    for (var i = 0; i < Contacts.Length; i++) {
+      if (Contacts[i].Touching) { rolling += Contacts[i].Surface.Rolling * 9.8f / Contacts.Length; }
+    }
+    var pull = throttle * Spec.Engine.TorqueAt(rpm) * ratio * Spec.Gearbox.Efficiency / DrivenRadius();
+    return pull > (Spec.Mass * ((uphill * spare) + rolling)) + (0.6f * Spec.DragArea * speed * speed);
   }
 
   private float DrivenRadius() {
@@ -589,12 +625,14 @@ public sealed partial class VehicleSim {
     Drive.EngineSpeed = MathF.Max(0f, Drive.EngineSpeed + ((torque - clutch) * h / engine.Inertia));
 
     if (_drivenCount == 0) { return; }
+    // At a crawl it takes hold before a wheel spins, since one with little weight on it, as in front on a steep hill, would hold up all others.
+    var firm = Mathf.Lerp(0.9f, 0.3f, Math.Clamp((MathF.Abs(mean) - 3f) / 3f, 0f, 1f));
     var share = clutch * ratio * (clutch * ratio * mean >= 0f ? box.Efficiency : 1f) / _drivenCount;
     for (var s = 0; s < _speed.Length; s++) {
       if (!_driven[s]) { continue; }
       _torque[s] += share * _scale[s];
       if (!_steersByTracks && box.Lock > 0f) {
-        _torque[s] += Math.Clamp(((mean / _scale[s]) - _speed[s]) * _inertia[s] / h * 0.3f, -box.Lock, box.Lock);
+        _torque[s] += Math.Clamp(((mean / _scale[s]) - _speed[s]) * _inertia[s] / h * firm, -box.Lock, box.Lock);
       }
     }
   }

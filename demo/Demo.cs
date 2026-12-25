@@ -200,7 +200,7 @@ public partial class Demo : Node3D {
       return;
     }
     var sim = vehicle.Sim;
-    var gear = sim.Drive.Gear switch { < 0 => "R", 0 => "N", var g => g.ToString() };
+    var gear = vehicle.Spec.Gearbox.NameOf(sim.Drive.Gear);
     var how = vehicle.Spec.Wings is not null ? $"{vehicle.GlobalPosition.Y:0} m   {vehicle.Velocity.Y:+0;-0;0} m/s   lever {sim.Drive.Throttle * 100f:0} %" + (sim.WheelsOut ? "   wheels out" : "")
       : vehicle.Spec.Rotor is null ? $"gear {gear}   {sim.EngineRpm:0} rpm" : $"{MathF.Max(0f, sim.Height):0} m up   {vehicle.Velocity.Y:+0;-0;0} m/s   rotor {sim.RotorShare * 100f:0} %   auto-hover {(_rider.AutoHover ? "on" : "off")}";
     var text = new StringBuilder($"{vehicle.Spec.Name}\n{MathF.Abs(vehicle.Speed) * 3.6f:0} km/h   {how}\n");

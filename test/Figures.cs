@@ -2,6 +2,7 @@ namespace Roadwheel.Test;
 
 using System;
 using System.Diagnostics;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 
@@ -9,7 +10,12 @@ using Godot;
 public static class Figures {
   public static void Register(Tests tests) {
     tests.Add("figures", "fleet", () => Fleet(tests));
+    foreach (var file in DirAccess.GetFilesAt("res://demo/vehicles").Where(f => f.EndsWith(".json"))) {
+      var blueprint = VehicleConfig.Load($"res://demo/vehicles/{file}");
+      if (!blueprint.Flies) { tests.Add("climb", file, () => Hills(blueprint)); }
+    }
     foreach (var blueprint in Garage.All) {
+      tests.Add("climb", blueprint.Name, () => Hills(blueprint));
       tests.Add("figures", blueprint.Name, () => Print(blueprint));
       tests.Add("feel", $"{blueprint.Name} steers", () => Steering(blueprint));
       tests.Add("grip", $"{blueprint.Name} on soft ground", () => OnGround(blueprint));
@@ -48,6 +54,30 @@ public static class Figures {
       await tests.Ticks(1);
       GD.Print($"60 vehicles {(pass == 0 ? "driving" : "parked")}: {all:0.00} ms a tick, {script:0.00} ms of it in vehicles, {bytes / 300} bytes of garbage");
     }
+  }
+
+  /// <summary>Up slopes for 30 s: the speed at the end, and how often it changed gears.</summary>
+  private static void Hills(Blueprint blueprint) {
+    foreach (var surface in new[] { Surface.Grass, Surface.Asphalt }) { Hills(blueprint, surface); }
+  }
+
+  private static void Hills(Blueprint blueprint, Surface surface) {
+    var line = $"{blueprint.Name,-15} {surface.Name,-8}";
+    foreach (var slope in new[] { 0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f, 0.7f }) {
+      var bench = new Bench(blueprint.Build(), slope) { Surface = surface };
+      bench.Run(1f, VehicleInput.Parked);
+      var (gear, shifts) = (1, 0);
+      bench.Run(30f, b => {
+        if (b.Sim.Drive.Gear != gear) { (gear, shifts) = (b.Sim.Drive.Gear, shifts + 1); }
+        return new VehicleInput(1f, 0f);
+      });
+      line += $" | {slope:0.0}: {bench.Speed * 3.6f,5:0.0} km/h {shifts,2}";
+    }
+    var flat = new Bench(blueprint.Build());
+    flat.Run(1f, VehicleInput.Parked);
+    while (flat.Speed < 40f / 3.6f && flat.Time < 60f) { flat.Run(Bench.Tick, new VehicleInput(1f, 0f)); }
+    line += $" | 0 to 40 in {flat.Time - 1f:0.0} s, top {new Bench(blueprint.Build()).ReachTopSpeed() * 3.6f:0} km/h";
+    GD.Print(line);
   }
 
   /// <summary>Seconds from turning the wheel to 80 % of the turn, and back to 20 % after letting go.</summary>
