@@ -303,6 +303,15 @@ public static class FlightTests {
     Check(VehicleDamage.PartAt(spec, new(0.9f, 2.7f, -0.9f)).Part == VehiclePart.Engine, "not the engine");
     Check(VehicleDamage.PartAt(spec, new(0.4f, 1.6f, 3.5f)).Part == VehiclePart.Hull, "not the boom");
     Check(spec.Size.X is > 2.2f and < 4.6f && spec.Size.Z is > 14.5f and < 17f, $"it is {spec.Size}");
+    foreach (var (name, mast, tail, engine, boom, length) in new[] {
+      ("mi-8", new Vector3(0.1f, 4.3f, -3.7f), new Vector3(-0.5f, 4.44f, 9.1f), new Vector3(0.4f, 3f, -5f), new Vector3(0.1f, 2.4f, 5f), 18.3f),
+      ("mi-24", new Vector3(0.1f, 3.9f, -2.9f), new Vector3(-0.4f, 3.7f, 7.8f), new Vector3(0.3f, 2.8f, -4.7f), new Vector3(0.1f, 2.1f, 4f), 17.5f),
+    }) {
+      spec = VehicleConfig.Load($"res://demo/vehicles/{name}.json").Build();
+      var found = new[] { mast, tail, engine, boom }.Select(at => VehicleDamage.PartAt(spec, at).Part).ToArray();
+      Check(found is [VehiclePart.Rotor, VehiclePart.TailRotor, VehiclePart.Engine, VehiclePart.Hull], $"{name}: {string.Join(", ", found)}");
+      Check(MathF.Abs(spec.Size.Z - length) < 1.2f, $"{name}: it is {spec.Size}");
+    }
   }
 
   private static void Weak() {
