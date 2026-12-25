@@ -138,7 +138,7 @@ The weight should be just ahead of the main wheels: set `balanceZ`. See [a-10.js
 `parts` replaces the hull of the style, `details` adds to it, and `seats` replaces its seats. See
 [flatbed.json](../demo/vehicles/flatbed.json) for a simple one, and [m1a1.json](../demo/vehicles/m1a1.json),
 [t-72b.json](../demo/vehicles/t-72b.json), [lav-25.json](../demo/vehicles/lav-25.json) and [btr-80a.json](../demo/vehicles/btr-80a.json) for real vehicles with everything on them, and
-[humvee.json](../demo/vehicles/humvee.json) for a hollow cab with an inside.
+[humvee.json](../demo/vehicles/humvee.json) or [uaz-469.json](../demo/vehicles/uaz-469.json) for a hollow cab with an inside.
 
 | Part | |
 |---|---|
