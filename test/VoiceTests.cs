@@ -101,10 +101,12 @@ public static class VoiceTests {
     var vehicle = Vehicle.Create(Garage.Plane.Build(), visuals: false);
     var sound = VehicleSound.Create(vehicle);
     var frames = new Vector2[2048];
+    var path = sound.Path();
+    path.Follow(0.1, Vector3.Zero, Vector3.Forward * 10f, Vector3.Zero, Vector3.Forward);
     var runs = new VoiceInput(true, 3000f, 0.8f, 0f, 0f, 0f);
-    sound.Make(frames, runs with { Speed = float.NaN });
+    sound.Make(frames, path, runs with { Speed = float.NaN });
     Check(frames.All(frame => frame.IsFinite()), "passes on what is no number");
-    for (var i = 0; i < 20; i++) { sound.Make(frames, runs); }
+    for (var i = 0; i < 20; i++) { sound.Make(frames, path, runs); }
     Check(frames.All(frame => frame.IsFinite()) && frames.Any(frame => MathF.Abs(frame.X) > 0.01f), "stays silent");
     sound.Free();
     vehicle.Free();
@@ -228,7 +230,7 @@ public static class VoiceTests {
     }
   }
 
-  private static void Save(string name, short[] made, int rate) {
+  internal static void Save(string name, short[] made, int rate) {
     var bytes = new byte[made.Length * 2];
     Buffer.BlockCopy(made, 0, bytes, 0, bytes.Length);
     DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath("res://artifacts/voices"));
