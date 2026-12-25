@@ -209,7 +209,7 @@ public partial class Demo : Node3D {
     }
     _status.Text = text.ToString();
     _help.Text = vehicle.Spec.Wings is not null && _rider.Seat == 0
-      ? "W and S pitch, A and D roll, Q and E turn, Space and Ctrl throttle, Ctrl at zero brakes, hold Alt to fly to where you look\nTo take off: Space, then S at 220 km/h. V view, E get out on the ground"
+      ? "W and S pitch, A and D roll, Q and E turn, Space and Ctrl throttle, Ctrl at zero brakes, G wheels, hold Alt to fly to where you look\nTo take off: Space, then S at 220 km/h. V view, E get out on the ground"
       : vehicle.Spec.Seats[_rider.Seat].Aims
       ? "Mouse aim, left button fire, F next seat, 1-9 seat, V view, E get out"
       : vehicle.Spec.Rotor is not null && _rider.Seat == 0 ? "W and S pitch, A and D roll, Q and E turn, Space up, Ctrl down, H auto-hover, F next seat, 1-9 seat, V view, E get out on the ground"

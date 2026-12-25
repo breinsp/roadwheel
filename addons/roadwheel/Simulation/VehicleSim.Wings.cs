@@ -14,10 +14,12 @@ public sealed partial class VehicleSim {
   private const float LeverRate = 0.7f, FlapRate = 0.12f;
   /// <summary>The nose comes up no further than this while the wheels are on the ground, or the tail would hit it.</summary>
   private const float LiftOff = 0.17f;
+  /// <summary>How far above the ground they have to be to come out, m.</summary>
+  private const float RoomForWheels = 0.2f;
   /// <summary>What lift costs in drag, by its square.</summary>
   private const float LiftDrag = 0.045f;
 
-  /// <summary>Whether the wheels are out. They go in and out by themselves.</summary>
+  /// <summary>Whether the wheels are out. They go in and out by themselves, unless the pilot does it: see <see cref="VehicleInput.Wheels"/>.</summary>
   public bool WheelsOut => Spec.Wings is null || Drive.Gear != 0;
 
   /// <summary>How steeply the air meets the wings, radians.</summary>
@@ -46,8 +48,14 @@ public sealed partial class VehicleSim {
     Drive.EngineSpeed = Mathf.MoveToward(Drive.EngineSpeed, wanted, (full - idle) / wings.SpoolTime * dt);
     Load = runs ? Math.Clamp((Drive.EngineSpeed - idle) / (full - idle), 0f, 1f) : 0f;
 
-    if (Drive.Gear != 0 && !stands && Height > 12f && speed > slowest * 1.35f) { Drive.Gear = 0; }
-    else if (Drive.Gear == 0 && Height < 45f && speed < slowest * 1.6f) { Drive.Gear = 1; }
+    // Under a belly that lies on the ground there is no room for them.
+    Drive.Gear = input.Wheels switch {
+      WheelLever.In => stands ? Drive.Gear : 0,
+      WheelLever.Out => Drive.Gear != 0 || Height > RoomForWheels ? 1 : 0,
+      _ when Drive.Gear != 0 && !stands && Height > 12f && speed > slowest * 1.35f => 0,
+      _ when Drive.Gear == 0 && Height < 45f && speed < slowest * 1.6f => 1,
+      _ => Drive.Gear,
+    };
 
     var force = ahead * (wings.Thrust * Load);
     var pressure = 0.5f * AirDensity * speed * speed * wings.Area;

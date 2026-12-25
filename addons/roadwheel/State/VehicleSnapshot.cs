@@ -44,7 +44,7 @@ public sealed record VehicleSnapshot(
     to.Write(Input.Drive);
     to.Write(Input.Steer);
     to.Write(Input.Brake);
-    to.Write((byte)((Input.Handbrake ? 1 : 0) | (Input.Free ? 2 : 0)));
+    to.Write(Input.Held);
     to.Write(Input.Climb);
     to.Write(Input.Side);
     to.Write(Drive.EngineSpeed);
@@ -100,7 +100,7 @@ public sealed record VehicleSnapshot(
       var transform = new Transform3D(new Basis(Vector(), Vector(), Vector()), Vector());
       var (velocity, spin) = (Vector(), Vector());
       var (ahead, steer, brake, held) = (Number(), Number(), Number(), from.ReadByte());
-      var input = new VehicleInput(ahead, steer, brake, (held & 1) != 0, Flying(), Flying(), (held & 2) != 0);
+      var input = new VehicleInput(ahead, steer, brake, (held & 1) != 0, Flying(), Flying(), (held & 2) != 0, VehicleInput.LeverOf(held));
       var drive = new DriveState { EngineSpeed = Number(), Gear = from.ReadSByte(), ShiftLeft = Number(), SinceShift = Number(), Steer = Number(), RotorSpeed = Flying(), Lift = Flying(), Throttle = Winged(), Flaps = Winged() };
       float Flying() => version > 2 ? Number() : 0f;
       float Winged() => version > 3 ? Number() : 0f;
