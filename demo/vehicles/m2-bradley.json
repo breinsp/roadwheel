@@ -1,0 +1,153 @@
+{
+  // An M2A2: 6.55 m long, 3.28 m wide over its skirts, 2.7 m to the turret's roof and 2.97 m over the sight, 27.6 t, diesel of
+  // 600 hp. A crew of three and six more, who leave over the ramp. The turret sits right of the middle.
+  "style": "tank", "engine": "diesel", "cylinders": 8, "turbo": true, "growl": 0.25,
+  "name": "M2 Bradley",
+  "length": 6.55, "width": 3.28, "height": 2.7, "clearance": 0.45,
+  "mass": 27600, "powerKw": 447, "topSpeed": 17.8, "redlineRpm": 2600, "gears": 4,
+  "gunCaliber": 25, "turretAt": [0.3, 1.97, 0.35],
+  "paint": "#5b6044", "rims": "#4a4e38",
+  "sag": 0.11, "travel": 0.38, "damping": 0.55,
+  "wheels": [
+    { "x": 1.29, "z": -2.07, "radius": 0.305, "width": 0.5, "track": true },
+    { "x": 1.29, "z": -1.34, "radius": 0.305, "width": 0.5, "track": true },
+    { "x": 1.29, "z": -0.51, "radius": 0.305, "width": 0.5, "track": true },
+    { "x": 1.29, "z": 0.52, "radius": 0.305, "width": 0.5, "track": true },
+    { "x": 1.29, "z": 1.26, "radius": 0.305, "width": 0.5, "track": true },
+    { "x": 1.29, "z": 2.0, "radius": 0.305, "width": 0.5, "track": true }
+  ],
+  // Driven at the front.
+  "track": { "idler": [-2.9, 0.76], "sprocket": [2.72, 0.66], "radius": 0.29 },
+  "exhausts": [{ "place": [1.36, 1.9, -0.95], "direction": [1, 0.5, 0], "radius": 0.09 }],
+  "engineAt": [0.6, 1.8, -1.6],
+  "parts": [
+    // Side views, turned by 90 degrees: the outline is [up, back] and "size" y the width.
+    { "center": [0, 0.8, 0], "size": [0, 2.0, 0], "turn": [0, 0, 90], "shade": 0.75, "solid": true,
+      "outline": [[-0.35, -2.5], [0.2, -3.2], [0.3, -3.2], [0.3, 3.15], [-0.35, 2.9]] },
+    { "center": [0, 1.25, 0], "size": [0, 3.1, 0], "turn": [0, 0, 90], "solid": true,
+      "outline": [[-0.2, -3.1], [-0.12, -3.28], [0.0, -3.2], [0.32, -2.55], [0.32, 3.16], [-0.2, 3.22]] },
+    // Above the tracks its sides lean in, and the bow goes on up to the roof.
+    { "center": [0, 1.77, 0.32], "size": [3.1, 0.4, 5.72], "top": [0.86, 0.82], "lean": 0.48, "solid": true },
+    // Plates on the sides, in three lengths, and what holds them.
+    { "center": [1.6, 1.08, -1.65], "size": [0, 0.08, 0], "turn": [0, 0, 90], "shade": 0.95, "mirror": true, "loose": true,
+      "outline": [[-0.43, -1.0], [0, -1.42], [0.42, -0.62], [0.42, 1.5], [-0.43, 1.5]] },
+    { "center": [1.6, 1.075, 0.93], "size": [0.08, 0.85, 2.1], "shade": 0.98, "mirror": true, "loose": true },
+    { "center": [1.6, 1.075, 2.48], "size": [0.08, 0.85, 0.94], "shade": 0.95, "mirror": true, "loose": true },
+    { "center": [1.645, 1.08, -2.4], "size": [0.03, 0.13, 0.09], "shade": 0.7, "mirror": true, "repeat": 7, "step": [0, 0, 0.86] },
+    { "center": [1.642, 1.08, 0.1], "size": [0.012, 0.018, 5.6], "shade": 0.55, "mirror": true },
+    { "center": [1.645, 1.33, -1.9], "size": [0.02, 0.06, 0.06], "shade": 0.65, "mirror": true, "repeat": 6, "step": [0, 0, 0.86] },
+    // Mudguards.
+    { "center": [1.29, 1.0, -3.24], "size": [0.54, 0.24, 0.05], "turn": [12, 0, 0], "color": "#24241f", "mirror": true, "loose": true },
+    { "center": [1.29, 0.98, 3.2], "size": [0.54, 0.24, 0.04], "color": "#24241f", "mirror": true, "loose": true },
+    // The bow: a plate that folds out for swimming, and two grilles above it.
+    { "center": [0, 1.37, -2.88], "size": [2.0, 0.05, 0.62], "turn": [-25, 0, 0], "shade": 0.92 },
+    { "center": [0.72, 1.705, -2.17], "size": [0.96, 0.05, 0.34], "turn": [-22, 0, 0], "color": "#23241e" },
+    { "center": [-0.72, 1.705, -2.17], "size": [0.96, 0.05, 0.34], "turn": [-22, 0, 0], "color": "#23241e" },
+    { "center": [0.3, 1.725, -2.17], "size": [0.05, 0.05, 0.34], "turn": [-22, 0, 0], "shade": 0.8, "repeat": 7, "step": [0.14, 0, 0] },
+    { "center": [-0.3, 1.725, -2.17], "size": [0.05, 0.05, 0.34], "turn": [-22, 0, 0], "shade": 0.8, "repeat": 7, "step": [-0.14, 0, 0] },
+    // Lamps, two a side in one frame, and hooks.
+    { "center": [1.2, 1.44, -2.84], "size": [0.5, 0.2, 0.26], "shade": 0.75, "mirror": true },
+    { "center": [1.31, 1.44, -2.98], "size": [0.15, 0.15, 0.04], "round": 10, "turn": [90, 0, 0], "color": "#f2ecc8", "roughness": 0.2, "mirror": true, "loose": true, "lamp": "head" },
+    { "center": [1.1, 1.44, -2.98], "size": [0.12, 0.12, 0.04], "round": 10, "turn": [90, 0, 0], "color": "#33332c", "roughness": 0.2, "mirror": true },
+    { "center": [1.2, 1.555, -2.92], "size": [0.54, 0.025, 0.36], "color": "#26271f", "mirror": true, "loose": true },
+    { "center": [0.54, 0.95, -3.2], "size": [0.1, 0.2, 0.14], "color": "#26271f", "mirror": true },
+    // Driver, in front on the left, with a ring of blocks to look through.
+    { "center": [-0.72, 1.99, -1.25], "size": [0.86, 0.1, 0.86], "round": 12, "shade": 0.9 },
+    { "center": [-0.72, 2.07, -1.2], "size": [0.62, 0.08, 0.62], "round": 12, "top": [0.8, 0.8] },
+    { "center": [-0.72, 2.03, -1.66], "size": [0.26, 0.12, 0.08], "color": "#10181e", "roughness": 0.15 },
+    { "center": [-1.04, 2.03, -1.53], "size": [0.24, 0.12, 0.08], "turn": [0, 40, 0], "color": "#10181e", "roughness": 0.15 },
+    { "center": [-0.4, 2.03, -1.53], "size": [0.24, 0.12, 0.08], "turn": [0, -40, 0], "color": "#10181e", "roughness": 0.15 },
+    // The engine's lid beside him, and where its smoke comes out.
+    { "center": [0.55, 1.985, -1.12], "size": [1.2, 0.04, 0.62], "shade": 0.9 },
+    { "center": [0.55, 2.01, -1.32], "size": [1.06, 0.02, 0.05], "shade": 0.5, "repeat": 5, "step": [0, 0, 0.1] },
+    { "center": [1.38, 1.86, -0.95], "size": [0.14, 0.2, 0.5], "color": "#23241e" },
+    // The large hatch over those in the back.
+    { "center": [0, 2.01, 2.42], "size": [1.5, 0.12, 1.0], "top": [0.9, 0.7], "shade": 0.95 },
+    { "center": [0, 2.04, 1.88], "size": [0.26, 0.1, 0.08], "color": "#10181e", "roughness": 0.15 },
+    { "center": [0.36, 2.03, 2.98], "size": [0.24, 0.12, 0.08], "color": "#10181e", "roughness": 0.15, "mirror": true },
+    // What they bring, along the sides.
+    { "center": [1.5, 1.76, 2.4], "size": [0.26, 0.3, 1.0], "color": "#6d6748", "mirror": true, "loose": true },
+    { "center": [1.5, 1.76, 2.15], "size": [0.28, 0.32, 0.04], "color": "#30332a", "mirror": true, "repeat": 2, "step": [0, 0, 0.5], "loose": true },
+    { "center": [1.5, 1.7, 0.35], "size": [0.22, 0.24, 1.3], "shade": 0.88, "mirror": true, "loose": true },
+    { "center": [1.5, 1.7, 1.3], "size": [0.24, 0.42, 0.24], "round": 8, "turn": [90, 0, 0], "color": "#4d5236", "mirror": true, "loose": true },
+    // The ramp with a door in it, between two boxes.
+    { "center": [0, 1.25, 3.2], "size": [1.9, 1.3, 0.09], "turn": [2, 0, 0], "shade": 0.92 },
+    { "center": [-0.42, 1.25, 3.255], "size": [0.72, 1.06, 0.03], "turn": [2, 0, 0], "shade": 0.84 },
+    { "center": [-0.16, 1.3, 3.28], "size": [0.05, 0.16, 0.05], "color": "#26271f" },
+    { "center": [0.5, 1.5, 3.25], "size": [0.24, 0.12, 0.05], "color": "#10181e", "roughness": 0.15 },
+    { "center": [1.26, 1.4, 3.2], "size": [0.54, 0.56, 0.16], "shade": 0.96, "mirror": true, "loose": true },
+    { "center": [1.4, 1.75, 3.21], "size": [0.2, 0.1, 0.06], "color": "#8e1410", "roughness": 0.3, "mirror": true, "loose": true, "lamp": "tail" },
+    { "center": [0.75, 0.64, 3.14], "size": [0.1, 0.16, 0.16], "color": "#26271f", "mirror": true }
+  ],
+  "turret": {
+    "gun": [0, 0.46, -0.72], "barrelLength": 2.4, "barrelRadius": 0.045,
+    "reload": 0.3, "rate": [55, 50], "pitch": [-9, 57],
+    "parts": [
+      { "center": [0, 0.05, 0], "size": [1.86, 0.1, 1.86], "round": 18, "shade": 0.5 },
+      { "center": [0, 0.41, 0], "size": [0, 0.64, 0], "top": [0.9, 0.86], "lean": 0.05, "solid": true,
+        "outline": [[-0.5, -0.92], [0.5, -0.92], [1.04, -0.36], [1.04, 0.78], [0.74, 0.96], [-0.74, 0.96], [-1.04, 0.78], [-1.04, -0.36]] },
+      // Where the gun goes up through its front, and plates on the cheeks.
+      { "center": [0, 0.42, -0.86], "size": [0.62, 0.56, 0.14], "lean": 0.05, "shade": 0.7 },
+      { "center": [0.8, 0.4, -0.68], "size": [0.62, 0.5, 0.06], "turn": [-6, -46, 0], "shade": 0.93, "mirror": true, "loose": true },
+      // Smoke launchers, low on both sides of the gun.
+      { "center": [0.56, 0.16, -0.94], "size": [0.09, 0.2, 0.09], "round": 6, "turn": [-65, -20, 0], "color": "#26271f", "mirror": true, "repeat": 2, "step": [0.12, 0, 0.06], "loose": true },
+      { "center": [0.56, 0.28, -0.94], "size": [0.09, 0.2, 0.09], "round": 6, "turn": [-65, -20, 0], "color": "#26271f", "mirror": true, "repeat": 2, "step": [0.12, 0, 0.06], "loose": true },
+      // The gunner's sight on the left, in its armored box with open lids.
+      { "center": [-0.52, 0.86, -0.32], "size": [0.6, 0.28, 0.4], "top": [0.96, 0.9], "shade": 0.95 },
+      { "center": [-0.66, 0.87, -0.53], "size": [0.22, 0.19, 0.03], "color": "#132430", "roughness": 0.1 },
+      { "center": [-0.38, 0.87, -0.53], "size": [0.22, 0.19, 0.03], "color": "#2a1216", "roughness": 0.1 },
+      // Hatches: his, and the commander's with blocks around it.
+      { "center": [-0.46, 0.77, 0.28], "size": [0.72, 0.09, 0.72], "round": 12, "shade": 0.9 },
+      { "center": [0.44, 0.78, 0.18], "size": [0.84, 0.12, 0.84], "round": 12, "shade": 0.92 },
+      { "center": [0.44, 0.86, 0.22], "size": [0.6, 0.08, 0.6], "round": 12, "top": [0.8, 0.8] },
+      { "center": [0.44, 0.82, -0.25], "size": [0.24, 0.12, 0.08], "color": "#10181e", "roughness": 0.15 },
+      { "center": [0.74, 0.82, -0.12], "size": [0.22, 0.12, 0.08], "turn": [0, -45, 0], "color": "#10181e", "roughness": 0.15 },
+      { "center": [0.14, 0.82, -0.12], "size": [0.22, 0.12, 0.08], "turn": [0, 45, 0], "color": "#10181e", "roughness": 0.15 },
+      // Boxes on the right, a rack at the back.
+      { "center": [1.13, 0.42, 0.22], "size": [0.24, 0.48, 0.86], "turn": [0, 0, 8], "shade": 0.9, "loose": true },
+      { "center": [0, 0.4, 1.14], "size": [1.5, 0.4, 0.34], "color": "#6d6748", "loose": true },
+      { "center": [0, 0.24, 1.3], "size": [1.7, 0.035, 0.035], "color": "#30332a", "repeat": 3, "step": [0, 0.16, 0], "loose": true },
+      { "center": [0.45, 0.42, 1.14], "size": [0.05, 0.43, 0.37], "color": "#30332a", "mirror": true, "loose": true },
+      // The arm that carries the missiles.
+      { "center": [-1.06, 0.42, 0.1], "size": [0.2, 0.3, 0.5], "color": "#30332a" },
+      // Antennas.
+      { "center": [0.88, 0.8, 0.72], "size": [0.1, 0.18, 0.1], "round": 6, "shade": 0.7 },
+      { "center": [0.88, 1.9, 0.72], "size": [0.022, 2.1, 0.022], "color": "#1c1d1a", "loose": true },
+      { "center": [-0.6, 0.8, 0.76], "size": [0.1, 0.18, 0.1], "round": 6, "shade": 0.7 },
+      { "center": [-0.6, 1.9, 0.76], "size": [0.022, 2.1, 0.022], "color": "#1c1d1a", "loose": true }
+    ],
+    "gunParts": [
+      { "center": [0, 0, -0.22], "size": [0.42, 0.36, 0.34], "top": [0.9, 0.86], "shade": 0.85 },
+      { "center": [0, 0, -0.52], "size": [0.26, 0.36, 0.26], "round": 10, "turn": [-90, 0, 0], "top": [0.46, 0.46], "shade": 0.8 },
+      { "center": [0, 0, -1.45], "size": [0.08, 1.55, 0.08], "round": 8, "turn": [-90, 0, 0], "top": [0.85, 0.85], "color": "#26251f" },
+      { "center": [0, 0, -2.29], "size": [0.105, 0.22, 0.105], "round": 8, "turn": [-90, 0, 0], "color": "#1f1e1a" },
+      { "center": [0.17, -0.02, -0.42], "size": [0.05, 0.2, 0.05], "round": 6, "turn": [90, 0, 0], "color": "#101010" }
+    ]
+  },
+  "guns": [
+    // 1: the machine gun beside the cannon.
+    { "coaxial": true, "caliber": 7.62, "place": [0.17, -0.02, -0.52], "reload": 0.08 },
+    // 2: two missiles in a box on the left of the turret, which tilts by itself to where the gunner looks.
+    { "secondOf": 0, "caliber": 152, "place": [-1.33, 0.52, 0.1], "gun": [0, 0, 0], "barrelLength": 0.78, "reload": 3, "recoil": 0,
+      "rate": [0, 30], "pitch": [-20, 30], "arc": 0, "apart": 0.2,
+      "parts": [{ "center": [0.1, -0.14, 0], "size": [0.1, 0.28, 0.4], "color": "#30332a" }],
+      "gunParts": [
+        { "center": [0, 0, 0], "size": [0.46, 0.5, 1.46], "top": [0.94, 0.98], "loose": true },
+        { "center": [0, 0.02, -0.735], "size": [0.42, 0.24, 0.02], "color": "#30332a" },
+        { "center": [0.1, 0.02, -0.74], "size": [0.18, 0.04, 0.18], "round": 10, "turn": [90, 0, 0], "color": "#101010", "mirror": true },
+        { "center": [0, 0, 0.72], "size": [0.38, 0.38, 0.05], "shade": 0.75 },
+        { "center": [0, 0.26, 0.1], "size": [0.3, 0.05, 0.7], "shade": 0.85 }
+      ] }
+  ],
+  "seats": [
+    { "name": "Driver", "role": "driver", "pose": "inside", "eye": [-0.72, 2.2, -1.75], "door": [-2.5, 0.5, -1.4] },
+    { "name": "Gunner", "role": "gunner", "pose": "inside", "turret": 0, "aims": true, "eye": [-0.52, 0.92, -0.6], "door": [-2.5, 0.5, 0.4] },
+    { "name": "Commander", "role": "commander", "pose": "inside", "turret": 0, "eye": [0.44, 1.12, -0.1], "door": [2.5, 0.5, 0.4] },
+    { "name": "Scout 1", "role": "passenger", "pose": "inside", "eye": [-0.4, 2.3, 1.75], "door": [-0.4, 0.5, 4.1] },
+    { "name": "Scout 2", "role": "passenger", "pose": "inside", "eye": [0.4, 2.3, 1.75], "door": [0.4, 0.5, 4.1] },
+    { "name": "Scout 3", "role": "passenger", "pose": "inside", "eye": [-0.4, 2.3, 2.3], "door": [-0.4, 0.5, 4.8] },
+    { "name": "Scout 4", "role": "passenger", "pose": "inside", "eye": [0.4, 2.3, 2.3], "door": [0.4, 0.5, 4.8] },
+    { "name": "Scout 5", "role": "passenger", "pose": "inside", "eye": [-0.4, 2.3, 2.85], "door": [-0.4, 0.5, 5.5] },
+    { "name": "Scout 6", "role": "passenger", "pose": "inside", "eye": [0.4, 2.3, 2.85], "door": [0.4, 0.5, 5.5] }
+  ]
+}

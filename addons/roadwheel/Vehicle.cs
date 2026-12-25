@@ -247,12 +247,15 @@ public partial class Vehicle : RigidBody3D {
     return Sim.Toward(body, way, drive);
   }
 
+  // One that somebody fires with their other trigger, and that turns by itself, goes where they aim.
+  private Vector3? AimOf(int turret) => Spec.Turrets[turret].SecondOf is >= 0 and var first ? Aims[first] : Aims[turret];
+
   private void Simulate(float dt) {
     var spec = Spec.Turrets;
     for (var i = 0; i < Turrets.Length; i++) {
       var on = spec[i].On;
       Turrets[i].Step(
-        Aims[i] is not { } aim || spec[i].Coaxial || spec[i].Fixed ? null
+        AimOf(i) is not { } aim || spec[i].Coaxial || spec[i].Fixed ? null
         : on < 0 ? GlobalBasis.Transposed() * aim : (GlobalBasis * TurretFrame(on).Basis).Transposed() * aim, dt);
     }
     if (Sleeping) {
@@ -578,7 +581,7 @@ public partial class Vehicle : RigidBody3D {
   /// <summary>Turrets that nobody aims here are where they are elsewhere.</summary>
   internal void TakeTurrets(VehiclePose pose) {
     for (var i = 0; i < Turrets.Length; i++) {
-      if (Aims[i] is null) { (Turrets[i].Yaw, Turrets[i].Pitch) = (pose.Turrets[i].X, pose.Turrets[i].Y); }
+      if (AimOf(i) is null) { (Turrets[i].Yaw, Turrets[i].Pitch) = (pose.Turrets[i].X, pose.Turrets[i].Y); }
     }
   }
 

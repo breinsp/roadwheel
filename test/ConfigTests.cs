@@ -28,6 +28,7 @@ public static class ConfigTests {
     tests.Add("config", "Real vehicles have their real size", RealSizes);
     tests.Add("config", "An M109A6 aims at the sky, and firing does not throw it about", () => Lobs("m109a6", 75f));
     tests.Add("config", "A 2S3 aims at the sky, and firing does not throw it about", () => Lobs("2s3", 60f));
+    tests.Add("config", "Missiles on a turret go where its gunner aims", Missiles);
     tests.Add("config", "Cars and trucks after real ones have their size", RealCarSizes);
     tests.Add("config", "Windows are see-through, and what is hidden still collides", Windows);
     tests.Add("config", "A seat says how somebody is in it", Seats);
@@ -202,7 +203,7 @@ public static class ConfigTests {
 
   private static void RealSizes() {
     foreach (var (file, length, width, height, muzzle) in new[] { ("m1a1", 7.92f, 3.66f, 2.38f, 9.83f), ("lav-25", 6.39f, 2.5f, 2.69f, 0f), ("t-72b", 6.95f, 3.59f, 2.23f, 9.53f),
-      ("btr-80a", 7.65f, 2.9f, 2.8f, 0f), ("m1126", 6.95f, 2.72f, 2.64f, 0f), ("brdm-2", 5.75f, 2.35f, 2.31f, 0f), ("m109a6", 6.19f, 3.15f, 2.85f, 9.05f), ("2s3", 7.77f, 3.25f, 2.62f, 8.4f) }) {
+      ("btr-80a", 7.65f, 2.9f, 2.8f, 0f), ("m1126", 6.95f, 2.72f, 2.64f, 0f), ("brdm-2", 5.75f, 2.35f, 2.31f, 0f), ("m2-bradley", 6.55f, 3.28f, 2.7f, 0f), ("bmp-2", 6.74f, 3.15f, 2.07f, 0f), ("m109a6", 6.19f, 3.15f, 2.85f, 9.05f), ("2s3", 7.77f, 3.25f, 2.62f, 8.4f) }) {
       var spec = VehicleConfig.Load($"res://demo/vehicles/{file}.json").Build();
       var hull = spec.Parts.SelectMany(MeshKit.Corners).ToArray();
       // Without drums and logs that hang on behind.
@@ -216,6 +217,26 @@ public static class ConfigTests {
         var forward = firm.Max(c => c.Z) - (gun.Pivot.Z + gun.Trunnion.Z - gun.BarrelLength);
         Check(MathF.Abs(forward - muzzle) < 0.12f, $"{file} is {forward:0.00} m long with its gun");
       }
+    }
+  }
+
+  // They have a pivot of their own, and nobody but whoever aims the main gun.
+  private static async Task Missiles() {
+    foreach (var file in new[] { "m2-bradley", "bmp-2" }) {
+      var vehicle = Vehicle.Create(VehicleConfig.Load($"res://demo/vehicles/{file}.json").Build());
+      vehicle.Freeze = true;
+      vehicle.Position = Vector3.Up * 50f;
+      _tests.AddChild(vehicle);
+      Check(vehicle.BesideGun(0) == 1 && vehicle.BesideGun(0, 1) == 2, $"the other triggers of {file}");
+      var aim = new Vector3(1f, 0.15f, 0.2f).Normalized();
+      vehicle.Crew.TrySit(1, vehicle.Spec.Seats.ToList().FindIndex(s => s.Aims));
+      vehicle.Operate(0, new GunInput(aim));
+      await _tests.Ticks(600);
+      foreach (var turret in new[] { 0, 2 }) {
+        var off = Mathf.RadToDeg((-vehicle.MuzzleTransform(turret).Basis.Z).AngleTo(aim));
+        Check(off < 1f, $"gun {turret} of {file} is {off:0}° off");
+      }
+      vehicle.Free();
     }
   }
 
