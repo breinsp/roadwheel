@@ -65,7 +65,8 @@ internal sealed class RotorVoice {
     // One hears the turbines run up until the blades are louder.
     var full = MathF.Min(1f, _turns);
     var runsUp = 0.5f - (0.36f * full);
-    if (_turns < 0.02f) { return ((starts + burns) * runsUp * (1f - _inside)) + (((starts * 0.7f) + (burns * 0.25f)) * _inside); }
+    var (startsInside, burnsInside) = (0.42f - (0.36f * full), 0.25f * (1f - full));
+    if (_turns < 0.02f) { return ((starts + burns) * runsUp * (1f - _inside)) + (((starts * startsInside) + (burns * burnsInside)) * 1.2f * _inside); }
 
     // Pulled up hard, the blades slow down for a second, and the turbines work to get them back.
     _carries += (load - _carries) * (1f / (0.9f * Rate));
@@ -97,7 +98,7 @@ internal sealed class RotorVoice {
     _rushes += ((near * near * _beats) - _rushes) * 0.01f;
 
     // The small rotor: as many blows, five times as fast, which is a buzz.
-    _tail += _tailBlades * speed * (1f + (0.02f * _drift)) / Rate;
+    _tail += _tailBlades * speed * (1f + _drift) / Rate;
     if (_tail >= 1f) {
       _tail -= 1f;
       _tailPasses = (_tailPasses + 1) % _tailTrim.Length;
@@ -131,7 +132,7 @@ internal sealed class RotorVoice {
       var air = (deep * (0.055f + (0.27f * _rushes))) + (high * (0.045f + ((0.09f + (0.05f * works) + (0.12f * _sink)) * _rushes)));
       var slaps = (_slap.Next(_slapped * noise) * (0.1f + (0.25f * works * fast) + (0.32f * _sink))) + (_slap2.Next(_slapped * _slapped) * (0.03f + (0.08f * fast) + (0.12f * _sink)));
       outside = (strong * carried * 1.25f * ((blow * (0.66f + (0.3f * _sink))) + slaps + air + (buzz * 0.42f)))
-        + (starts * runsUp) + (burns * (0.22f + (0.2f * full * works))) + (whines * full);
+        + (starts * runsUp) + (burns * (0.5f - (0.28f * full) + (0.2f * full * works))) + (whines * full);
     }
 
     if (_inside > 0.001f) {
@@ -153,7 +154,7 @@ internal sealed class RotorVoice {
       _burnt += (burns - _burnt) * 0.12f;
       var roar = ((_hum - _humSlow) * (0.08f + (0.10f * works)) * beats) + (_burnt * (0.06f + (0.14f * works)) * beats);
       inside = (strong * ((thump * (0.55f + (0.3f * _shakes))) + rattles + (buzz * 0.035f) + (((deep * 0.22f) + (high * 0.05f)) * _rushes)))
-        + (full * roar) + wind + (cabin * full * (0.6f + (0.4f * beats))) + (starts * (0.35f - (0.3f * full)));
+        + (full * roar) + wind + (cabin * full * (0.6f + (0.4f * beats))) + (starts * startsInside) + (burns * burnsInside);
     }
     return outside + (((inside * 1.2f) - outside) * _inside);
   }
