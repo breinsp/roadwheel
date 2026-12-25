@@ -63,13 +63,13 @@ public sealed partial class VehicleSim {
     var force = ahead * (wings.Thrust * Load);
     var pressure = 0.5f * AirDensity * speed * speed * wings.Area;
     var angle = AngleOfAttack(body);
-    // On its wheels they are flat, so that it stays there until the pilot pulls.
-    var needed = pressure > 1f && !(stands && climb <= 0f) ? weight * MathF.Max(0f, up.Y) / (pressure * wings.Slope) : 0f;
-    Drive.Flaps = Mathf.MoveToward(Drive.Flaps, Math.Clamp(needed, 0f, wings.Flaps), FlapRate * dt);
+    // On its back they push the other way, or it would fly lower than its nose points. On its wheels they are flat, so that it stays there until the pilot pulls.
+    var needed = pressure > 1f && !(stands && climb <= 0f) ? weight * up.Y / (pressure * wings.Slope) : 0f;
+    Drive.Flaps = Mathf.MoveToward(Drive.Flaps, Math.Clamp(needed, -wings.Flaps, wings.Flaps), FlapRate * dt);
     // The faster it is, the less of them it takes.
     var share = Math.Clamp(slowest * 1.8f / MathF.Max(speed, 1f), 0.4f, 1f);
     Surfaces = Surfaces.Toward(new ControlSurfaces(
-      side * share, climb * share, Math.Clamp(input.Steer, -1f, 1f) * share, Drive.Flaps / MathF.Max(wings.Flaps, 0.01f),
+      side * share, climb * share, Math.Clamp(input.Steer, -1f, 1f) * share, MathF.Max(0f, Drive.Flaps) / MathF.Max(wings.Flaps, 0.01f),
       Drive.Throttle <= 0f && input.Drive < 0f ? 1f : 0f), dt);
     if (speed > 1f) {
       var way = body.Velocity / speed;
