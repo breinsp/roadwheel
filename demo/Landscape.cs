@@ -10,6 +10,8 @@ public partial class Landscape : Node3D {
   private const float Cell = 3f;
   private const int Chunk = 25;
   public const float YardRadius = 75f;
+  /// <summary>Where what has wings starts, to the north.</summary>
+  public static readonly Vector3 Strip = new(345f, 0f, 60f);
 
   private readonly RoadBed _bed = new(reach: 18f);
   private FastNoiseLite _noise = null!;
@@ -26,7 +28,31 @@ public partial class Landscape : Node3D {
     Track = AddRoad(RoadStyle.Gravel, false, [
       new(0, 0, 50), new(10, 0, 95), new(-35, 0, 130), new(-100, 0, 110), new(-120, 0, 60), new(-105, 0, 0), new(-130, 0, -60), new(-125, 0, -110)]);
     BuildGround();
+    BuildStrip();
     PlantTrees();
+  }
+
+  /// <summary>A flat field beside the hills with a runway on it, and water around it all.</summary>
+  private void BuildStrip() {
+    const float length = 1300f;
+    var field = new StaticBody3D { Name = "Strip", Position = Strip + new Vector3(0f, 0f, 60f - (length / 2f)) };
+    var kit = new MeshKit();
+    kit.Box(Vector3.Down * 10f, new Vector3(90f, 20f, length), new Color(0.33f, 0.38f, 0.18f));
+    kit.Box(new Vector3(0f, 0.02f, 0f), new Vector3(34f, 0.06f, length - 40f), new Color(0.2f, 0.2f, 0.21f));
+    for (var z = (length / -2f) + 60f; z < (length / 2f) - 50f; z += 40f) {
+      kit.Box(new Vector3(0f, 0.05f, z), new Vector3(0.7f, 0.04f, 18f), new Color(0.8f, 0.8f, 0.76f));
+    }
+    field.AddChild(new MeshInstance3D { Mesh = kit.Build(0.95f) });
+    field.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(90f, 20f, length) }, Position = Vector3.Down * 10f });
+    field.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(34f, 1f, length - 40f) }, Position = Vector3.Down * 0.45f });
+    AddChild(field);
+    var water = new StaticBody3D { Name = "Water", Position = Vector3.Down * 14f };
+    water.AddChild(new MeshInstance3D {
+      Mesh = new PlaneMesh { Size = Vector2.One * 16000f },
+      MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.16f, 0.27f, 0.33f), Roughness = 0.35f },
+    });
+    water.AddChild(new CollisionShape3D { Shape = new WorldBoundaryShape3D() });
+    AddChild(water);
   }
 
   private Road AddRoad(RoadStyle style, bool closed, Vector3[] control) {
@@ -43,7 +69,7 @@ public partial class Landscape : Node3D {
   private float Natural(float x, float z) {
     var hills = (_noise.GetNoise2D(x, z) * 26f) + 3f;
     var away = Mathf.SmoothStep(YardRadius * 0.8f, YardRadius * 1.7f, MathF.Sqrt((x * x) + (z * z)));
-    return hills * away;
+    return hills * away * (1f - Mathf.SmoothStep(255f, 298f, x));
   }
 
   public float Height(float x, float z) => _bed.Height(x, z, Natural(x, z));

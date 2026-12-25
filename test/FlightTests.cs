@@ -223,7 +223,7 @@ public static class FlightTests {
   private static void Files() {
     foreach (var file in DirAccess.GetFilesAt("res://demo/vehicles").Where(f => f.EndsWith(".json"))) {
       var blueprint = VehicleConfig.Load($"res://demo/vehicles/{file}");
-      if (!blueprint.Flies) { continue; }
+      if (blueprint.Style != BodyStyle.Helicopter) { continue; }
       var bench = Flying(blueprint.Build(), 40f);
       bench.Run(10f, _ahead);
       Check(bench.Speed > 15f, $"{file}: {bench.Speed} m/s");
@@ -316,7 +316,7 @@ public static class FlightTests {
       [new WheelState { Speed = 7f }], [], [], [], [5L]);
     var bytes = state.ToBytes().ToList();
     // Behind the head of 5 bytes, 18 numbers of the body and 13 bytes of input; then behind 17 bytes of drive.
-    bytes.RemoveRange(5 + 72 + 13 + 8 + 17, 8);
+    bytes.RemoveRange(5 + 72 + 13 + 8 + 17, 16);
     bytes.RemoveRange(5 + 72 + 13, 8);
     bytes[0] = 2;
     var back = VehicleSnapshot.FromBytes([.. bytes]);

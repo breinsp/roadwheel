@@ -54,7 +54,13 @@ public static class Garage {
     WheelRadius = 0.33f, WheelWidth = 0.25f, Sag = 0.12f, Travel = 0.35f, Damping = 0.7f, Passengers = 11, Paint = new Color(0.27f, 0.3f, 0.21f),
   };
 
-  /// <summary>Everything that drives. What flies is on its own: see <see cref="Helicopter"/>.</summary>
+  public static readonly Blueprint Plane = new() {
+    Name = "Plane", Style = BodyStyle.Plane, Length = 13f, Width = 11f, Height = 3.6f, Clearance = 0.9f,
+    Mass = 7000f, PowerKw = 4000f, TopSpeed = 800f * Kmh, RedlineRpm = 15000f,
+    WheelRadius = 0.33f, WheelWidth = 0.22f, Sag = 0.12f, Travel = 0.3f, Damping = 0.7f, Passengers = 0, Paint = new Color(0.45f, 0.48f, 0.5f),
+  };
+
+  /// <summary>Everything that drives. What flies is on its own: see <see cref="Helicopter"/> and <see cref="Plane"/>.</summary>
   public static readonly IReadOnlyList<Blueprint> All = [Buggy, Pickup, Van, Truck, Carrier, Tank];
 
   /// <summary>What a style starts from.</summary>
@@ -62,7 +68,7 @@ public static class Garage {
     foreach (var candidate in All) {
       if (candidate.Style == style) { return candidate; }
     }
-    return Helicopter;
+    return style == BodyStyle.Plane ? Plane : Helicopter;
   }
 
   /// <summary>
@@ -88,7 +94,7 @@ public static class Garage {
       axles = Math.Clamp((int)(preset.Length * length * 0.68f / (preset.WheelRadius * wheel * 2.12f)) + 1, 4, 8);
     }
     var hue = preset.Paint.H + rng.Between(-0.5f, 0.5f);
-    var military = preset.Style is BodyStyle.Truck or BodyStyle.Armored or BodyStyle.Tank or BodyStyle.Helicopter;
+    var military = preset.Style is BodyStyle.Truck or BodyStyle.Armored or BodyStyle.Tank or BodyStyle.Helicopter or BodyStyle.Plane;
     return preset with {
       Name = $"{preset.Style} {seed}",
       Length = preset.Length * length,

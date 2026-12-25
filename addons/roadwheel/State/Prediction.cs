@@ -69,6 +69,14 @@ public sealed class Prediction {
       }
       _vehicle.Correct(error, (_count - 1) * _tick);
     }
+    // A lever stays where it was put, so an input that got lost would be felt for good.
+    if (_vehicle.Spec.Wings is not null) {
+      var moved = truth.Speeds[^1] - then.Speeds[^1];
+      if (MathF.Abs(moved) > 0.002f) {
+        for (var i = 1; i < _count; i++) { _poses[(_first + i) % Capacity].Speeds[^1] += moved; }
+        _vehicle.Sim.Drive.Throttle = Math.Clamp(_vehicle.Sim.Drive.Throttle + moved, 0f, 1f);
+      }
+    }
     // The poses left are as good as if they had been right from here on.
     Drop(1);
     _vehicle.TakeTurrets(truth);

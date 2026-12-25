@@ -40,9 +40,9 @@ public partial class VehicleSound : AudioStreamPlayer3D, IThreadPoolWorkItem {
     _voice = new VehicleVoice(vehicle.Spec),
     Position = vehicle.Spec.EngineAt,
     Stream = new AudioStreamGenerator { MixRate = VehicleVoice.Rate, BufferLength = Ahead },
-    UnitSize = vehicle.Spec.Rotor is not null ? 26f : Math.Clamp(4f * MathF.Pow(vehicle.Spec.Engine.PeakTorque / 300f, 0.3f), 3f, 14f),
-    // One hears a helicopter long before one sees it.
-    MaxDistance = vehicle.Spec.Rotor is null ? 400f : 1800f,
+    UnitSize = vehicle.Spec.Wings is not null ? 38f : vehicle.Spec.Rotor is not null ? 26f : Math.Clamp(4f * MathF.Pow(vehicle.Spec.Engine.PeakTorque / 300f, 0.3f), 3f, 14f),
+    // One hears what flies long before one sees it.
+    MaxDistance = vehicle.Spec.Wings is not null ? 3000f : vehicle.Spec.Rotor is null ? 400f : 1800f,
     // By default a vehicle ten metres off already sounds as if behind a wall.
     AttenuationFilterCutoffHz = 9000f,
     AttenuationFilterDb = -14f,
@@ -139,6 +139,8 @@ public partial class VehicleSound : AudioStreamPlayer3D, IThreadPoolWorkItem {
       var bends = Math.Clamp((0.94f - up.Y) / 0.16f, 0f, 1f) * Math.Clamp(velocity.Length() / 40f, 0f, 1f);
       return new VoiceInput(_vehicle.EngineRuns, sim.EngineRpm, sim.Load, 0f, 0f, 0f, sim.RotorShare, MathF.Max(sinks, bends));
     }
+    // In the air there is nothing for its tires to roll on.
+    if (spec.Wings is not null && _vehicle.GroundUnder(spec.Wheels.Count - 1) is null) { (speed, slip) = (0f, 0f); }
     return new VoiceInput(_vehicle.EngineRuns, sim.EngineRpm, sim.Load, speed, slip, grit);
   }
 }

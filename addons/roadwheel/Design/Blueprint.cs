@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 
-public enum BodyStyle { Buggy, Pickup, Van, Truck, Armored, Tank, Helicopter }
+public enum BodyStyle { Buggy, Pickup, Van, Truck, Armored, Tank, Helicopter, Plane }
 
 public enum DriveLayout { Front, Rear, All }
 
@@ -81,6 +81,27 @@ public sealed record RotorPlacement {
   public float? SinkRate { get; init; }
   /// <summary>On the spot, degrees per second.</summary>
   public float? TurnRate { get; init; }
+}
+
+/// <summary>Wings by hand. What is left out follows from size and weight.</summary>
+public sealed record WingPlacement {
+  /// <summary>m².</summary>
+  public float? Area { get; init; }
+  /// <summary>From tip to tip, m.</summary>
+  public float? Span { get; init; }
+  /// <summary>Of all engines together, kN.</summary>
+  public float? Thrust { get; init; }
+  /// <summary>A flame behind it at full power.</summary>
+  public bool Burner { get; init; }
+  /// <summary>Seconds from idling to full power.</summary>
+  public float? Spool { get; init; }
+  /// <summary>How hard it can pull, as a multiple of its weight.</summary>
+  public float? MaxLoad { get; init; }
+  /// <summary>Degrees per second.</summary>
+  public float? RollRate { get; init; }
+  public float? PitchRate { get; init; }
+  /// <summary>How steeply the air may meet them, degrees.</summary>
+  public float? Stall { get; init; }
 }
 
 /// <summary>Another gun: beside the main one, on the turret or on the hull. What is left out comes from the caliber.</summary>
@@ -193,6 +214,7 @@ public sealed record Blueprint {
   public IReadOnlyList<GunPlacement>? Guns { get; init; }
   public TrackPlacement? Track { get; init; }
   public RotorPlacement? Rotor { get; init; }
+  public WingPlacement? Wings { get; init; }
   /// <summary>Of the wheels, inside the tires; bare metal by default.</summary>
   public Color? Rims { get; init; }
   /// <summary>Seats by hand, instead of the ones of the style. The first is the first to be taken.</summary>
@@ -203,13 +225,14 @@ public sealed record Blueprint {
   /// <summary>Where the engine is, for its sound and for smoke; by default where the style has it.</summary>
   public Vector3? EngineAt { get; init; }
 
-  public bool Flies => Style == BodyStyle.Helicopter;
+  public bool Flies => Style is BodyStyle.Helicopter or BodyStyle.Plane;
 
   public bool IsTracked => Wheels is null ? Style == BodyStyle.Tank : Wheels.Any(w => w.Track);
 
   /// <exception cref="ArgumentException">The wheels cannot carry or drive a vehicle; the message says why.</exception>
   public VehicleSpec Build() {
     var weight = Mass * 9.8f;
+    var wings = Style == BodyStyle.Plane ? MakeWings() : null;
     var places = Layout();
     var balance = BalanceZ ?? places.Average(w => w.Z);
     var loads = Loads(places, weight, balance);
@@ -217,7 +240,7 @@ public sealed record Blueprint {
     var wheels = MakeWheels(places, loads);
     var belts = IsTracked ? Belts(places, weight, SprocketRadius(places)) : Array.Empty<TrackSpec>();
     // The presets are balanced by hand.
-    var safe = Wheels is null ? (Side: float.MaxValue, Along: float.MaxValue) : SafeAcceleration(places, center);
+    var safe = Wheels is null ? (Side: float.MaxValue, Along: float.MaxValue) : SafeAcceleration(places, center, backs: wings is null);
     var braking = (wheels.Sum(w => w.BrakeTorque / w.Radius) + belts.Sum(t => t.BrakeTorque / t.SprocketRadius)) / Mass;
     if (braking > safe.Along) {
       var share = safe.Along / braking;
@@ -238,7 +261,7 @@ public sealed record Blueprint {
       ratios[gear] = top * MathF.Pow(spread, Gears - 1 - gear);
     }
 
-    var rotor = Flies ? MakeRotor() : null;
+    var rotor = Style == BodyStyle.Helicopter ? MakeRotor() : null;
     var kind = Engine ?? (Flies ? EngineKind.Turbine : RedlineRpm < 3500f ? EngineKind.Diesel : EngineKind.Petrol);
     var body = Bodywork.Of(this, places);
     AddGuns(body.Turrets);
@@ -252,7 +275,8 @@ public sealed record Blueprint {
       CenterOfMass = center,
       Inertia = inertia,
       // What flies leans to go forward, and this ends that at its top speed.
-      DragArea = rotor is not null ? Mass * 9.8f * MathF.Tan(rotor.MaxTilt) / (0.6f * TopSpeed * TopSpeed) : Width * Height * (Style is BodyStyle.Truck or BodyStyle.Armored or BodyStyle.Tank ? 0.75f : 0.42f),
+      DragArea = rotor is not null ? Mass * 9.8f * MathF.Tan(rotor.MaxTilt) / (0.6f * TopSpeed * TopSpeed)
+        : wings is not null ? wings.Thrust / (0.6f * TopSpeed * TopSpeed) : Width * Height * (Style is BodyStyle.Truck or BodyStyle.Armored or BodyStyle.Tank ? 0.75f : 0.42f),
       Wheels = wheels,
       Tracks = belts,
       Engine = new EngineSpec {
@@ -276,6 +300,7 @@ public sealed record Blueprint {
         Lock = DiffLock * weight * Grip * WheelRadius / wheels.Count,
       },
       Rotor = rotor,
+      Wings = wings,
       TractionControl = TractionControl,
       AntiLock = AntiLock,
       CoastBrake = CoastBrake,
@@ -404,7 +429,32 @@ public sealed record Blueprint {
     };
   }
 
+  private WingSpec MakeWings() {
+    var usual = new WingSpec { Area = 1f, Span = 1f, Thrust = 1f };
+    var wings = usual with {
+      Area = Wings?.Area ?? (Mass / 340f),
+      Span = Wings?.Span ?? Width,
+      Thrust = (Wings?.Thrust * 1000f) ?? (Mass * 9.8f * 0.6f),
+      Burner = Wings?.Burner ?? false,
+      SpoolTime = Wings?.Spool ?? usual.SpoolTime,
+      MaxLoad = Wings?.MaxLoad ?? usual.MaxLoad,
+      RollRate = Wings?.RollRate is { } roll ? Mathf.DegToRad(roll) : usual.RollRate,
+      PitchRate = Wings?.PitchRate is { } pitch ? Mathf.DegToRad(pitch) : usual.PitchRate,
+      Stall = Wings?.Stall is { } stall ? Mathf.DegToRad(stall) : usual.Stall,
+    };
+    Need(wings is { Area: > 0f, Thrust: > 0f, SpoolTime: > 0f, MaxLoad: > 1f, RollRate: > 0f, PitchRate: > 0f, Stall: > 0f }, "its wings need an area, a thrust, and rates above 0.");
+    var slowest = wings.StallSpeed(Mass);
+    Need(TopSpeed > slowest * 1.5f, $"wings of {wings.Area:0} m² carry {Mass:0} kg from {slowest:0} m/s on, too close to its top speed of {TopSpeed:0} m/s.");
+    return wings;
+  }
+
   private WheelPlacement[] Spread() {
+    if (Style == BodyStyle.Plane) {
+      return [
+        new WheelPlacement { Z = Length * -0.3f, Radius = WheelRadius * 0.8f, Steer = true, Brake = false },
+        new WheelPlacement { X = MathF.Max(1f, Length * 0.12f), Z = Length * 0.06f, Handbrake = true },
+      ];
+    }
     if (Flies) {
       return [
         new WheelPlacement { X = (Width - WheelWidth) / 2f, Z = Length * -0.24f, Handbrake = true },
@@ -483,7 +533,7 @@ public sealed record Blueprint {
   /// How hard it may corner and brake, m/s², without falling over. A narrow, short or high vehicle, or
   /// one on three wheels, would do so before its tires slide.
   /// </summary>
-  private static (float Side, float Along) SafeAcceleration(List<WheelPlacement> wheels, Vector3 center) {
+  private static (float Side, float Along) SafeAcceleration(List<WheelPlacement> wheels, Vector3 center, bool backs = true) {
     var (side, along) = (float.MaxValue, float.MaxValue);
     foreach (var a in wheels) {
       foreach (var b in wheels) {
@@ -496,6 +546,8 @@ public sealed record Blueprint {
         // Cornering and braking both push it over a slanted line, so they share what it bears.
         var slanted = nx > 0.1f && nz > 0.1f;
         if (nx > 0.1f) { side = MathF.Min(side, (slanted ? 0.5f : 0.75f) * most / nx); }
+        // What never drives backward does not brake onto its tail.
+        if (!backs && !slanted && a.Z > center.Z) { continue; }
         if (nz > 0.1f) { along = MathF.Min(along, (slanted ? 0.3f : 0.75f) * most / nz); }
       }
     }

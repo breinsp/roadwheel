@@ -48,6 +48,7 @@ internal sealed class Bodywork {
       case BodyStyle.Armored: body.Armored(); break;
       case BodyStyle.Tank: body.Tank(); break;
       case BodyStyle.Helicopter: body.Helicopter(); break;
+      case BodyStyle.Plane: body.Plane(); break;
       default: throw new ArgumentOutOfRangeException(nameof(blueprint), blueprint.Style, "Unknown style");
     }
     if (blueprint.GunCaliber > 0f && body.Turrets.Count == 0) {
@@ -256,6 +257,36 @@ internal sealed class Bodywork {
         Door = new Vector3(side * ((_w / 2f) + 0.9f), floor, Mathf.Lerp(-0.2f, 0f, (i / 2) / MathF.Max(1f, rows - 1)) * _l),
       });
     }
+  }
+
+  private void Plane() {
+    var paint = _b.Paint;
+    var (floor, roof) = (_c, _h * 0.62f);
+    var body = roof - floor;
+    var round = _l * 0.11f;
+    Parts.Add(Block(0f, 0.16f, floor + (body * 0.1f), roof - (body * 0.25f), round, paint, 0.7f, 0.8f, _l * 0.015f));
+    Parts.Add(Block(0.16f, 0.72f, floor, roof, round * 1.25f, paint, 0.8f));
+    Parts.Add(Block(0.72f, 0.97f, floor + (body * 0.3f), roof - (body * 0.05f), round * 0.9f, paint, 0.8f));
+    Parts.Add(Block(0.17f, 0.31f, roof - 0.05f, roof + (_h * 0.18f), round * 0.8f, _glass, 0.6f, 0.55f, _l * 0.01f, solid: false) with { Roughness = 0.15f });
+    // Wings that taper, a fin, and small wings at the tail.
+    var (root, tip) = (_l * 0.2f, _l * 0.09f);
+    PartSpec Flat(float y, float z, float half, float front, float back) => new(new Vector3(0f, y, z), new Vector3(1f, 0.14f, 1f), paint) {
+      Outline = [new(0f, -front / 2f), new(half, (front / 2f) - back), new(half, front / 2f), new(0f, front / 2f)], Solid = true, Mirror = true,
+    };
+    Parts.Add(Flat(Mathf.Lerp(floor, roof, 0.35f), _l * 0.02f, _w / 2f, root, tip));
+    Parts.Add(Flat(Mathf.Lerp(floor, roof, 0.7f), _l * 0.43f, _w * 0.22f, _l * 0.11f, _l * 0.06f));
+    Parts.Add(Block(0.86f, 0.99f, roof - (body * 0.1f), _h, 0.14f, paint, 1f, 0.5f, _l * 0.025f));
+    Parts.Add(Block(0.965f, 1f, floor + (body * 0.35f), roof - (body * 0.1f), round * 0.7f, new Color(0.12f, 0.12f, 0.13f), 0.9f, 1f, solid: false));
+    Exhaust(new Vector3(0f, Mathf.Lerp(floor, roof, 0.6f), _l * 0.5f), Vector3.Back, round * 0.3f, 0.4f);
+    EngineAt = new Vector3(0f, Mathf.Lerp(floor, roof, 0.6f), _l * 0.25f);
+    foreach (var wheel in _wheels) {
+      var top = Mathf.Lerp(floor, roof, 0.4f);
+      var hub = wheel.Radius!.Value;
+      Parts.Add(new PartSpec(new Vector3(wheel.X * 0.93f, (hub + top) / 2f, wheel.Z), new Vector3(0.1f, top - hub, 0.1f), new Color(0.5f, 0.5f, 0.5f)) { Gear = true });
+    }
+    Seats.Add(new SeatSpec {
+      Name = "Pilot", Role = SeatRole.Driver, Eye = new Vector3(0f, roof + (_h * 0.09f), -0.26f * _l), Door = new Vector3(-(round * 0.7f) - 0.8f, floor * 0.5f, -0.26f * _l),
+    });
   }
 
   private void Armored() {

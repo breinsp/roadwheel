@@ -165,7 +165,7 @@ public partial class Rider : CharacterBody3D {
   private void LookAhead() {
     var ahead = SeatSpec is { Turret: >= 0 } seat ? -Vehicle!.MuzzleTransform(seat.Turret).Basis.Z : Vehicle!.Forward;
     _yaw = MathF.Atan2(-ahead.X, -ahead.Z);
-    _pitch = _inside ? 0f : -0.12f;
+    _pitch = _inside || Vehicle!.Spec.Wings is not null ? 0f : -0.12f;
   }
 
   /// <summary>Gets out beside the door, or wherever there is room. False if there is none.</summary>
@@ -237,9 +237,26 @@ public partial class Rider : CharacterBody3D {
     MoveAndSlide();
   }
 
+  /// <summary>
+  /// It flies to where the view points. W and S move the lever, A and D roll by hand, or steer on the ground, and
+  /// Space and Shift pull and push.
+  /// </summary>
+  private void Fly(Vehicle vehicle) {
+    var drive = Godot.Input.GetActionStrength(_forward) - Godot.Input.GetActionStrength(_back);
+    var side = Godot.Input.GetActionStrength(_right) - Godot.Input.GetActionStrength(_left);
+    var climb = Godot.Input.GetActionStrength(_jump) - Godot.Input.GetActionStrength(_run);
+    var input = vehicle.Sim.WheelsOut && vehicle.Sim.Height < 1f
+      ? new VehicleInput(drive, side)
+      : vehicle.Toward(new Basis(Vector3.Up, _yaw) * new Basis(Vector3.Right, _pitch) * Vector3.Forward, drive);
+    if (side != 0f) { input = input with { Side = side }; }
+    if (climb != 0f) { input = input with { Climb = climb }; }
+    vehicle.Input = input;
+  }
+
   private void Operate(Vehicle vehicle) {
     if (SeatSpec is not { } seat) { return; }
-    if (seat.Role == SeatRole.Driver) {
+    if (seat.Role == SeatRole.Driver && vehicle.Spec.Wings is not null) { Fly(vehicle); }
+    else if (seat.Role == SeatRole.Driver) {
       var flies = vehicle.Spec.Rotor is not null;
       vehicle.Input = new VehicleInput(
         Godot.Input.GetActionStrength(_forward) - Godot.Input.GetActionStrength(_back),
@@ -276,7 +293,7 @@ public partial class Rider : CharacterBody3D {
       return;
     }
     // Swings back behind the vehicle by itself while driving.
-    if (seat.Role == SeatRole.Driver && MathF.Abs(vehicle.Speed) > 3f && Godot.Input.GetLastMouseVelocity().LengthSquared() < 1f) {
+    if (seat.Role == SeatRole.Driver && vehicle.Spec.Wings is null && MathF.Abs(vehicle.Speed) > 3f && Godot.Input.GetLastMouseVelocity().LengthSquared() < 1f) {
       var ahead = vehicle.Velocity * MathF.Sign(vehicle.Speed);
       var behind = MathF.Atan2(-ahead.X, -ahead.Z);
       _yaw = Mathf.LerpAngle(_yaw, behind, 1f - MathF.Exp(-1.6f * dt));

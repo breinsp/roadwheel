@@ -60,7 +60,7 @@ list says, and `axles`, `steeredAxles` and the vehicle's own `drive` do nothing.
 
 | | |
 |---|---|
-| `style` | `buggy`, `pickup`, `van`, `truck`, `armored`, `tank` or `helicopter` |
+| `style` | `buggy`, `pickup`, `van`, `truck`, `armored`, `tank`, `helicopter` or `plane` |
 | `name` | |
 | `length`, `width`, `height`, `clearance` | the hull, m; `clearance` is the gap below it |
 | `mass` | kg |
@@ -110,6 +110,27 @@ as it does. `rotor` changes what does not fit:
 
 The weight should be just below the rotor: set `balanceZ`.
 
+## Wings
+
+With the style `plane` it needs a runway, and flies. No wheel of it drives. `powerKw` is only for its sound; how
+fast it is follows from `topSpeed`, and how fast it gets there from its thrust. `wings` changes what does not fit:
+
+```
+"wings": { "area": 47, "span": 17.53, "thrust": 80.6, "spool": 4, "maxLoad": 6, "rollRate": 110, "pitchRate": 40 }
+```
+
+| | |
+|---|---|
+| `area`, `span` | m² and m |
+| `thrust` | of all engines together, kN |
+| `burner` | true for a flame behind it at full power |
+| `spool` | seconds from idling to full power |
+| `maxLoad` | how hard it can pull, as a multiple of its weight |
+| `rollRate`, `pitchRate` | degrees per second |
+| `stall` | how steeply the air may meet the wings, degrees |
+
+The weight should be just ahead of the main wheels: set `balanceZ`. See [a-10.json](../demo/vehicles/a-10.json).
+
 ## A hull and seats of your own
 
 `parts` replaces the hull of the style, `details` adds to it, and `seats` replaces its seats. See
@@ -132,6 +153,7 @@ and [lav-25.json](../demo/vehicles/lav-25.json) for real vehicles with everythin
 | `solid` | collides |
 | `hidden` | is not drawn; with `solid`, what a cab of thin walls collides with |
 | `loose` | comes off when the vehicle is damaged |
+| `gear` | goes in with the wheels, on something with wings |
 
 With `"turn": [0, 0, 90]` an `outline` becomes a side view: its first number is up, its second back, and
 `size` y is the width. With `"turn": [90, 0, 0]` a `round` part points along the vehicle.

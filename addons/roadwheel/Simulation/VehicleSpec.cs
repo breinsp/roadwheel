@@ -152,6 +152,38 @@ public sealed record RotorSpec {
   public int TailBlades { get; init; } = 4;
 }
 
+/// <summary>Wings, and the engine that keeps the air going over them.</summary>
+public sealed record WingSpec {
+  /// <summary>m².</summary>
+  public required float Area { get; init; }
+  /// <summary>From tip to tip, m.</summary>
+  public required float Span { get; init; }
+  /// <summary>How much more they carry the steeper the air meets them, per radian.</summary>
+  public float Slope { get; init; } = 4.6f;
+  /// <summary>Steeper than this the air no longer follows them, radians.</summary>
+  public float Stall { get; init; } = Mathf.DegToRad(16f);
+  /// <summary>How much steeper the flaps can make them, radians. They set themselves, to carry the weight.</summary>
+  public float Flaps { get; init; } = Mathf.DegToRad(9f);
+  /// <summary>Of the engines together, N.</summary>
+  public required float Thrust { get; init; }
+  /// <summary>Burns more behind the turbine at full power: a flame one sees and hears.</summary>
+  public bool Burner { get; init; }
+  /// <summary>Seconds from idling to full power.</summary>
+  public float SpoolTime { get; init; } = 3f;
+  /// <summary>How hard it can pull, as a multiple of its weight.</summary>
+  public float MaxLoad { get; init; } = 6f;
+  /// <summary>rad/s, less where that would be more than <see cref="MaxLoad"/>.</summary>
+  public float PitchRate { get; init; } = Mathf.DegToRad(45f);
+  public float RollRate { get; init; } = Mathf.DegToRad(120f);
+  /// <summary>By the rudder alone, rad/s.</summary>
+  public float YawRate { get; init; } = Mathf.DegToRad(8f);
+  /// <summary>Drag of the brakes in the air, relative to <see cref="Area"/>.</summary>
+  public float AirBrake { get; init; } = 0.07f;
+
+  /// <summary>Slower than this they do not carry it, m/s.</summary>
+  public float StallSpeed(float mass) => MathF.Sqrt(2f * mass * 9.8f / (1.2f * Area * Slope * ((Stall * 0.92f) + Flaps)));
+}
+
 public enum SeatRole { Driver, Gunner, Commander, Passenger }
 
 /// <summary>How somebody is in a seat: on it, on their feet, or behind plates where nobody sees them.</summary>
@@ -243,6 +275,8 @@ public sealed record PartSpec(Vector3 Center, Vector3 Size, Color Color) {
   public bool Mirror { get; init; }
   /// <summary>Comes off when the vehicle is damaged: lamps, boxes, plates. See <see cref="VehicleDamage"/>.</summary>
   public bool Loose { get; init; }
+  /// <summary>Part of the wheels of something with wings: not there while they are in.</summary>
+  public bool Gear { get; init; }
   /// <summary>How many there are in a row, each <see cref="Step"/> from the last.</summary>
   public int Repeat { get; init; } = 1;
   public Vector3 Step { get; init; }
@@ -290,6 +324,8 @@ public sealed record VehicleSpec {
   public required SteeringSpec Steering { get; init; }
   /// <summary>What it flies with; null for what stays on the ground.</summary>
   public RotorSpec? Rotor { get; init; }
+  public WingSpec? Wings { get; init; }
+  public bool Flies => Rotor is not null || Wings is not null;
   /// <summary>Eases the throttle when driven wheels spin. Wheeled vehicles only.</summary>
   public bool TractionControl { get; init; }
   /// <summary>Share of the brakes that comes on by itself while no pedal is pressed, so that it does not roll on forever.</summary>

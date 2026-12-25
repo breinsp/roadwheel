@@ -31,6 +31,10 @@ public partial class VehicleModel : Node3D {
   private Node3D? _rotor, _tailRotor;
   private MeshInstance3D? _sweep, _tailSweep;
   private float _turned;
+  private MeshInstance3D? _gear;
+  private MeshInstance3D[] _flames = [];
+  /// <summary>How far the wheels are in, 0 to 1.</summary>
+  private float _folded = -1f;
 
   private sealed class Belt {
     public required TrackBelt Path;
@@ -109,7 +113,7 @@ public partial class VehicleModel : Node3D {
     // Glass does not last in a fire.
     var burnt = step > Steps;
     for (var i = 0; i < parts.Count; i++) {
-      if (IsGone(parts[i], i, step) || parts[i].Hidden) { continue; }
+      if (IsGone(parts[i], i, step) || parts[i].Hidden || parts[i].Gear) { continue; }
       if (parts[i].IsClear) {
         if (!burnt) { clear.Part(parts[i]); }
       }
@@ -295,7 +299,61 @@ public partial class VehicleModel : Node3D {
         _tailRotor.GetChild(0).AddChild(_tailSweep = Sweep(rotor.TailRadius, rotor.TailBlades, MathF.Tau / rotor.TailBlades, 0f));
       }
     }
+    if (spec.Wings is { } wings) {
+      AddChild(_gear = new MeshInstance3D { Name = "Gear", Mesh = _gears.GetValue(spec.Parts, Legs) });
+      if (wings.Burner) {
+        _flames = new MeshInstance3D[spec.Exhausts.Count];
+        for (var i = 0; i < _flames.Length; i++) { AddChild(_flames[i] = Flame(spec.Exhausts[i])); }
+      }
+    }
     Refresh(0f);
+  }
+
+  private static readonly ConditionalWeakTable<IReadOnlyList<PartSpec>, ArrayMesh> _gears = [];
+
+  private static ArrayMesh Legs(IReadOnlyList<PartSpec> parts) {
+    var kit = new MeshKit();
+    foreach (var part in parts) {
+      if (part.Gear) { kit.Part(part); }
+    }
+    return kit.Build(0.5f);
+  }
+
+  private static MeshInstance3D Flame(ExhaustSpec pipe) {
+    var length = pipe.Radius * 9f;
+    var side = MathF.Abs(pipe.Direction.Y) > 0.99f ? Vector3.Right : Vector3.Up;
+    // A cylinder stands along y: its thin end goes the way the pipe blows.
+    var turn = Basis.LookingAt(pipe.Direction, side) * new Basis(Vector3.Right, -MathF.PI / 2f);
+    return new MeshInstance3D {
+      Name = "Flame", Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+      Mesh = new CylinderMesh { TopRadius = pipe.Radius * 0.15f, BottomRadius = pipe.Radius * 0.85f, Height = length, RadialSegments = 10, Rings = 1, CapTop = false, CapBottom = false },
+      MaterialOverride = new StandardMaterial3D {
+        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+        AlbedoColor = new Color(1f, 0.55f, 0.24f, 0.55f), CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+      },
+      Transform = new Transform3D(turn, pipe.Place + (pipe.Direction * (length / 2f))),
+    };
+  }
+
+  /// <summary>The wheels fold up into the body, and a flame stands behind an engine that gives all it has.</summary>
+  private void RefreshWings(float dt) {
+    var sim = _vehicle.Sim;
+    var wanted = sim.WheelsOut ? 0f : 1f;
+    _folded = _folded < 0f ? wanted : Mathf.MoveToward(_folded, wanted, dt / 1.6f);
+    var visible = _folded < 1f;
+    var up = Vector3.Up * (_vehicle.Spec.Size.Y * 0.25f * _folded);
+    _gear!.Visible = visible;
+    _gear.Position = up;
+    foreach (var wheel in _wheels) {
+      wheel.Visible = visible;
+      wheel.Position += up;
+    }
+    var burns = Math.Clamp((sim.Load - 0.86f) / 0.1f, 0f, 1f);
+    _turned = Mathf.PosMod(_turned + (dt * 71f), MathF.Tau);
+    for (var i = 0; i < _flames.Length; i++) {
+      _flames[i].Visible = burns > 0f && !_vehicle.Damage.Wreck;
+      _flames[i].Transparency = 1f - (burns * (0.85f + (0.15f * MathF.Sin(_turned + i))));
+    }
   }
 
   /// <summary>What the eye sees of blades that are too fast for it: a shade that trails behind each.</summary>
@@ -383,6 +441,7 @@ public partial class VehicleModel : Node3D {
       if (wheel.Mount.X < 0f) { turn *= new Basis(Vector3.Up, MathF.PI); }
       _wheels[i].Transform = new Transform3D(turn, hub);
     }
+    if (_gear is not null) { RefreshWings(dt); }
     if (_rotor is not null) {
       _turned = Mathf.PosMod(_turned + (sim.Drive.RotorSpeed * dt), MathF.Tau);
       _rotor.Rotation = new Vector3(0f, _turned, 0f);

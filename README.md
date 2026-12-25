@@ -39,6 +39,7 @@ through the hills that others drive on.
 |---|---|
 | **On foot** | WASD, Shift to run, **E** to get in, **N** for new vehicles, **L** to read `demo/vehicles` again |
 | **Driving** | WASD, Space for the handbrake, **V** changes the view, **R** puts you back on your wheels |
+| **Flying** | **P** takes you to the runway and back. W and S move the throttle, Space pulls to take off, then it flies to where you look |
 | **Seats** | **F** for the next one, **1** to **9** for a certain one, **E** to get out |
 | **Gun** | Aim with the mouse, fire with the left button |
 

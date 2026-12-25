@@ -103,8 +103,8 @@ public partial class VehicleEffects : Node3D {
 
   private void Exhaust(in Transform3D at, float dt) {
     var spec = _vehicle.Spec;
-    // The turbines of a helicopter burn clean.
-    if (spec.Exhausts.Count == 0 || !_vehicle.EngineRuns || spec.Rotor is not null) {
+    // The turbines of what flies burn clean.
+    if (spec.Exhausts.Count == 0 || !_vehicle.EngineRuns || spec.Flies) {
       _load = 0f;
       return;
     }
