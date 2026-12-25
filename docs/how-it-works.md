@@ -165,7 +165,7 @@ six frequencies, and the fan and the intake hiss. No two strokes are alike in ti
 measuring recordings of trucks, a car and a tank with a gas turbine: the share of each third of an octave, how sharp the peaks are,
 and how much one turn of the camshaft resembles the next.
 
-A rotor thumps as each blade passes, with a rush of air behind it, and slaps when it comes down through its own wake or
+A rotor gives a short blow as each blade passes, no two alike, in a rush of air that never dies away between them, much as in recordings. It slaps when it comes down through its own wake or
 flies a tight bend. The small one hums. Helicopters can be heard at 1.8 km.
 
 A jet roars deep, more than in proportion to its power, and crackles at full power. It can be heard at 3 km.
