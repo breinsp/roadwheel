@@ -198,7 +198,7 @@ They have the numbers 1, 2 and so on, or start at 0 on a vehicle without a turre
 | `caliber` | mm; how hard it kicks, and what is not given below, follows from it |
 | `coaxial` | beside the main gun, and points where that points. Whoever aims that one has a second trigger for it |
 | `onHull` | on the hull, although there is a turret |
-| `secondOf` | the number of another gun: whoever aims that one has a second trigger for this one, wherever it is |
+| `secondOf` | the number of another gun: whoever aims that one has a second trigger for this one, wherever it is. There can be several of them; `GunInput.Other` says which |
 | `apart` | there are two of them, this far apart (m), that fire in turn |
 | `recoil` | push of a shot, N·s: 0 for rockets |
 | `place` | where it turns, from `turretAt`, or from the vehicle for one on the hull. For a coaxial one its muzzle, from where the main gun tilts |

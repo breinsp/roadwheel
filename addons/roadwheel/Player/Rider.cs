@@ -22,6 +22,7 @@ public partial class Rider : CharacterBody3D {
   private static readonly StringName _view = "roadwheel_view";
   private static readonly StringName _fire = "roadwheel_fire";
   private static readonly StringName _second = "roadwheel_fire_second";
+  private static readonly StringName _third = "roadwheel_fire_third";
   private static readonly StringName _righten = "roadwheel_righten";
 
   private const float EyeHeight = 1.65f;
@@ -77,6 +78,10 @@ public partial class Rider : CharacterBody3D {
     Add(_seat, Key.F, JoyButton.Y);
     Add(_view, Key.V, JoyButton.RightStick);
     Add(_righten, Key.R, JoyButton.DpadUp);
+    if (!InputMap.HasAction(_third)) {
+      InputMap.AddAction(_third);
+      InputMap.ActionAddEvent(_third, new InputEventMouseButton { ButtonIndex = MouseButton.Middle });
+    }
     if (!InputMap.HasAction(_second)) {
       InputMap.AddAction(_second);
       InputMap.ActionAddEvent(_second, new InputEventMouseButton { ButtonIndex = MouseButton.Right });
@@ -271,8 +276,9 @@ public partial class Rider : CharacterBody3D {
     using var query = PhysicsRayQueryParameters3D.Create(eye + (ahead * 2f), eye + (ahead * 2000f), exclude: [vehicle.GetRid(), GetRid()]);
     var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
     var target = hit.Count > 0 ? hit["position"].AsVector3() : eye + (ahead * 2000f);
+    var third = Godot.Input.IsActionPressed(_third);
     vehicle.Operate(seat.Turret, new GunInput(
-      target - vehicle.GunTransform(seat.Turret).Origin, Godot.Input.IsActionPressed(_fire), Godot.Input.IsActionPressed(_second)));
+      target - vehicle.GunTransform(seat.Turret).Origin, Godot.Input.IsActionPressed(_fire), third || Godot.Input.IsActionPressed(_second), third ? 1 : 0));
   }
 
   public override void _Process(double delta) {
