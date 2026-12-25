@@ -13,7 +13,6 @@ public static class PartTests {
     tests.Add("parts", "Every preset has a driver, and seats for its passengers", Presets);
     tests.Add("parts", "Turret turns the short way at its rate, within its limits", TurretTurns);
     tests.Add("parts", "Launchers that do not turn: aimed by the pilot, or by the gunner's other trigger", Launchers);
-    tests.Add("parts", "Several weapons beside a gun, each fired on its own", ThreeWeapons);
     tests.Add("parts", "Belt goes round all wheels and is even", Belt);
     tests.Add("parts", "Road is even, smooth and goes through its points", Path);
     tests.Add("parts", "Road leans into its bends", Bank);
@@ -87,23 +86,6 @@ public static class PartTests {
       Check(false, "it is the second of nothing");
     }
     catch (ArgumentException) { }
-  }
-
-  private static void ThreeWeapons() {
-    var spec = VehicleConfig.Load("res://demo/vehicles/a-10.json").Build();
-    var vehicle = Vehicle.Create(spec);
-    try {
-      vehicle.Crew.TrySit(1, 0);
-      Check(vehicle.BesideGun(0) == 1 && vehicle.BesideGun(0, 1) == 2 && vehicle.BesideGun(0, 2) == -1, "what hangs under the wings");
-      var fired = new List<int>();
-      vehicle.Fired += (turret, _) => fired.Add(turret);
-      vehicle.Operate(0, new GunInput(Vector3.Forward, Second: true, Other: 1).Rounded());
-      vehicle.Operate(0, new GunInput(null, Second: true, Other: 0).Rounded());
-      vehicle.Operate(0, new GunInput(null, Second: true, Other: 5).Rounded());
-      Check(fired.SequenceEqual([2, 1]), $"fired {string.Join(", ", fired)}");
-      Check(new GunInput(null, Other: 99).Rounded().Other == GunInput.MostOthers, "more than there can be");
-    }
-    finally { vehicle.Free(); }
   }
 
   private static void Belt() {

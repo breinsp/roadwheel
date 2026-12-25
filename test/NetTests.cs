@@ -29,6 +29,7 @@ public static class NetTests {
     tests.Add("net", "A shown vehicle can be taken over at speed", TakenOver);
     tests.Add("net", "The game allows or refuses shots", Shots);
     tests.Add("net", "Second guns point and fire on their own", SecondGuns);
+    tests.Add("net", "Several weapons beside a gun fire on their own", ThreeWeapons);
     tests.Add("net", "Two people change places", Swaps);
     tests.Add("net", "Poses and playing them make no garbage", Garbage);
   }
@@ -418,6 +419,20 @@ public static class NetTests {
       var off = Mathf.RadToDeg((-tank.MuzzleTransform(turret).Basis.Z).AngleTo(way));
       Check(off < 1f, $"gun {turret} is {off} degrees off");
     }
+  }
+
+  private static async Task ThreeWeapons() {
+    var plane = Spawn(World(), VehicleConfig.Load("res://demo/vehicles/a-10.json").Build());
+    await _tests.Ticks(2);
+    plane.Crew.TrySit(1, 0);
+    Check(plane.BesideGun(0) == 1 && plane.BesideGun(0, 1) == 2 && plane.BesideGun(0, 2) == -1, "what hangs under the wings");
+    var fired = new List<int>();
+    plane.Fired += (turret, _) => fired.Add(turret);
+    plane.Operate(0, new GunInput(Vector3.Forward, Second: true, Other: 1).Rounded());
+    plane.Operate(0, new GunInput(null, Second: true, Other: 0).Rounded());
+    plane.Operate(0, new GunInput(null, Second: true, Other: 5).Rounded());
+    Check(fired.SequenceEqual([2, 1]), $"fired {string.Join(", ", fired)}");
+    Check(new GunInput(null, Other: 99).Rounded().Other == GunInput.MostOthers, "more than there can be");
   }
 
   private static Task Swaps() {
