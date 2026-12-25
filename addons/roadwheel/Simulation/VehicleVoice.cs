@@ -96,7 +96,7 @@ public sealed class VehicleVoice {
   private float _rotor, _sink, _blade, _tail, _beats = 1f, _late = 1f, _wash, _washSlow, _hits, _blow, _blowSlow, _slapped, _rushes, _pink0, _pink1, _pink2, _drift, _hush;
   private int _passes;
   private readonly bool _jet, _burner;
-  private float _deep, _deepSlow, _crackle;
+  private float _deep, _deepSlow, _crackle, _burns;
   private float _whine, _whine2, _starter, _squeal, _links;
 
   /// <summary>Speed of the crankshaft as it sounds: it takes a moment to start and to stop.</summary>
@@ -139,12 +139,21 @@ public sealed class VehicleVoice {
     (_metal, _plate) = (Ring.At(640f, 0.012f), Ring.At(2150f, 0.006f));
   }
 
+  /// <summary>Whether it sounds different from the front and from behind.</summary>
+  public bool HasSides => _jet;
+
   /// <summary>Makes the next piece, about -1 to 1.</summary>
+  public void Render(Span<float> to, in VoiceInput input) => Render(to, default, input);
+
+  /// <summary>
+  /// The same in two parts, for something with <see cref="HasSides"/>: what it sends ahead, and the gas behind it.
+  /// </summary>
   [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-  public void Render(Span<float> to, in VoiceInput input) {
+  public void Render(Span<float> to, Span<float> behind, in VoiceInput input) {
     IsSilent = !input.Running && _rpm < 40f && input.Speed < 0.3f && _speed < 0.3f && _spool < 0.02f && (_blades == 0f || (input.Rotor < 0.02f && _rotor < 0.02f));
     if (IsSilent || to.Length == 0) {
       to.Clear();
+      behind.Clear();
       (_rpm, _starting) = (0f, 0f);
       return;
     }
@@ -190,6 +199,10 @@ public sealed class VehicleVoice {
         (_rotor, _sink) = (MathF.Max(0f, _rotor + rotorStep), MathF.Max(0f, _sink + sinkStep));
         // One hears the turbines until the blades are louder.
         sound = (sound * (0.5f - (0.3f * MathF.Min(1f, _rotor)))) + Rotor(noise);
+      }
+      else if (_jet && behind.Length > 0) {
+        behind[i] = MathF.Tanh((_burns * 0.7f) + Jet(noise));
+        sound = ((sound - _burns) * 0.7f) + Tires(noise, grit);
       }
       else if (_jet) { sound = (sound * 0.7f) + Jet(noise) + Tires(noise, grit); }
       else { sound += _link > 0f ? Tracks(noise) : Tires(noise, grit); }
@@ -251,6 +264,7 @@ public sealed class VehicleVoice {
 
   [MethodImpl(MethodImplOptions.AggressiveOptimization)]
   private float Turbine(float noise) {
+    _burns = 0f;
     if (_spool < 0.01f) { return 0f; }
     // The shafts are never quite steady, and the flame flutters.
     _wander += (noise - _wander) * 0.0006f;
@@ -261,6 +275,7 @@ public sealed class VehicleVoice {
     _hiss += (noise - _hiss) * 0.45f;
     var whine = (0.02f * Sine(_whine)) + (0.045f * Sine(_whine2)) + (0.02f * Sine(_whine2 * 2f));
     var burns = (_roar - _roarSlow) * (0.6f + (1.1f * _load)) * (1f + (9f * _wander));
+    _burns = burns * (0.3f + (0.7f * _spool));
     return ((whine + burns) * (0.3f + (0.7f * _spool))) + ((_hiss - _roar) * _spool * 0.045f);
   }
 
