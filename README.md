@@ -138,6 +138,8 @@ var halfTrack = VehicleConfig.Load("res://vehicles/half-track.json").Build();
 
 <img src="docs/images/t-72b.png" alt="A T-72B" width="445"> <img src="docs/images/btr-80a.png" alt="A BTR-80A" width="445">
 
+<img src="docs/images/m109a6.png" alt="An M109A6 Paladin with its howitzer raised" width="445"> <img src="docs/images/2s3.png" alt="A 2S3 Akatsiya with its howitzer raised" width="445">
+
 <img src="docs/images/cars.png" alt="A pickup, a desert buggy, a Humvee with a machine gun and an M925 truck, with windows one can see through" width="900">
 
 <img src="docs/images/damage.png" alt="The Abrams with a thrown track, soot and plates on the ground, and burnt out with its turret beside it" width="900">
