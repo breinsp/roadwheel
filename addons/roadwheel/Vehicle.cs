@@ -23,6 +23,7 @@ public partial class Vehicle : RigidBody3D {
   private bool _displayOnly;
   private readonly List<(int Turret, CollisionShape3D Shape)> _turretShapes = [];
   private VehiclePose? _shown;
+  private bool _lights;
 
   public VehicleSpec Spec { get; private set; } = null!;
   public VehicleSim Sim { get; private set; } = null!;
@@ -34,6 +35,21 @@ public partial class Vehicle : RigidBody3D {
 
   /// <summary>What the driver does. It stays until it is set again.</summary>
   public VehicleInput Input { get; set; } = VehicleInput.Parked;
+
+  /// <summary>
+  /// Whether its lights are on. Like the damage it is not part of a pose: whoever simulates it has to tell the others.
+  /// </summary>
+  public bool Lights {
+    get => _lights;
+    set {
+      if (value == _lights) { return; }
+      _lights = value;
+      _model?.ShowLights();
+    }
+  }
+
+  /// <summary>Whether it was built with any.</summary>
+  public bool HasLights => VehicleLights.Has(Spec);
 
   /// <summary>
   /// Overrides the surface of the ground by place, for a terrain that is one body of many

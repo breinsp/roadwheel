@@ -49,6 +49,9 @@ public partial class VehicleModel : Node3D {
     public float Angle;
   }
 
+  /// <summary>Its lamps and what they light up; null without lamps.</summary>
+  public VehicleLights? Lights { get; private set; }
+
   /// <summary>Exhaust, dust and smoke; null if made without.</summary>
   public VehicleEffects? Effects { get; private set; }
 
@@ -68,7 +71,7 @@ public partial class VehicleModel : Node3D {
   private static int StepOf(VehicleDamage damage) => damage.Wreck ? Steps + 1 : (int)MathF.Ceiling(Math.Clamp(damage.Wear, 0f, 1f) * Steps);
 
   /// <summary>Whether a loose part is gone at a step of wear: always the same ones, some early and some late.</summary>
-  private static bool IsGone(PartSpec part, int index, int step) {
+  internal static bool IsGone(PartSpec part, int index, int step) {
     if (!part.Loose || step == 0) { return false; }
     var luck = Mathf.PosMod(MathF.Sin((index * 12.9898f) + 4.1f) * 43758.547f, 1f);
     return step > Steps ? luck < 0.85f : step / (float)Steps > 0.25f + (luck * 0.9f);
@@ -166,6 +169,7 @@ public partial class VehicleModel : Node3D {
       // What sits on another one goes with it.
       if (off && (before.Lost & (1 << t)) == 0 && spec.Turrets[t].On < 0) { BlowOff(t, to, sudden); }
     }
+    ShowLights();
     if (Effects is { } effects) {
       effects.Damage = damage.Wreck ? 1f : MathF.Max(damage.Engine ? 0.6f : 0f, Math.Clamp((damage.Wear - 0.5f) * 1.4f, 0f, 0.7f));
       effects.Fire = damage.Wreck ? 1f : 0f;
@@ -173,6 +177,8 @@ public partial class VehicleModel : Node3D {
     }
     Refresh(0f);
   }
+
+  internal void ShowLights() => Lights?.Show(_vehicle.Spec, StepOf(_vehicle.Damage), _vehicle.Damage.Wreck, _vehicle.Lights);
 
   /// <summary>It was put somewhere else: what came off lies around it there.</summary>
   internal void Moved() {
@@ -292,6 +298,7 @@ public partial class VehicleModel : Node3D {
       barrel.Lathe([new(0f, 0f), new(0f, r * 1.7f), new(l * 0.18f, r * 1.6f), new(l * 0.18f, r), new(l * 0.5f, r), new(l * 0.5f, r * 1.4f), new(l * 0.62f, r * 1.4f), new(l * 0.62f, r * 0.9f), new(l, r * 0.85f), new(l, 0f)], 10, paint);
       _guns[t].AddChild(new MeshInstance3D { Mesh = barrel.Build(0.6f), Rotation = new Vector3(0f, MathF.PI / 2f, 0f) });
     }
+    if (VehicleLights.Has(spec)) { AddChild(Lights = VehicleLights.Create(spec)); }
     if (spec.Rotor is { } rotor) {
       AddChild(_rotor = new MeshInstance3D { Name = "Rotor", Position = rotor.Hub, Mesh = Blades(rotor.Radius, rotor.Blades, rotor.Chord, rotor.Radius * 0.018f) });
       _rotor.AddChild(_sweep = Sweep(rotor.Radius, rotor.Blades, rotor.Speed / 50f, rotor.Radius * -0.012f));

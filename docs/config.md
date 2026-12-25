@@ -157,6 +157,7 @@ The weight should be just ahead of the main wheels: set `balanceZ`. See [a-10.js
 | `solid` | collides |
 | `hidden` | is not drawn; with `solid`, what a cab of thin walls collides with |
 | `loose` | comes off when the vehicle is damaged |
+| `lamp` | `"head"` or `"tail"`: shines while the lights are on. Of the hull only, not of a turret |
 | `gear` | goes in with the wheels, on something with wings |
 | `moves` | moves with the controls, on something with wings: [see below](#rudders-ailerons-and-flaps) |
 

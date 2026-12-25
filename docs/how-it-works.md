@@ -113,6 +113,16 @@ more power and gets another axle once there is room.
 Meters, kilograms, seconds, newtons and radians. Forward is -Z and right is +X. A vehicle's origin is
 on the ground below its middle when it is at rest. Steering and curvature are positive to the right.
 
+## Lights
+
+`vehicle.Lights = true` switches them on. The lamps glow, their glare is seen from afar, and two beams light what is ahead.
+The hulls of the styles have lamps; in a file, `"lamp"` makes a part one. `HasLights` says whether there are any. A lamp that
+has come off stays dark, and so does a wreck.
+
+- Like the damage, the lights are not part of a pose: tell the other players when they change.
+- The beams cost the graphics card something. With many vehicles about, set `vehicle.Model.Lights.Beams` to false for those far away.
+- `VehicleLights.Visibility` is how far one can see through the air, in meters. In fog, the glare fades with it.
+
 ## Damage
 
 `VehicleDamage` says what is broken: how worn the vehicle is, tires, tracks, turrets, guns, the engine, and whether it is a

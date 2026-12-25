@@ -284,6 +284,8 @@ public sealed record PartSpec(Vector3 Center, Vector3 Size, Color Color) {
   public bool Mirror { get; init; }
   /// <summary>Comes off when the vehicle is damaged: lamps, boxes, plates. See <see cref="VehicleDamage"/>.</summary>
   public bool Loose { get; init; }
+  /// <summary>Shines while the lights are on; of the hull only. See <see cref="VehicleLights"/>.</summary>
+  public Lamp Lamp { get; init; }
   /// <summary>Part of the wheels of something with wings: not there while they are in.</summary>
   public bool Gear { get; init; }
   /// <summary>Moves with the controls of something with wings: a rudder, an aileron, a flap.</summary>

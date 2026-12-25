@@ -30,7 +30,7 @@
     { "center": [0, 1.0, -3.6], "size": [2.44, 0.26, 0.16], "color": "#1f201c", "solid": true },
     { "center": [0.55, 1.05, -3.68], "size": [0.08, 0.14, 0.1], "color": "#17181a", "mirror": true },
     { "center": [0.98, 1.26, -3.52], "size": [0.3, 0.26, 0.2], "mirror": true, "shade": 0.9 },
-    { "center": [0.98, 1.27, -3.63], "size": [0.21, 0.04, 0.21], "round": 10, "turn": [90, 0, 0], "color": "#f2ecc8", "roughness": 0.2, "mirror": true, "loose": true },
+    { "center": [0.98, 1.27, -3.63], "size": [0.21, 0.04, 0.21], "round": 10, "turn": [90, 0, 0], "color": "#f2ecc8", "roughness": 0.2, "mirror": true, "loose": true, "lamp": "head" },
     { "center": [0.94, 1.27, -3.67], "size": [0.02, 0.26, 0.02], "color": "#17181a", "mirror": true, "repeat": 2, "step": [0.08, 0, 0], "loose": true },
     // The long hood with rounded shoulders, its grille of upright slots, broad flat wings that stand far out.
     { "center": [0, 1.52, -2.52], "size": [1.2, 0.72, 1.76], "solid": true, "top": [0.96, 1] },
@@ -89,7 +89,7 @@
     { "center": [1.0, 0.98, 3.35], "size": [0.42, 0.62, 0.02], "color": "#17181a", "mirror": true, "loose": true },
     { "center": [0, 1.0, 3.6], "size": [2.2, 0.16, 0.1], "color": "#26271f", "solid": true },
     { "center": [0.95, 1.18, 3.62], "size": [0.28, 0.14, 0.07], "color": "#17181a", "mirror": true, "loose": true },
-    { "center": [0.88, 1.18, 3.66], "size": [0.11, 0.1, 0.02], "color": "#8e1410", "roughness": 0.3, "mirror": true, "loose": true },
+    { "center": [0.88, 1.18, 3.66], "size": [0.11, 0.1, 0.02], "color": "#8e1410", "roughness": 0.3, "mirror": true, "loose": true, "lamp": "tail" },
     { "center": [1.02, 1.18, 3.66], "size": [0.08, 0.08, 0.02], "color": "#c2701c", "roughness": 0.3, "mirror": true, "loose": true },
     { "center": [0, 0.98, 3.67], "size": [0.14, 0.16, 0.1], "color": "#17181a" },
     // A box of plywood and sheet, rounded at the top, with windows, vents, a door at the back and red crosses.

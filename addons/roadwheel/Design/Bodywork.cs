@@ -76,8 +76,8 @@ internal sealed class Bodywork {
   private void Lamps(float front, float back, float y, float width) {
     var size = _h * 0.07f;
     for (var side = -1; side <= 1; side += 2) {
-      Parts.Add(new PartSpec(new Vector3(side * width * 0.38f, y, front), new Vector3(size * 2f, size, 0.06f), _lamp) { Roughness = 0.2f, Loose = true });
-      Parts.Add(new PartSpec(new Vector3(side * width * 0.42f, y, back), new Vector3(size * 1.2f, size, 0.06f), _tail) { Roughness = 0.3f, Loose = true });
+      Parts.Add(new PartSpec(new Vector3(side * width * 0.38f, y, front), new Vector3(size * 2f, size, 0.06f), _lamp) { Roughness = 0.2f, Loose = true, Lamp = Lamp.Head });
+      Parts.Add(new PartSpec(new Vector3(side * width * 0.42f, y, back), new Vector3(size * 1.2f, size, 0.06f), _tail) { Roughness = 0.3f, Loose = true, Lamp = Lamp.Tail });
     }
   }
 

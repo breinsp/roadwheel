@@ -25,7 +25,7 @@
     { "center": [0, 1.4, -2.72], "size": [1.7, 0.04, 0.72], "turn": [-18, 0, 0], "shade": 0.92, "loose": true },
     { "center": [0.45, 1.43, -2.72], "size": [0.05, 0.04, 0.72], "turn": [-18, 0, 0], "shade": 0.75, "mirror": true },
     { "center": [1.02, 1.36, -2.98], "size": [0.26, 0.2, 0.2], "shade": 0.8, "mirror": true },
-    { "center": [1.02, 1.36, -3.09], "size": [0.17, 0.12, 0.03], "color": "#f2ecc8", "roughness": 0.2, "mirror": true, "loose": true },
+    { "center": [1.02, 1.36, -3.09], "size": [0.17, 0.12, 0.03], "color": "#f2ecc8", "roughness": 0.2, "mirror": true, "loose": true, "lamp": "head" },
     { "center": [0.55, 1.0, -3.0], "size": [0.09, 0.14, 0.2], "color": "#26271f", "mirror": true },
     // Driver on the left, engine under the grille on the right.
     { "center": [-0.52, 1.88, -0.92], "size": [0.72, 0.1, 0.72], "round": 12, "shade": 0.92 },
@@ -54,7 +54,7 @@
     { "center": [0.37, 1.4, 3.15], "size": [0.68, 0.74, 0.08], "shade": 0.92, "mirror": true },
     { "center": [0.37, 1.52, 3.2], "size": [0.24, 0.1, 0.03], "color": "#10181e", "roughness": 0.15, "mirror": true },
     { "center": [0.12, 1.32, 3.2], "size": [0.05, 0.18, 0.05], "color": "#26271f", "mirror": true },
-    { "center": [1.0, 1.32, 3.17], "size": [0.14, 0.2, 0.06], "color": "#8e1410", "roughness": 0.3, "mirror": true, "loose": true },
+    { "center": [1.0, 1.32, 3.17], "size": [0.14, 0.2, 0.06], "color": "#8e1410", "roughness": 0.3, "mirror": true, "loose": true, "lamp": "tail" },
     { "center": [0.55, 0.76, 3.04], "size": [0.44, 0.16, 0.44], "round": 10, "turn": [90, 0, 0], "shade": 0.55, "mirror": true },
     { "center": [0.55, 0.76, 3.13], "size": [0.36, 0.06, 0.05], "turn": [0, 0, 35], "color": "#7a6a3c", "mirror": true, "repeat": 1 },
     // Hatches over the squad.
