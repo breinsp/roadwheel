@@ -101,6 +101,8 @@ public sealed partial class VehicleSim {
   private const float DropSpeed = 2.5f;
   /// <summary>How much of the sideways grip full steering asks for.</summary>
   private const float SteerShare = 1f, TrackSteerShare = 0.85f;
+  /// <summary>With tracks, while it turns as sharply as it can: the speed of the engine, as a share of the most, and its load.</summary>
+  private const float TurningRevs = 0.6f, TurningLoad = 0.6f;
 
   public VehicleSpec Spec { get; }
   public DriveState Drive;
@@ -601,10 +603,14 @@ public sealed partial class VehicleSim {
     var engine = Spec.Engine;
     var box = Spec.Gearbox;
     var rpm = EngineRpm;
-    // The idle governor opens the throttle by itself.
-    var governed = MathF.Max(throttle, Math.Clamp((engine.IdleRpm - rpm) / (engine.IdleRpm * 0.2f), 0f, 1f));
+    // Tracks take a lot of power to turn a vehicle, so the engine speeds up for it. As long as nobody asks it to drive,
+    // it does so with the clutch open: on the spot it is to turn, not to creep ahead.
+    var turns = _steersByTracks && Runs ? Math.Clamp((MathF.Abs(Drive.Steer) - 0.05f) / 0.95f, 0f, 1f) : 0f;
+    var holds = throttle > 0f ? engine.IdleRpm : Mathf.Lerp(engine.IdleRpm, MathF.Max(engine.IdleRpm, engine.RedlineRpm * TurningRevs), turns);
+    // The governor opens the throttle by itself.
+    var governed = MathF.Max(throttle, Math.Clamp((holds - rpm) / (holds * 0.2f), 0f, 1f));
     if (!Runs) { governed = 0f; }
-    Load = Drive.ShiftLeft > 0f || !Runs ? 0f : throttle;
+    Load = Drive.ShiftLeft > 0f || !Runs ? 0f : MathF.Max(throttle, turns * TurningLoad);
     var torque = (governed * engine.TorqueAt(rpm)) - ((1f - governed) * engine.Friction * ((rpm / engine.RedlineRpm) + (Runs ? 0f : 0.2f)));
 
     float mean = 0f, inertia = 0f;
@@ -616,7 +622,8 @@ public sealed partial class VehicleSim {
 
     var ratio = Drive.Gear switch { 0 => 0f, < 0 => -box.Reverse, _ => box.Forward[Drive.Gear - 1] };
     var clutch = 0f;
-    if (ratio != 0f && Drive.ShiftLeft <= 0f && _drivenCount > 0) {
+    var open = throttle <= 0f && turns > 0f && MathF.Abs(mean * ratio) * RpmPerRad < holds;
+    if (ratio != 0f && Drive.ShiftLeft <= 0f && _drivenCount > 0 && !open) {
       // It bites as the engine picks up speed, so the engine never stalls.
       var bite = Math.Clamp((rpm - (engine.IdleRpm * 1.05f)) / (engine.IdleRpm * 0.8f), 0f, 1f);
       var capacity = box.ClutchTorque * bite;

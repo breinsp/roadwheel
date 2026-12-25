@@ -9,7 +9,7 @@ using System.Runtime.CompilerServices;
 /// <param name="Rpm">Speed of the crankshaft.</param>
 /// <param name="Load">0 to 1, how far the throttle is open.</param>
 /// <param name="Speed">Of wheels or tracks over the ground, m/s.</param>
-/// <param name="Slip">0 to 1, how much the tires squeal.</param>
+/// <param name="Slip">0 to 1, how much the tires squeal, or the tracks, dragged round a bend.</param>
 /// <param name="Grit">0 is a smooth road, 1 loose stones.</param>
 /// <param name="Rotor">0 to 1, how fast its rotor turns.</param>
 /// <param name="Sink">0 to 1, how much its blades cut through their own wake: coming down, or in a tight bend.</param>
@@ -78,15 +78,18 @@ public sealed class VehicleVoice {
 
   private static readonly float[] _tones = [310f, 540f, 860f, 1350f, 2050f, 3000f];
   private static readonly float[] _loud = [0.05f, 0.09f, 0.12f, 0.14f, 0.15f, 0.12f];
+  private static readonly float[] _clanks = [0.053f, 0.067f, 0.065f, 0.041f];
 
   private readonly EngineSpec _engine;
   private readonly Pipe[] _pipes;
   private readonly float[] _trim;
   private readonly bool _diesel, _turbine;
-  private readonly float _size, _link, _growl;
+  private readonly float _size, _link, _growl, _heavy;
   private uint _seed = 2463534242;
   private readonly Ring[] _block;
-  private Ring _metal, _plate;
+  private Ring _plate;
+  private readonly Ring[] _clank = [Ring.At(235f, 0.03f), Ring.At(520f, 0.022f), Ring.At(1180f, 0.014f), Ring.At(2350f, 0.007f)];
+  private Ring _squeak = Ring.At(1420f, 0.045f), _squeak2 = Ring.At(2130f, 0.03f);
   private float _cycle, _rpm, _load, _spool, _speed, _slip, _starting;
   private int _next;
   private float _muffler, _muffler2, _rumbleSlow, _rush, _rushSlow, _air, _airSlow, _hit, _untilClatter;
@@ -94,7 +97,7 @@ public sealed class VehicleVoice {
   private readonly RotorVoice? _rotor;
   private readonly bool _jet, _burner;
   private float _deep, _deepSlow, _crackle, _burns;
-  private float _whine, _whine2, _starter, _squeal, _links;
+  private float _whine, _whine2, _starter, _squeal, _links, _strike, _lands, _trembles;
 
   /// <summary>Speed of the crankshaft as it sounds: it takes a moment to start and to stop.</summary>
   public float Rpm => _rpm;
@@ -111,6 +114,8 @@ public sealed class VehicleVoice {
     _size = Math.Clamp(MathF.Pow(_engine.PeakTorque / cylinders / 60f, 0.33f), 0.6f, 2.2f);
     _link = spec.IsTracked ? 0.16f : 0f;
     _growl = _engine.Growl;
+    // Pistons are louder than a turbine, and tracks are to be heard over either.
+    _heavy = _turbine ? 1f : 1.6f;
     var length = Math.Clamp(spec.Size.Z * 0.55f, 1f, 5f) * (1f + (0.7f * _growl));
     _pipes = new Pipe[cylinders >= 8 ? 2 : 1];
     // The second bank has a slightly longer way out.
@@ -124,7 +129,7 @@ public sealed class VehicleVoice {
     for (var i = 0; i < _tones.Length; i++) { _block[i] = Ring.At(_tones[i] / MathF.Sqrt(_size) / (1f + (0.45f * _growl)) * (1f + (0.06f * Noise())), 2.2f / _tones[i]); }
     if (spec.Rotor is { } rotor) { _rotor = new RotorVoice(rotor); }
     (_jet, _burner) = (spec.Wings is not null, spec.Wings?.Burner ?? false);
-    (_metal, _plate) = (Ring.At(640f, 0.012f), Ring.At(2150f, 0.006f));
+    _plate = Ring.At(2150f, 0.006f);
   }
 
   /// <summary>Whether it sounds different from the front and from behind.</summary>
@@ -158,6 +163,8 @@ public sealed class VehicleVoice {
     var pace = !input.Running ? 2.2f : cranks ? 9f : 28f;
     var rpm = wanted + ((_rpm - wanted) * MathF.Exp(-seconds * pace));
     var load = cranks || !input.Running ? 0f : Math.Clamp(input.Load, 0f, 1f);
+    // The fire in a turbine never follows a throttle that trembles.
+    if (_turbine) { load += (_load - load) * MathF.Exp(-seconds * 7f); }
     var (rpmStep, loadStep) = ((rpm - _rpm) / to.Length, (load - _load) / to.Length);
     var speedStep = (MathF.Abs(input.Speed) - _speed) / to.Length;
     var slipStep = (Math.Clamp(input.Slip, 0f, 1f) - _slip) / to.Length;
@@ -191,7 +198,7 @@ public sealed class VehicleVoice {
         sound = ((sound - _burns) * 0.7f) + Tires(noise, grit);
       }
       else if (_jet) { sound = (sound * 0.7f) + Jet(noise) + Tires(noise, grit); }
-      else { sound += _link > 0f ? Tracks(noise) : Tires(noise, grit); }
+      else { sound += _link > 0f ? Tracks(noise, grit) * _heavy : Tires(noise, grit); }
       to[i] = MathF.Tanh(sound * (1f + (0.5f * _growl)));
     }
   }
@@ -281,18 +288,35 @@ public sealed class VehicleVoice {
     return (roar * (0.35f + (2.6f * strong) + (1.2f * burns))) + (_crackle * strong * (2.2f + (2.8f * burns)));
   }
 
+  /// <summary>
+  /// A layer of its own over the engine: links that clank as they land on the sprocket, road wheels that rumble over
+  /// their joints, and steel that squeals now and then where it is dragged round a bend.
+  /// </summary>
   [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-  private float Tracks(float noise) {
-    if (_speed < 0.1f) { return _metal.Next(0f) + _plate.Next(0f); }
-    var hit = 0f;
-    _links += _speed / _link / Rate;
-    if (_links >= 1f) {
-      _links -= 1f;
-      hit = (0.55f + (0.45f * noise)) * MathF.Min(1f, 0.25f + (_speed / 14f));
+  private float Tracks(float noise, float grit) {
+    var rolls = _speed >= 0.1f;
+    if (rolls) {
+      _links += _speed / _link / Rate;
+      if (_links >= 1f) {
+        _links -= 1f;
+        _strike = (0.65f + (0.35f * Noise())) * MathF.Min(0.6f, 0.35f + (_speed / 12f));
+      }
     }
-    _tire += (noise - _tire) * 0.045f;
-    _tireSlow += (_tire - _tireSlow) * 0.006f;
-    return (_metal.Next(hit) * 0.15f) + (_plate.Next(hit) * 0.09f) + ((_tire - _tireSlow) * MathF.Min(1f, _speed / 12f) * 0.9f);
+    // A blow of three milliseconds: steel lands on steel, it does not click.
+    _strike *= 0.985f;
+    _lands += ((_strike * (0.35f + (0.65f * noise))) - _lands) * 0.5f;
+    var sound = 0f;
+    for (var i = 0; i < _clank.Length; i++) { sound += _clanks[i] * _clank[i].Next(_lands); }
+
+    _trembles += (noise - _trembles) * 0.0025f;
+    var drags = rolls ? Math.Clamp(0.35f + (_trembles * 14f), 0f, 1f) * _slip * (1f - (0.5f * grit)) * MathF.Min(1f, _speed / 1.5f) * noise * 0.0156f : 0f;
+    sound += _squeak.Next(drags) + _squeak2.Next(drags);
+    if (!rolls) { return sound; }
+
+    _tire += (noise - _tire) * 0.05f;
+    _tireSlow += (_tire - _tireSlow) * 0.007f;
+    var joint = 1f - (0.4f * MathF.Abs((2f * _links) - 1f));
+    return sound + ((_tire - _tireSlow) * MathF.Min(1.2f, _speed / 9f) * joint * 1.7f);
   }
 
   [MethodImpl(MethodImplOptions.AggressiveOptimization)]

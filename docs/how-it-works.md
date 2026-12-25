@@ -192,6 +192,11 @@ first, so a jet 8 km away is a rumble. Its fan sings ahead of it and its gas roa
 makes it swell and fade the farther away it is, and the ground throws it back a moment later, which sounds like a sweep through a pipe.
 Whoever sits in it, or follows it closely, hears it as it is made. Jets can be heard at 10 km, helicopters at 6 km and others at 400 m.
 
+Tracks are a layer of their own over the engine: links that clank, wheels that rumble over the joints, and steel that squeals in a bend.
+To turn, a tracked vehicle speeds up its engine, on the spot with the clutch open.
+
+The sound is made 0.18 s ahead, and up to 0.35 s for a while after a slow frame has left a gap in it.
+
 `vehicle.Sound` plays it. It is an `AudioStreamPlayer3D`, so bus and volume are set there; `Reach` is how far it can be heard
 and `Falls` how quickly it gets quieter. `Muffled` is for a listener in a closed cab, or in the cockpit of a helicopter. The loudest 12 vehicles can be heard (`VehicleSound.Most`), and their sound is made on other threads.
 
