@@ -27,6 +27,8 @@ public static class WingTests {
     tests.Add("wings", "A captured flight goes on the same", GoesOn);
     tests.Add("wings", "200 of them from seeds all fly", Seeds);
     tests.Add("wings", "Every file with wings takes off, reaches its top speed, and lands", Files);
+    tests.Add("wings", "Its pilot puts the wheels in and out by hand, but not from under it", ByHand);
+    tests.Add("wings", "With its wheels in it slides on its belly until it is put back on them", OnItsBelly);
     tests.Add("wings", "In the physics engine it takes off from the ground", InWorld);
     tests.Add("wings", "Its pilot sees it at once, and a lost input does not leave the lever elsewhere", Predicted);
     tests.Add("wings", "Wings too small are an error that says so", Small);
@@ -59,6 +61,50 @@ public static class WingTests {
       await _tests.Ticks(1);
     }
     Check(vehicle.GlobalPosition.Y >= 80f && !vehicle.Sim.WheelsOut && MathF.Abs(vehicle.GlobalPosition.X) < 5f, $"{vehicle.GlobalPosition}, {vehicle.Speed} m/s");
+  }
+
+  private static void ByHand() {
+    var spec = Garage.Plane.Build();
+    var (level, slowest) = (Vector3.Forward, spec.Wings!.StallSpeed(spec.Mass));
+    var fast = Flying(spec);
+    Check(!fast.Sim.WheelsOut, "they are out at speed by themselves");
+    fast.Run(1f, b => b.Sim.Toward(b.Body, level, 0f) with { Wheels = WheelLever.Out });
+    Check(fast.Sim.WheelsOut, "they do not come out by hand");
+    fast.Run(1f, b => b.Sim.Toward(b.Body, level, 0f) with { Wheels = WheelLever.In });
+    Check(!fast.Sim.WheelsOut, "they do not go in by hand");
+    var slow = Flying(spec, 40f, slowest * 1.4f);
+    slow.Run(1f, b => b.Sim.Toward(b.Body, level, 1f) with { Wheels = WheelLever.In });
+    Check(!slow.Sim.WheelsOut, "low and slow they come out although the lever says in");
+    var stands = new Bench(spec);
+    stands.Run(3f, _none with { Wheels = WheelLever.In });
+    Check(stands.Sim.WheelsOut && MathF.Abs(stands.Height) < 0.05f, "they go in from under it");
+    foreach (var lever in Enum.GetValues<WheelLever>()) {
+      var input = new VehicleInput(0f, 0f, Handbrake: true, Free: true, Wheels: lever);
+      Check(input.Rounded() == input, $"{lever} arrives as {input.Rounded().Wheels}");
+    }
+  }
+
+  private static async Task OnItsBelly() {
+    var vehicle = Spawn(World());
+    vehicle.Crew.TrySit(1, 0);
+    vehicle.Place(new Transform3D(Basis.Identity, Vector3.Up * 1.5f));
+    vehicle.LinearVelocity = Vector3.Forward * 60f;
+    vehicle.Sim.Drive.Gear = 0;
+    vehicle.Input = _brake with { Wheels = WheelLever.In };
+    var (from, ticks) = (vehicle.GlobalPosition, 0);
+    for (; ticks < 60 * 60 && (ticks < 60 || vehicle.Velocity.Length() > 0.2f); ticks++) {
+      // Halfway they are asked for, and have no room.
+      vehicle.Input = vehicle.Input with { Wheels = ticks is > 60 and < 90 ? WheelLever.Out : WheelLever.In };
+      await _tests.Ticks(1);
+      Check(ticks < 30 || !vehicle.Sim.WheelsOut, $"wheels out under a belly at {vehicle.Velocity.Length()} m/s, {vehicle.Sim.Height} m");
+    }
+    var (low, way) = (vehicle.GlobalPosition.Y, vehicle.GlobalPosition.DistanceTo(from));
+    vehicle.Input = VehicleInput.Parked;
+    vehicle.Righten();
+    await _tests.Ticks(300);
+    GD.Print($"      slides {way:0} m in {ticks / 60f:0} s, lies at {low:0.00} m, then stands at {vehicle.GlobalPosition.Y:0.00} m");
+    Check(low < -0.2f && way is > 60f and < 1200f && vehicle.GlobalBasis.Y.Y > 0.99f, $"slid {way} m, at {low} m, up {vehicle.GlobalBasis.Y.Y}");
+    Check(vehicle.Sim.WheelsOut && MathF.Abs(vehicle.GlobalPosition.Y) < 0.1f, $"then at {vehicle.GlobalPosition.Y} m");
   }
 
   private static async Task Predicted() {

@@ -148,7 +148,8 @@ public partial class Vehicle : RigidBody3D {
       _rays[i] = MakeRays(spec.Wheels[i]);
     }
     if (spec.Flies) {
-      _altimeter = new RayCast3D { Enabled = false, Position = Vector3.Up, TargetPosition = Vector3.Down * 60f, CollisionMask = CollisionMask };
+      // From inside, high enough to be above the ground when it lies on its belly.
+      _altimeter = new RayCast3D { Enabled = false, Position = Vector3.Up * (Spec.Wings is null ? 1f : 2f), TargetPosition = Vector3.Down * 60f, CollisionMask = CollisionMask };
       AddChild(_altimeter);
     }
     if (visuals) {
@@ -447,10 +448,10 @@ public partial class Vehicle : RigidBody3D {
     Fired?.Invoke(turret, muzzle);
   }
 
-  /// <summary>Puts the vehicle back on its wheels where it lies.</summary>
+  /// <summary>Puts the vehicle back on its wheels where it lies: also one that has landed without.</summary>
   public void Righten() {
     var heading = MathF.Atan2(GlobalBasis.Z.X, GlobalBasis.Z.Z);
-    Place(new Transform3D(new Basis(Vector3.Up, heading), GlobalPosition + (Vector3.Up * 1.2f)));
+    Place(new Transform3D(new Basis(Vector3.Up, heading), GlobalPosition + (Vector3.Up * (1.2f - (Sim.WheelsOut ? 0f : MathF.Min(0f, Sim.Height))))));
   }
 
   /// <summary>Moves the vehicle somewhere else, standing still.</summary>

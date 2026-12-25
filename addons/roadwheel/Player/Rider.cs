@@ -27,7 +27,7 @@ public partial class Rider : CharacterBody3D {
   private static readonly StringName _fire = "roadwheel_fire";
   private static readonly StringName _second = "roadwheel_fire_second";
   private static readonly StringName _third = "roadwheel_fire_third";
-  private static readonly StringName _righten = "roadwheel_righten";
+  private static readonly StringName _righten = "roadwheel_righten", _gear = "roadwheel_gear";
 
   private const float EyeHeight = 1.65f;
 
@@ -53,6 +53,8 @@ public partial class Rider : CharacterBody3D {
   public bool FromInside => _inside;
   /// <summary>A helicopter comes level, stops and holds its height by itself. Without, it stays as it leans.</summary>
   public bool AutoHover { get; set; }
+  /// <summary>Where this pilot has put the lever for the wheels of what has wings.</summary>
+  public WheelLever Wheels { get; set; }
 
   public override void _Ready() {
     AddActions();
@@ -88,6 +90,7 @@ public partial class Rider : CharacterBody3D {
     Add(_seat, Key.F, JoyButton.Y);
     Add(_view, Key.V, JoyButton.RightStick);
     Add(_righten, Key.R, JoyButton.DpadUp);
+    Add(_gear, Key.G, JoyButton.DpadLeft);
     if (!InputMap.HasAction(_third)) {
       InputMap.AddAction(_third);
       InputMap.ActionAddEvent(_third, new InputEventMouseButton { ButtonIndex = MouseButton.Middle });
@@ -120,6 +123,7 @@ public partial class Rider : CharacterBody3D {
     else if (@event.IsActionPressed(_use) && !Flies) { Use(); }
     else if (Vehicle is null) { return; }
     else if (@event.IsActionPressed(_hover)) { AutoHover = !AutoHover; }
+    else if (@event.IsActionPressed(_gear)) { Wheels = Vehicle.Sim.WheelsOut ? WheelLever.In : WheelLever.Out; }
     else if (@event.IsActionPressed(_seat)) { NextSeat(); }
     else if (@event.IsActionPressed(_view)) { _inside = !_inside; }
     else if (@event.IsActionPressed(_righten)) { Vehicle.Righten(); }
@@ -158,6 +162,7 @@ public partial class Rider : CharacterBody3D {
   public bool Enter(Vehicle vehicle, int seat = -1) {
     if (Vehicle is not null || !(seat < 0 ? vehicle.Crew.TryEnter(Id) : vehicle.Crew.TrySit(Id, seat))) { return false; }
     Vehicle = vehicle;
+    Wheels = WheelLever.Itself;
     _shape.Disabled = true;
     _figure.Visible = false;
     Velocity = Vector3.Zero;
@@ -270,6 +275,7 @@ public partial class Rider : CharacterBody3D {
       vehicle.Input = vehicle.Toward(new Basis(Vector3.Up, _yaw) * new Basis(Vector3.Right, _pitch) * Vector3.Forward, lift);
     }
     else { vehicle.Input = new VehicleInput(lift, turn, Climb: -pitch, Side: side, Free: true); }
+    vehicle.Input = vehicle.Input with { Wheels = Wheels };
   }
 
   private void Operate(Vehicle vehicle) {

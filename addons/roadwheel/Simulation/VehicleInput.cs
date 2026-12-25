@@ -5,6 +5,14 @@ using System;
 using System.Buffers.Binary;
 using Godot;
 
+/// <summary>Where the lever for the wheels of what has wings is.</summary>
+public enum WheelLever : byte {
+  /// <summary>Nobody has a hand on it: they go in and out by height and speed.</summary>
+  Itself,
+  Out,
+  In,
+}
+
 /// <summary>
 /// Everything a driver can do in one physics tick. Players, AI and the network all drive a vehicle
 /// through this and nothing else.
@@ -19,7 +27,11 @@ using Godot;
 /// What flies stays as it leans when the pilot lets go, instead of coming level: <paramref name="Drive"/>,
 /// <paramref name="Side"/> and <paramref name="Steer"/> say how fast a rotor pitches, rolls and turns, and not how far.
 /// </param>
-public readonly record struct VehicleInput(float Drive, float Steer, float Brake = 0f, bool Handbrake = false, float Climb = 0f, float Side = 0f, bool Free = false) {
+/// <param name="Wheels">
+/// What has wings: where its pilot wants the wheels. It is a place of a lever and no press of a button, so a lost input
+/// changes nothing. They stay out while the vehicle stands on them.
+/// </param>
+public readonly record struct VehicleInput(float Drive, float Steer, float Brake = 0f, bool Handbrake = false, float Climb = 0f, float Side = 0f, bool Free = false, WheelLever Wheels = WheelLever.Itself) {
   public static readonly VehicleInput Parked = new(0f, 0f, 0f, true);
 
   public const int ByteSize = 6;
@@ -40,14 +52,18 @@ public readonly record struct VehicleInput(float Drive, float Steer, float Brake
     to[0] = (byte)Pack(Drive);
     to[1] = (byte)Pack(Steer);
     to[2] = (byte)MathF.Round((float.IsFinite(Brake) ? Math.Clamp(Brake, 0f, 1f) : 0f) * 255f);
-    to[3] = (byte)((Handbrake ? 1 : 0) | (Free ? 2 : 0));
+    to[3] = Held;
     to[4] = (byte)Pack(Climb);
     to[5] = (byte)Pack(Side);
   }
 
   /// <summary>Whatever the bytes are, the result is within its limits.</summary>
   public static VehicleInput Read(ReadOnlySpan<byte> from) =>
-    new(Unpack((sbyte)from[0]), Unpack((sbyte)from[1]), from[2] / 255f, (from[3] & 1) != 0, Unpack((sbyte)from[4]), Unpack((sbyte)from[5]), (from[3] & 2) != 0);
+    new(Unpack((sbyte)from[0]), Unpack((sbyte)from[1]), from[2] / 255f, (from[3] & 1) != 0, Unpack((sbyte)from[4]), Unpack((sbyte)from[5]), (from[3] & 2) != 0, LeverOf(from[3]));
+
+  /// <summary>What is on or off, as one byte.</summary>
+  internal byte Held => (byte)((Handbrake ? 1 : 0) | (Free ? 2 : 0) | ((int)Wheels << 2));
+  internal static WheelLever LeverOf(byte held) => ((held >> 2) & 3) switch { 1 => WheelLever.Out, 2 => WheelLever.In, _ => WheelLever.Itself };
 
   private static sbyte Pack(float value) => (sbyte)MathF.Round((float.IsFinite(value) ? Math.Clamp(value, -1f, 1f) : 0f) * 127f);
   private static float Unpack(sbyte value) => MathF.Max(-1f, value / 127f);
