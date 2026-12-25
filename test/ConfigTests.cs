@@ -202,7 +202,7 @@ public static class ConfigTests {
 
   private static void RealSizes() {
     foreach (var (file, length, width, height, muzzle) in new[] { ("m1a1", 7.92f, 3.66f, 2.38f, 9.83f), ("lav-25", 6.39f, 2.5f, 2.69f, 0f), ("t-72b", 6.95f, 3.59f, 2.23f, 9.53f),
-      ("btr-80a", 7.65f, 2.9f, 2.8f, 0f), ("m109a6", 6.19f, 3.15f, 2.85f, 9.05f), ("2s3", 7.77f, 3.25f, 2.62f, 8.4f) }) {
+      ("btr-80a", 7.65f, 2.9f, 2.8f, 0f), ("m1126", 6.95f, 2.72f, 2.64f, 0f), ("brdm-2", 5.75f, 2.35f, 2.31f, 0f), ("m109a6", 6.19f, 3.15f, 2.85f, 9.05f), ("2s3", 7.77f, 3.25f, 2.62f, 8.4f) }) {
       var spec = VehicleConfig.Load($"res://demo/vehicles/{file}.json").Build();
       var hull = spec.Parts.SelectMany(MeshKit.Corners).ToArray();
       // Without drums and logs that hang on behind.

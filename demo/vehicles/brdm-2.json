@@ -1,0 +1,101 @@
+{
+  // 5.75 m long, 2.35 m wide, 2.31 m high, 7 t, V8 petrol engine of 140 hp in the back, 95 km/h. Wheels 3.1 m apart, tires 13.00-18. A crew of four.
+  "style": "armored", "engine": "petrol", "cylinders": 8, "growl": 0.5,
+  "name": "BRDM-2",
+  "length": 5.75, "width": 2.35, "height": 2.31, "clearance": 0.43,
+  "mass": 7000, "powerKw": 104, "topSpeed": 26.4, "redlineRpm": 3400, "gears": 6, // four, and a lower range for hills
+  "gunCaliber": 14.5, "turretAt": [0, 1.86, 0.1],
+  "paint": "#525c3a", "rims": "#485133",
+  "maxSteerDegrees": 34, "tread": 1, "diffLock": 0.5, "grip": 0.9, "sag": 0.13, "travel": 0.34,
+  "wheels": [
+    { "x": 0.92, "z": -1.5, "radius": 0.56, "width": 0.33, "steer": true, "drive": true },
+    { "x": 0.92, "z": 1.6, "radius": 0.56, "width": 0.33, "drive": true }
+  ],
+  "exhausts": [
+    { "place": [1.05, 1.62, 2.5], "direction": [0.6, 0.2, 1], "radius": 0.05 },
+    { "place": [-1.05, 1.62, 2.5], "direction": [-0.6, 0.2, 1], "radius": 0.05 }
+  ],
+  "engineAt": [0, 1.8, 1.9],
+  "parts": [
+    // A boat between the wheels, seen from the side ([up, back]), a pointed bow, and a hull that leans in on all sides.
+    { "center": [0, 0.84, 0], "size": [0, 1.42, 0], "turn": [0, 0, 90], "shade": 0.8, "solid": true,
+      "outline": [[-0.41, -1.9], [0.28, -2.72], [0.38, -2.72], [0.38, 2.78], [0.1, 2.78], [-0.41, 2.3]] },
+    { "center": [0, 1.23, 0.45], "size": [2.35, 0.07, 4.7], "solid": true, "shade": 0.95 },
+    { "center": [0, 1.545, 0.42], "size": [2.28, 0.63, 4.72], "top": [0.71, 0.84], "lean": 0.13, "solid": true },
+    { "center": [0, 1.3, 0], "size": [0, 2.1, 0], "turn": [0, 0, 90], "solid": true,
+      "outline": [[-0.1, -1.8], [-0.1, -2.68], [0.0, -2.88], [0.07, -2.82], [0.22, -1.95], [0.22, -1.8]] },
+    // Bow: the vane that is raised in water lies on it, lamps under guards, hooks.
+    { "center": [0, 1.465, -2.4], "size": [1.5, 0.04, 0.72], "turn": [-9.8, 0, 0], "shade": 0.9, "loose": true },
+    { "center": [0.45, 1.49, -2.4], "size": [0.05, 0.04, 0.72], "turn": [-9.8, 0, 0], "shade": 0.72, "mirror": true },
+    { "center": [0.9, 1.52, -2.46], "size": [0.22, 0.2, 0.22], "round": 10, "turn": [90, 0, 0], "shade": 0.75, "mirror": true },
+    { "center": [0.9, 1.52, -2.57], "size": [0.18, 0.03, 0.18], "round": 10, "turn": [90, 0, 0], "color": "#f2ecc8", "roughness": 0.2, "mirror": true, "loose": true, "lamp": "head" },
+    { "center": [0.9, 1.65, -2.5], "size": [0.26, 0.03, 0.26], "color": "#26271f", "mirror": true, "loose": true },
+    { "center": [0.6, 1.12, -2.72], "size": [0.1, 0.16, 0.22], "color": "#26271f", "mirror": true },
+    // Two windows in the sloping front, their covers folded up over them.
+    { "center": [0.42, 1.67, -1.73], "size": [0.6, 0.04, 0.3], "turn": [-52, 0, 0], "color": "#10181e", "roughness": 0.15, "mirror": true },
+    { "center": [0.42, 1.9, -1.66], "size": [0.66, 0.04, 0.34], "turn": [10, 0, 0], "shade": 0.92, "mirror": true, "loose": true },
+    { "center": [0, 1.68, -1.75], "size": [0.12, 0.08, 0.36], "turn": [-52, 0, 0], "shade": 0.85 },
+    // Driver left, commander right, each with a hatch, periscopes around, and a bulge at the side to look out of.
+    { "center": [0.42, 1.89, -1.0], "size": [0.6, 0.07, 0.6], "round": 12, "shade": 0.9, "mirror": true },
+    { "center": [0.42, 1.94, -0.98], "size": [0.48, 0.05, 0.48], "round": 10, "mirror": true },
+    { "center": [0.42, 1.92, -1.36], "size": [0.2, 0.1, 0.07], "color": "#10181e", "roughness": 0.15, "mirror": true },
+    { "center": [0.7, 1.91, -1.26], "size": [0.18, 0.09, 0.07], "turn": [0, -40, 0], "color": "#10181e", "roughness": 0.15, "mirror": true },
+    { "center": [0.98, 1.56, -0.5], "size": [0.3, 0.44, 0.74], "top": [0.6, 0.8], "shade": 0.96, "mirror": true },
+    { "center": [1.09, 1.63, -0.62], "size": [0.05, 0.1, 0.2], "turn": [0, 0, 15], "color": "#10181e", "roughness": 0.15, "mirror": true, "repeat": 2, "step": [0, 0, 0.27] },
+    { "center": [1.0, 1.6, 0.6], "size": [0.18, 0.05, 0.18], "round": 8, "turn": [0, 0, -62], "shade": 0.65, "mirror": true },
+    // Two small wheels on each side between the large ones, let down to cross a trench.
+    { "center": [0.86, 0.86, -0.24], "size": [0.62, 0.2, 0.62], "round": 12, "turn": [0, 0, 90], "color": "#1b1b1a", "mirror": true, "repeat": 2, "step": [0, 0, 0.7] },
+    { "center": [0.955, 0.86, -0.24], "size": [0.3, 0.03, 0.3], "round": 10, "turn": [0, 0, 90], "shade": 0.85, "mirror": true, "repeat": 2, "step": [0, 0, 0.7] },
+    { "center": [0.98, 1.17, 0.11], "size": [0.36, 0.06, 1.5], "shade": 0.7, "mirror": true },
+    // Fenders, and what hangs along the sides.
+    { "center": [1.12, 1.2, -1.5], "size": [0.12, 0.06, 1.24], "shade": 0.7, "mirror": true, "loose": true },
+    { "center": [1.12, 1.2, 1.6], "size": [0.12, 0.06, 1.3], "shade": 0.7, "mirror": true, "loose": true },
+    { "center": [-1.08, 1.42, 1.3], "size": [0.04, 0.05, 1.1], "color": "#6a5232", "loose": true },
+    { "center": [1.09, 1.42, 1.2], "size": [0.04, 0.04, 1.3], "color": "#2a2a28", "loose": true },
+    { "center": [-1.06, 1.42, 0.35], "size": [0.17, 0.32, 0.3], "color": "#454d30", "loose": true },
+    // The engine: louvres on a raised deck, and air intakes like two humps.
+    { "center": [0, 1.89, 1.85], "size": [1.42, 0.08, 1.36], "top": [0.94, 0.94], "shade": 0.92 },
+    { "center": [0.36, 1.94, 1.36], "size": [0.58, 0.04, 0.07], "color": "#22241d", "mirror": true, "repeat": 5, "step": [0, 0, 0.12] },
+    { "center": [0.36, 1.98, 2.2], "size": [0.54, 0.14, 0.4], "top": [0.85, 0.7], "shade": 0.86, "mirror": true },
+    { "center": [1.0, 1.6, 2.0], "size": [0.17, 0.9, 0.17], "round": 8, "turn": [90, 0, 0], "color": "#38332b", "mirror": true },
+    // Back: the lid over the water jet, lamps, hooks.
+    { "center": [0, 1.0, 2.8], "size": [0.62, 0.08, 0.62], "round": 12, "turn": [90, 0, 0], "shade": 0.62 },
+    { "center": [0, 1.0, 2.85], "size": [0.08, 0.05, 0.64], "turn": [90, 0, 0], "shade": 0.5 },
+    { "center": [0.95, 1.38, 2.79], "size": [0.13, 0.17, 0.07], "color": "#8e1410", "roughness": 0.3, "mirror": true, "loose": true, "lamp": "tail" },
+    { "center": [0.55, 0.95, 2.8], "size": [0.1, 0.17, 0.12], "color": "#26271f", "mirror": true },
+    { "center": [-0.78, 1.95, 1.0], "size": [0.1, 0.22, 0.1], "round": 6, "shade": 0.7 },
+    { "center": [-0.78, 3.0, 1.0], "size": [0.02, 2.0, 0.02], "color": "#1c1d1a", "loose": true }
+  ],
+  // A cone without a hatch, for one.
+  "turret": {
+    "gun": [0, 0.22, -0.5], "barrelLength": 1.35, "barrelRadius": 0.035,
+    "reload": 0.15, "rate": [50, 40], "pitch": [-5, 30],
+    "parts": [
+      { "center": [0, 0.02, 0], "size": [1.36, 0.08, 1.36], "round": 14, "shade": 0.55 },
+      { "center": [0, 0.235, 0], "size": [1.3, 0.39, 1.3], "round": 12, "top": [0.64, 0.64], "solid": true },
+      { "center": [0, 0.44, 0], "size": [0.72, 0.03, 0.72], "round": 12, "shade": 0.9 },
+      { "center": [0, 0.22, -0.48], "size": [0.5, 0.3, 0.2], "top": [0.85, 0.7], "shade": 0.9 },
+      // The sight on the left, a lamp on the right, a hook to lift it by.
+      { "center": [-0.34, 0.37, -0.3], "size": [0.16, 0.16, 0.18], "shade": 0.9 },
+      { "center": [-0.34, 0.38, -0.4], "size": [0.1, 0.09, 0.02], "color": "#132430", "roughness": 0.1 },
+      { "center": [0.44, 0.38, -0.22], "size": [0.18, 0.16, 0.18], "round": 10, "turn": [90, 0, 0], "shade": 0.75, "loose": true },
+      { "center": [0.44, 0.38, -0.31], "size": [0.14, 0.03, 0.14], "round": 10, "turn": [90, 0, 0], "color": "#4d1712", "roughness": 0.2, "loose": true },
+      { "center": [0, 0.47, 0.25], "size": [0.16, 0.06, 0.04], "color": "#26271f" }
+    ],
+    "gunParts": [
+      { "center": [0, 0, -0.18], "size": [0.17, 0.3, 0.17], "round": 8, "turn": [-90, 0, 0], "color": "#2a2b26" },
+      { "center": [0, 0, -0.78], "size": [0.095, 1.0, 0.095], "round": 8, "turn": [-90, 0, 0], "color": "#23241f" },
+      { "center": [0, 0, -1.3], "size": [0.07, 0.12, 0.07], "round": 8, "turn": [-90, 0, 0], "color": "#1b1c18" },
+      { "center": [0.15, 0.0, -0.32], "size": [0.045, 0.5, 0.045], "round": 6, "turn": [90, 0, 0], "color": "#141411" }
+    ]
+  },
+  "guns": [
+    { "coaxial": true, "caliber": 7.62, "place": [0.15, 0, -0.6], "reload": 0.08 }
+  ],
+  "seats": [
+    { "name": "Driver", "role": "driver", "pose": "inside", "eye": [-0.42, 2.08, -1.5], "door": [-2.0, 0.5, -1.0] },
+    { "name": "Gunner", "role": "gunner", "pose": "inside", "turret": 0, "aims": true, "eye": [-0.34, 0.5, -0.42], "door": [-2.0, 0.5, 0.0] },
+    { "name": "Commander", "role": "passenger", "pose": "inside", "eye": [0.42, 2.08, -1.5], "door": [2.0, 0.5, -1.0] },
+    { "name": "Scout", "role": "passenger", "pose": "inside", "eye": [0.42, 2.4, -0.6], "door": [2.0, 0.5, 0.0] }
+  ]
+}
