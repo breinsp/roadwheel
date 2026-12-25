@@ -26,7 +26,7 @@ public partial class VehicleSound : AudioStreamPlayer3D, IThreadPoolWorkItem {
   private VehicleVoice _voice = null!;
   private AudioStreamGeneratorPlayback? _playback;
   private VoiceInput _input;
-  private float _inside, _lets, _away;
+  private float _inside, _lets = 1f, _away;
   private int _ready, _wanted;
   private long _made;
   private volatile bool _working;
@@ -80,15 +80,33 @@ public partial class VehicleSound : AudioStreamPlayer3D, IThreadPoolWorkItem {
   }
 
   void IThreadPoolWorkItem.Execute() {
-    for (var at = 0; at < _wanted; at += Piece) {
-      _voice.Render(_piece, _input);
-      for (var i = 0; i < Piece; i++) {
-        _inside += (_piece[i] - _inside) * _lets;
-        _frames[at + i] = new Vector2(_inside, _inside);
-      }
-    }
+    Make(_frames.AsSpan(0, _wanted), _input);
     (_ready, _made) = (_wanted, _made + _wanted);
     _working = false;
+  }
+
+  /// <summary>
+  /// Fills the frames. Never with anything that is no number: a single one would stay in every filter and echo it
+  /// gets to, and silence all there is to hear. A voice that made one begins anew.
+  /// </summary>
+  internal void Make(Span<Vector2> frames, in VoiceInput input) {
+    for (var at = 0; at < frames.Length; at += Piece) {
+      _voice.Render(_piece, input);
+      if (!IsSound(_piece)) {
+        Array.Clear(_piece);
+        _voice = new VehicleVoice(_vehicle.Spec);
+      }
+      for (var i = 0; i < Piece; i++) {
+        _inside += (_piece[i] - _inside) * _lets;
+        frames[at + i] = new Vector2(_inside, _inside);
+      }
+    }
+  }
+
+  private static bool IsSound(ReadOnlySpan<float> piece) {
+    var sum = 0f;  // which is no number if one of them is none
+    foreach (var sample in piece) { sum += sample; }
+    return float.IsFinite(sum);
   }
 
   private bool Begin(float away) {

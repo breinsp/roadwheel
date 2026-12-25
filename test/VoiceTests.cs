@@ -23,6 +23,11 @@ public static class VoiceTests {
     tests.Add("voice", "A turbine has no beat, and whines", Turbine);
     tests.Add("voice", "A rotor beats as often as its blades pass, and slaps coming down", Beats);
     tests.Add("voice", "Tracks and tires can be heard rolling", Rolls);
+    foreach (var blueprint in Garage.All.Append(Garage.Helicopter).Append(Garage.Plane)) {
+      tests.Add("voice", $"{blueprint.Name} never makes a sound that is no number", () => StaysFinite(blueprint));
+    }
+    tests.Add("voice", "A jet that goes to idle from any power can still be heard", Idles);
+    tests.Add("voice", "A sound that broke comes back", Mends);
     tests.Add("voice", "Twenty voices cost little", Cost);
     tests.Add("hum", "A helicopter in steady flight, for the ear", Hum);
     foreach (var blueprint in Garage.All.Append(Garage.Helicopter).Append(Garage.Plane).Append(Garage.Tank with { Name = "Turbine", Engine = EngineKind.Turbine })) {
@@ -63,6 +68,46 @@ public static class VoiceTests {
       Check(on > At(sound, off) * 4f, $"{on} at {beat} Hz, {At(sound, off)} at {off} Hz");
     }
     Check(sound.All(s => float.IsFinite(s) && MathF.Abs(s) <= 1f), "leaves its range");
+  }
+
+  /// <summary>Everything goes up and down and back to nothing, thousands of times.</summary>
+  private static void StaysFinite(Blueprint blueprint) {
+    var (voice, random, piece) = (new VehicleVoice(blueprint.Build()), new Random(7), new float[256]);
+    float Some(float most) => random.Next(3) == 0 ? 0f : random.NextSingle() * most;
+    for (var change = 0; change < 1500; change++) {
+      var input = new VoiceInput(random.Next(12) != 0, Some(6000f), Some(1f), Some(40f), Some(1f), Some(1f), Some(1f), Some(1f));
+      for (var i = 0; i < 2; i++) {
+        voice.Render(piece, input);
+        Check(piece.All(float.IsFinite), $"broken at change {change}, with {input}");
+      }
+    }
+  }
+
+  private static void Idles() {
+    var (spec, piece) = (Garage.Plane.Build(), new float[256]);
+    var voice = new VehicleVoice(spec);
+    for (var power = 1; power <= 2000; power++) {
+      foreach (var load in new[] { power / 2000f, 0f }) {
+        for (var i = 0; i < 4; i++) {
+          voice.Render(piece, new VoiceInput(true, 3000f, load, 0f, 0f, 0f));
+          Check(piece.All(float.IsFinite), $"broken at {load}, with {power / 20f} % of its power before");
+        }
+      }
+      Check(Level(piece) > 0.001f, $"silent at idle after {power / 20f} % of its power");
+    }
+  }
+
+  private static void Mends() {
+    var vehicle = Vehicle.Create(Garage.Plane.Build(), visuals: false);
+    var sound = VehicleSound.Create(vehicle);
+    var frames = new Vector2[2048];
+    var runs = new VoiceInput(true, 3000f, 0.8f, 0f, 0f, 0f);
+    sound.Make(frames, runs with { Speed = float.NaN });
+    Check(frames.All(frame => frame.IsFinite()), "passes on what is no number");
+    for (var i = 0; i < 20; i++) { sound.Make(frames, runs); }
+    Check(frames.All(frame => frame.IsFinite()) && frames.Any(frame => MathF.Abs(frame.X) > 0.01f), "stays silent");
+    sound.Free();
+    vehicle.Free();
   }
 
   private static void Load(Blueprint blueprint) {

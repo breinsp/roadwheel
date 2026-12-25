@@ -176,7 +176,9 @@ public sealed class VehicleVoice {
     var grit = Math.Clamp(input.Grit, 0f, 1f);
 
     for (var i = 0; i < to.Length; i++) {
-      (_rpm, _load, _speed, _slip) = (_rpm + rpmStep, _load + loadStep, _speed + speedStep, _slip + slipStep);
+      // On the way down to nothing, rounding may lead past it, and roots and powers of less than that are no numbers.
+      (_rpm, _load) = (MathF.Max(0f, _rpm + rpmStep), MathF.Max(0f, _load + loadStep));
+      (_speed, _slip) = (MathF.Max(0f, _speed + speedStep), MathF.Max(0f, _slip + slipStep));
       _spool += (spool - _spool) * spools;
       var noise = Noise();
       var sound = _turbine ? Turbine(noise) : Pistons(noise, fires, slowFades, fastFades, opens, share);
@@ -185,7 +187,7 @@ public sealed class VehicleVoice {
         sound += 0.05f * Sine(_starter * 3f) + (0.03f * Sine(_starter * 8f));
       }
       if (_blades > 0f) {
-        (_rotor, _sink) = (_rotor + rotorStep, _sink + sinkStep);
+        (_rotor, _sink) = (MathF.Max(0f, _rotor + rotorStep), MathF.Max(0f, _sink + sinkStep));
         // One hears the turbines until the blades are louder.
         sound = (sound * (0.5f - (0.3f * MathF.Min(1f, _rotor)))) + Rotor(noise);
       }
