@@ -12,7 +12,8 @@ using Godot;
 /// of the listener. Bus, volume and the loudest it may get are those of the player.
 /// </summary>
 public partial class VehicleSound : AudioStreamPlayer3D, IThreadPoolWorkItem {
-  private const float Ahead = 0.15f;  // s, longer than two slow frames
+  private const float Ahead = 0.18f;  // s, longer than two slow frames
+  private const float Furthest = 0.35f;  // s, for a computer that is too slow for that
   private const int Piece = 256;
 
   private static readonly List<VehicleSound> _playing = [];
@@ -21,7 +22,7 @@ public partial class VehicleSound : AudioStreamPlayer3D, IThreadPoolWorkItem {
   public static int Most { get; set; } = 12;
 
   private readonly float[] _piece = new float[Piece], _behind = new float[Piece], _arrives = new float[Piece];
-  private readonly Vector2[] _frames = new Vector2[Piece * 12];
+  private readonly Vector2[] _frames = new Vector2[Piece * 32];
   private Vehicle _vehicle = null!;
   private VehicleVoice _voice = null!;
   private AudioStreamGeneratorPlayback? _playback;
@@ -29,7 +30,8 @@ public partial class VehicleSound : AudioStreamPlayer3D, IThreadPoolWorkItem {
   private SoundPath? _path, _takes;  // the second is that of the piece being made: the first may be another by then
   private double _waited, _quiet;
   private float _inside, _lets = 1f, _loud, _runs, _reach, _unit, _falls;
-  private int _ready, _wanted, _before;
+  private int _ready, _wanted, _before, _holds, _gaps;
+  private float _ahead = Ahead, _plays;
   private long _made;
   private volatile bool _working;
 
@@ -66,7 +68,7 @@ public partial class VehicleSound : AudioStreamPlayer3D, IThreadPoolWorkItem {
     _vehicle = vehicle,
     _voice = new VehicleVoice(vehicle.Spec),
     Position = vehicle.Spec.EngineAt,
-    Stream = new AudioStreamGenerator { MixRate = VehicleVoice.Rate, BufferLength = Ahead },
+    Stream = new AudioStreamGenerator { MixRate = VehicleVoice.Rate, BufferLength = Furthest },
     _unit = vehicle.Spec.Wings is not null ? 38f : vehicle.Spec.Rotor is not null ? 26f : Math.Clamp(4f * MathF.Pow(vehicle.Spec.Engine.PeakTorque / 300f, 0.3f), 3f, 14f),
     // One hears what flies long before one sees it.
     _reach = vehicle.Spec.Wings is not null ? 10000f : vehicle.Spec.Rotor is not null ? 6000f : 400f,
@@ -115,8 +117,9 @@ public partial class VehicleSound : AudioStreamPlayer3D, IThreadPoolWorkItem {
       Hush();
       return;
     }
-    var room = Math.Min(_playback!.GetFramesAvailable(), _frames.Length) / Piece * Piece;
-    if (room == 0) { return; }
+    var held = _holds - _playback!.GetFramesAvailable();
+    var room = Math.Min((int)(KeepUp((float)delta) * VehicleVoice.Rate) - held, Math.Min(_holds - held, _frames.Length)) / Piece * Piece;
+    if (room <= 0) { return; }
     // It did not begin when somebody came near enough to hear it.
     _before = _made == 0 ? (int)(MathF.Min(_path.Late, _runs) * VehicleVoice.Rate) / Piece : 0;
     (_input, _wanted, _lets) = (input, room, Mathf.Lerp(1f, 0.09f, Math.Clamp(Muffled, 0f, 1f)));
@@ -158,6 +161,19 @@ public partial class VehicleSound : AudioStreamPlayer3D, IThreadPoolWorkItem {
     _voice = new VehicleVoice(_vehicle.Spec);
   }
 
+  /// <summary>
+  /// How far ahead to make it, s. As little as possible, since the engine answers the pedal that much later, but each
+  /// gap crackles: after one it is made further ahead, and slowly less far again.
+  /// </summary>
+  private float KeepUp(float seconds) {
+    var gaps = _playback!.GetSkips();
+    _plays += seconds;
+    // It always begins with one, as nothing is made yet.
+    var late = gaps > _gaps && _plays > 0.5f;
+    _gaps = gaps;
+    return _ahead = late ? MathF.Min(Furthest, _ahead + 0.05f) : MathF.Max(Ahead, _ahead - (seconds * 0.002f));
+  }
+
   /// <summary>A way that begins now.</summary>
   internal SoundPath Path() {
     _path ??= new SoundPath(Reach, _unit, Falls, Flies(_vehicle.Spec), _voice.HasSides);
@@ -186,6 +202,7 @@ public partial class VehicleSound : AudioStreamPlayer3D, IThreadPoolWorkItem {
     if (_playback is null) { return false; }
     Path();
     (_made, _ready, _waited, _quiet) = (0, 0, 1.0 / 60.0, 0.0);
+    (_holds, _gaps, _plays) = (_playback.GetFramesAvailable(), 0, 0f);
     _playing.Add(this);
     return true;
   }
@@ -205,6 +222,11 @@ public partial class VehicleSound : AudioStreamPlayer3D, IThreadPoolWorkItem {
     }
     else { speed = _vehicle.Velocity.Length(); }
     var (slip, grit) = (0f, 0f);
+    // One belt faster than the other drags both of them sideways over the ground.
+    if (spec.IsTracked && sim.TrackSpeeds.Length > 1) {
+      var apart = MathF.Abs((sim.TrackSpeeds[0] * spec.Tracks[0].SprocketRadius) - (sim.TrackSpeeds[1] * spec.Tracks[1].SprocketRadius));
+      slip = Math.Clamp((apart - 0.6f) / 3f, 0f, 1f);
+    }
     // Only one wheel is asked: a vehicle that is only shown has to look for its ground.
     if (speed > 0.5f && _vehicle.GroundUnder(spec.Wheels.Count - 1) is { } ground) {
       var spray = ground.Surface.Spray;

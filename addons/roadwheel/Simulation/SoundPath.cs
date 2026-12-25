@@ -166,7 +166,8 @@ public sealed class SoundPath {
     var start = _made - length;
     for (var i = 0; i < length; i++) {
       var t = (i + 1) * step;
-      var at = start + i - (_lag + (change * t));
+      // As a double: after some minutes there are more samples than a float can tell apart, and it would crackle.
+      var at = start + i - (double)(_lag + (change * t));
       var (f, b) = (Mathf.Lerp(_frontLevel, frontLevel, t), Mathf.Lerp(_behindLevel, behindLevel, t));
       var sound = Read(at, f, b);
       var throws = Mathf.Lerp(_echo, echo, t);
