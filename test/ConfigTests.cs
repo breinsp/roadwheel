@@ -26,6 +26,8 @@ public static class ConfigTests {
     tests.Add("config", "Parts are mirrored, repeated, turned and painted", PartsUnfold);
     tests.Add("config", "Every file survives being written and read", FilesRoundTrip);
     tests.Add("config", "Real vehicles have their real size", RealSizes);
+    tests.Add("config", "An M109A6 aims at the sky, and firing does not throw it about", () => Lobs("m109a6", 75f));
+    tests.Add("config", "A 2S3 aims at the sky, and firing does not throw it about", () => Lobs("2s3", 60f));
     tests.Add("config", "Cars and trucks after real ones have their size", RealCarSizes);
     tests.Add("config", "Windows are see-through, and what is hidden still collides", Windows);
     tests.Add("config", "A seat says how somebody is in it", Seats);
@@ -199,24 +201,52 @@ public static class ConfigTests {
   }
 
   private static void RealSizes() {
-    foreach (var (file, length, width, height, muzzle) in new[] { ("m1a1", 7.92f, 3.66f, 2.44f, 9.83f), ("lav-25", 6.39f, 2.5f, 2.69f, 0f) }) {
+    foreach (var (file, length, width, height, muzzle) in new[] { ("m1a1", 7.92f, 3.66f, 2.38f, 9.83f), ("lav-25", 6.39f, 2.5f, 2.69f, 0f), ("t-72b", 6.95f, 3.59f, 2.23f, 9.53f),
+      ("btr-80a", 7.65f, 2.9f, 2.8f, 0f), ("m109a6", 6.19f, 3.15f, 2.85f, 9.05f), ("2s3", 7.77f, 3.25f, 2.62f, 8.4f) }) {
       var spec = VehicleConfig.Load($"res://demo/vehicles/{file}.json").Build();
       var hull = spec.Parts.SelectMany(MeshKit.Corners).ToArray();
+      // Without drums and logs that hang on behind.
+      var firm = spec.Parts.Where(p => !p.Loose).SelectMany(MeshKit.Corners).ToArray();
       var roof = spec.Turrets[0].Pivot.Y + spec.Turrets[0].Parts.Where(p => p.Solid).SelectMany(MeshKit.Corners).Max(c => c.Y);
-      var (l, w) = (hull.Max(c => c.Z) - hull.Min(c => c.Z), hull.Max(c => c.X) - hull.Min(c => c.X));
+      var (l, w) = (firm.Max(c => c.Z) - firm.Min(c => c.Z), hull.Max(c => c.X) - hull.Min(c => c.X));
       Check(MathF.Abs(l - length) < 0.12f && MathF.Abs(w - width) < 0.12f, $"{file} is {l:0.00} m long and {w:0.00} m wide");
       Check(roof <= height + 0.02f && roof > height - 0.3f, $"the roof of {file} is {roof:0.00} m high");
       if (muzzle > 0f) {
         var gun = spec.Turrets[0];
-        var forward = hull.Max(c => c.Z) - (gun.Pivot.Z + gun.Trunnion.Z - gun.BarrelLength);
+        var forward = firm.Max(c => c.Z) - (gun.Pivot.Z + gun.Trunnion.Z - gun.BarrelLength);
         Check(MathF.Abs(forward - muzzle) < 0.12f, $"{file} is {forward:0.00} m long with its gun");
       }
     }
   }
 
+  private static async Task Lobs(string file, float highest) {
+    var floor = new StaticBody3D();
+    floor.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(100f, 2f, 100f) }, Position = Vector3.Down });
+    _tests.AddChild(floor);
+    var vehicle = Vehicle.Create(VehicleConfig.Load($"res://demo/vehicles/{file}.json").Build());
+    vehicle.Position = Vector3.Up * 0.3f;
+    _tests.AddChild(vehicle);
+    // To the side, level and as high as it goes: across the tracks it stands the least firmly.
+    foreach (var (aim, up) in new[] { (Vector3.Right, 0f), (new Vector3(0.05f, 1f, 0f), highest) }) {
+      vehicle.Aims[0] = aim;
+      await _tests.Ticks(900);
+      var gun = vehicle.Turrets[0];
+      Check(MathF.Abs(Mathf.RadToDeg(gun.Pitch) - up) < 1f, $"its gun is at {Mathf.RadToDeg(gun.Pitch):0}° instead of {up}°");
+      var before = vehicle.GlobalPosition;
+      Check(vehicle.TryFire(0), "is not loaded");
+      var (least, farthest) = (1f, 0f);
+      for (var i = 0; i < 240; i++) {
+        await _tests.Ticks(1);
+        (least, farthest) = (MathF.Min(least, vehicle.GlobalBasis.Y.Y), MathF.Max(farthest, vehicle.GlobalPosition.DistanceTo(before)));
+      }
+      GD.Print($"      {vehicle.Spec.Name}: a shot at {up:0}° leans it by {Mathf.RadToDeg(MathF.Acos(MathF.Min(1f, least))):0.0}° and moves it {farthest * 100f:0} cm");
+      Check(least > 0.98f && farthest < 0.6f, $"leaned {Mathf.RadToDeg(MathF.Acos(least)):0}°, moved {farthest:0.00} m");
+    }
+  }
+
   private static void RealCarSizes() {
     foreach (var (file, length, width, height) in new[] {
-      ("pickup", 5.33f, 1.86f, 1.82f), ("desert-buggy", 4.08f, 2.11f, 2.01f), ("humvee", 4.84f, 2.16f, 1.83f), ("ambulance", 5.16f, 2.16f, 2.59f), ("m925", 8.43f, 2.48f, 3.07f),
+      ("pickup", 5.33f, 1.86f, 1.82f), ("desert-buggy", 4.08f, 2.11f, 2.01f), ("humvee", 4.84f, 2.16f, 1.83f), ("ambulance", 5.16f, 2.16f, 2.59f), ("m925", 8.43f, 2.48f, 3.07f), ("uaz-469", 4.03f, 1.79f, 2.02f), ("ural-4320", 7.37f, 2.5f, 3.05f),
     }) {
       // Without mirrors, antennas and stowage.
       var hull = VehicleConfig.Load($"res://demo/vehicles/{file}.json").Build().Parts.Where(p => !p.Loose).SelectMany(MeshKit.Corners).ToArray();

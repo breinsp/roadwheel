@@ -149,6 +149,9 @@ public static class WingTests {
     var stands = new Bench(spec);
     stands.Run(3f, _none with { Wheels = WheelLever.In });
     Check(stands.Sim.WheelsOut && MathF.Abs(stands.Height) < 0.05f, "they go in from under it");
+    stands.Body.Center += Vector3.Up * 0.12f;
+    stands.Run(1f, _none with { Wheels = WheelLever.In });
+    Check(stands.Sim.WheelsOut && MathF.Abs(stands.Height) < 0.05f, "a bump folds them");
     foreach (var lever in Enum.GetValues<WheelLever>()) {
       var input = new VehicleInput(0f, 0f, Handbrake: true, Free: true, Wheels: lever);
       Check(input.Rounded() == input, $"{lever} arrives as {input.Rounded().Wheels}");
@@ -171,6 +174,8 @@ public static class WingTests {
     }
     var (low, way) = (vehicle.GlobalPosition.Y, vehicle.GlobalPosition.DistanceTo(from));
     vehicle.Input = VehicleInput.Parked;
+    await _tests.Ticks(90);
+    Check(!vehicle.Sim.WheelsOut, "left alone, they come out under a belly");
     vehicle.Righten();
     await _tests.Ticks(300);
     GD.Print($"      slides {way:0} m in {ticks / 60f:0} s, lies at {low:0.00} m, then stands at {vehicle.GlobalPosition.Y:0.00} m");

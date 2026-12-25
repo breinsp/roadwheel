@@ -1,0 +1,87 @@
+{
+  // The same without its canvas and doors, the windshield folded down.
+  "style": "pickup", "cylinders": 4,
+  "name": "UAZ-469 open",
+  "length": 4.03, "width": 1.79, "height": 1.87, "clearance": 0.3,
+  "mass": 1800, "powerKw": 55, "topSpeed": 27.8, "redlineRpm": 4200, "gears": 4,
+  "tread": 0.8, "diffLock": 0.3, "sag": 0.1, "travel": 0.26,
+  "paint": "#585c3b", "rims": "#585c3b",
+  "wheels": [
+    { "x": 0.72, "z": -1.29, "radius": 0.385, "width": 0.21, "steer": true, "drive": true },
+    { "x": 0.72, "z": 1.09, "radius": 0.385, "width": 0.21, "drive": true }
+  ],
+  "exhausts": [{ "place": [-0.5, 0.42, 1.98], "direction": [-0.2, -0.1, 1], "radius": 0.028 }],
+  "engineAt": [0, 1.0, -1.25],
+  "parts": [
+    // Frame, axles, and the tub with its flat sides.
+    { "center": [0.4, 0.5, 0], "size": [0.09, 0.12, 3.8], "color": "#26271f", "mirror": true },
+    { "center": [0, 0.385, -1.29], "size": [0.1, 1.24, 0.1], "round": 6, "turn": [0, 0, 90], "color": "#26271f" },
+    { "center": [0, 0.385, 1.09], "size": [0.1, 1.24, 0.1], "round": 6, "turn": [0, 0, 90], "color": "#26271f" },
+    { "center": [0.14, 0.39, -1.29], "size": [0.26, 0.26, 0.24], "color": "#26271f" },
+    { "center": [0.14, 0.39, 1.09], "size": [0.26, 0.26, 0.24], "color": "#26271f" },
+    { "center": [0, 0.92, 0.67], "size": [1.68, 0.6, 2.54], "solid": true, "hidden": true },
+    { "center": [0, 0.6, 0.64], "size": [1.62, 0.06, 2.5], "shade": 0.7 },
+    { "center": [0.84, 1.08, 0.67], "size": [0.04, 0.3, 2.54], "mirror": true },
+    { "center": [0.84, 0.77, 0.03], "size": [0.04, 0.34, 1.26], "mirror": true },
+    { "center": [0.84, 0.77, 1.75], "size": [0.04, 0.34, 0.38], "mirror": true },
+    { "center": [0.71, 0.93, 1.09], "size": [0.3, 0.05, 0.94], "shade": 0.55, "mirror": true },
+    { "center": [0.57, 0.77, 1.09], "size": [0.03, 0.34, 0.94], "shade": 0.55, "mirror": true },
+    { "center": [0.862, 1.21, 0.67], "size": [0.02, 0.05, 2.54], "shade": 0.88, "mirror": true },
+    { "center": [0, 0.92, 1.92], "size": [1.68, 0.62, 0.04] },
+    // Hood, flat and falling a little to the front, between fenders that stand out.
+    { "center": [0, 1.02, -1.22], "size": [0, 1.24, 0], "turn": [0, 0, 90], "solid": true,
+      "outline": [[-0.24, -0.62], [0.13, -0.64], [0.19, -0.56], [0.24, 0.63], [-0.24, 0.63]] },
+    { "center": [0, 1.238, -1.18], "size": [0.62, 0.03, 1.08], "turn": [-2.4, 0, 0], "shade": 1.05, "top": [0.9, 0.96] },
+    { "center": [0.73, 1.0, -1.28], "size": [0.33, 0.05, 1.2], "mirror": true, "solid": true },
+    { "center": [0.73, 0.86, -1.85], "size": [0.33, 0.28, 0.05], "turn": [-12, 0, 0], "mirror": true },
+    { "center": [0.73, 0.8, -0.7], "size": [0.33, 0.4, 0.05], "shade": 0.9, "mirror": true },
+    { "center": [0.883, 0.955, -1.28], "size": [0.02, 0.1, 1.2], "shade": 0.92, "mirror": true },
+    // Face: slots between two round lamps, small lamps on the fenders.
+    { "center": [0, 0.92, -1.86], "size": [1.1, 0.42, 0.05], "turn": [-3, 0, 0] },
+    { "center": [0, 0.8, -1.892], "size": [0.56, 0.028, 0.02], "color": "#17181a", "repeat": 5, "step": [0, 0.058, -0.003] },
+    { "center": [0.42, 0.95, -1.89], "size": [0.22, 0.05, 0.22], "round": 12, "turn": [90, 0, 0], "shade": 0.8, "mirror": true },
+    { "center": [0.42, 0.95, -1.92], "size": [0.18, 0.03, 0.18], "round": 12, "turn": [90, 0, 0], "color": "#f2ecc8", "roughness": 0.2, "mirror": true, "loose": true },
+    { "center": [0.74, 1.05, -1.76], "size": [0.1, 0.07, 0.1], "round": 8, "color": "#c2701c", "roughness": 0.3, "mirror": true, "loose": true },
+    // Bumper and hooks.
+    { "center": [0, 0.56, -1.97], "size": [1.6, 0.13, 0.07], "color": "#26271f", "solid": true },
+    { "center": [0.45, 0.65, -1.97], "size": [0.05, 0.08, 0.09], "color": "#17181a", "mirror": true },
+    // Dash, wheel, seats.
+    { "center": [0, 1.21, -0.55], "size": [1.64, 0.12, 0.12], "shade": 0.95 },
+    { "center": [0, 1.12, -0.42], "size": [1.6, 0.2, 0.16], "color": "#17181a", "top": [1, 0.7] },
+    { "center": [-0.4, 1.17, -0.2], "size": [0.4, 0.03, 0.4], "color": "#17181a", "round": 12, "turn": [55, 0, 0], "top": [0.96, 0.96] },
+    { "center": [-0.4, 1.182, -0.194], "size": [0.3, 0.03, 0.3], "color": "#34352c", "round": 12, "turn": [55, 0, 0] },
+    { "center": [-0.4, 1.19, -0.19], "size": [0.36, 0.03, 0.05], "color": "#17181a", "turn": [55, 0, 0] },
+    { "center": [-0.4, 1.09, -0.32], "size": [0.045, 0.3, 0.045], "round": 6, "turn": [58, 0, 0], "color": "#17181a" },
+    { "center": [0.4, 0.8, 0.22], "size": [0.46, 0.12, 0.46], "color": "#34352c", "mirror": true },
+    { "center": [0.4, 1.12, 0.48], "size": [0.44, 0.54, 0.09], "color": "#34352c", "mirror": true, "lean": 0.08 },
+    // Mirrors, handles, steps.
+    { "center": [0.93, 1.3, -0.5], "size": [0.03, 0.2, 0.03], "round": 6, "turn": [0, 0, -40], "color": "#17181a", "mirror": true, "loose": true },
+    { "center": [1.0, 1.42, -0.5], "size": [0.13, 0.2, 0.03], "color": "#17181a", "mirror": true, "loose": true },
+    { "center": [1.0, 1.42, -0.482], "size": [0.1, 0.17, 0.01], "color": "#9fb0b8", "roughness": 0.1, "mirror": true, "loose": true },
+    { "center": [0.85, 0.53, 0.05], "size": [0.12, 0.04, 0.5], "color": "#26271f", "mirror": true, "loose": true },
+    // Back: lamps, the spare wheel, a hook.
+    { "center": [0.74, 0.86, 1.95], "size": [0.12, 0.17, 0.04], "color": "#8e1410", "roughness": 0.3, "mirror": true, "loose": true },
+    { "center": [-0.28, 1.12, 2.03], "size": [0.74, 0.18, 0.74], "round": 14, "turn": [90, 0, 0], "color": "#1a1b19", "loose": true },
+    { "center": [-0.28, 1.12, 2.05], "size": [0.4, 0.18, 0.4], "round": 12, "turn": [90, 0, 0], "shade": 0.95, "loose": true },
+    { "center": [0.42, 0.56, 1.94], "size": [0.5, 0.1, 0.06], "color": "#26271f", "mirror": true, "solid": true },
+    // The canvas is folded down behind, the windshield on the hood.
+    { "center": [0, 1.29, -0.98], "size": [1.62, 0.05, 0.62], "turn": [-2.4, 0, 0], "shade": 0.95, "loose": true },
+    { "center": [0.4, 1.32, -0.98], "size": [0.72, 0.015, 0.5], "turn": [-2.4, 0, 0], "color": "#1c2a3050", "roughness": 0.1, "mirror": true, "loose": true },
+    { "center": [0, 1.3, 1.8], "size": [1.58, 0.2, 0.26], "color": "#4b4d39", "top": [0.95, 0.7], "loose": true },
+    // A bench behind, a bar over it, cans and a net on the sides.
+    { "center": [0, 0.8, 0.98], "size": [1.36, 0.12, 0.42], "color": "#34352c" },
+    { "center": [0, 1.12, 1.22], "size": [1.36, 0.52, 0.09], "color": "#34352c", "lean": 0.06 },
+    { "center": [0.78, 1.52, 0.66], "size": [0.05, 0.66, 0.05], "round": 6, "color": "#26271f", "mirror": true },
+    { "center": [0, 1.84, 0.66], "size": [0.05, 1.6, 0.05], "round": 6, "turn": [0, 0, 90], "color": "#26271f" },
+    { "center": [0.92, 1.02, 1.62], "size": [0.13, 0.4, 0.32], "color": "#4a5032", "mirror": true, "loose": true },
+    { "center": [0.4, 1.12, 1.5], "size": [0.5, 0.3, 0.3], "color": "#6d6748", "mirror": true, "loose": true },
+    { "center": [-0.86, 1.26, -0.72], "size": [0.05, 0.1, 0.05], "color": "#17181a", "round": 6 },
+    { "center": [-0.86, 2.0, -0.72], "size": [0.014, 1.5, 0.014], "round": 6, "color": "#17181a", "loose": true }
+  ],
+  "seats": [
+    { "name": "Driver", "role": "driver", "hands": [-0.4, 1.18, -0.2], "eye": [-0.4, 1.5, 0.16], "door": [-1.7, 0.5, 0.1] },
+    { "name": "Passenger 1", "role": "passenger", "eye": [0.4, 1.5, 0.16], "door": [1.7, 0.5, 0.1] },
+    { "name": "Passenger 2", "role": "passenger", "eye": [-0.45, 1.52, 0.94], "door": [-1.7, 0.5, 0.9] },
+    { "name": "Passenger 3", "role": "passenger", "eye": [0.45, 1.52, 0.94], "door": [1.7, 0.5, 0.9] }
+  ]
+}
