@@ -177,7 +177,12 @@ measuring recordings of trucks, a car and a tank with a gas turbine: the share o
 and how much one turn of the camshaft resembles the next.
 
 A rotor gives a short blow as each blade passes, no two alike, in a rush of air that never dies away between them, much as in recordings. It slaps when it comes down through its own wake or
-flies a tight bend. The small one hums.
+flies a tight bend. The small one hums. The blades hit harder the more they carry and the faster it flies. Pulled up hard, they slow down for a
+second until the turbines have caught up, and all that turns with them gets lower. `RotorVoice` makes all of this.
+
+In its cockpit a helicopter sounds different, not only muffled: the beat comes through the frame, deep, gears and turbines sing overhead, and the
+air rushes along the glass the faster it flies. What is loose rattles as it leaves its own wash, brakes hard or comes down steeply. How strongly all of
+it beats, and how much there is of each octave, follows a recording made in one.
 
 A jet roars deep, more than in proportion to its power, and crackles at full power.
 
@@ -193,7 +198,7 @@ To turn, a tracked vehicle speeds up its engine, on the spot with the clutch ope
 The sound is made 0.18 s ahead, and up to 0.35 s for a while after a slow frame has left a gap in it.
 
 `vehicle.Sound` plays it. It is an `AudioStreamPlayer3D`, so bus and volume are set there; `Reach` is how far it can be heard
-and `Falls` how quickly it gets quieter. `Muffled` is for a listener in a closed cab. The loudest 12 vehicles can be heard (`VehicleSound.Most`), and their sound is made on other threads.
+and `Falls` how quickly it gets quieter. `Muffled` is for a listener in a closed cab, or in the cockpit of a helicopter. The loudest 12 vehicles can be heard (`VehicleSound.Most`), and their sound is made on other threads.
 
 `engine`, `cylinders` and `turbo` in a vehicle's file change it. `tools/test.sh listen` drives each preset for 24 seconds and writes
 what that sounds like to `artifacts/voices`, and lets a jet and a helicopter fly by.

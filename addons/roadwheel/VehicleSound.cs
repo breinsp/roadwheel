@@ -35,7 +35,9 @@ public partial class VehicleSound : AudioStreamPlayer3D, IThreadPoolWorkItem {
   private long _made;
   private volatile bool _working;
 
-  /// <summary>0 outside, 1 for a listener shut in a cab: only the deep part gets through.</summary>
+  /// <summary>
+  /// 0 outside, 1 for a listener shut in a cab: only the deep part gets through. A helicopter has a sound of its own in there.
+  /// </summary>
   public float Muffled { get; set; }
 
   /// <summary>
@@ -122,7 +124,7 @@ public partial class VehicleSound : AudioStreamPlayer3D, IThreadPoolWorkItem {
     if (room <= 0) { return; }
     // It did not begin when somebody came near enough to hear it.
     _before = _made == 0 ? (int)(MathF.Min(_path.Late, _runs) * VehicleVoice.Rate) / Piece : 0;
-    (_input, _wanted, _lets) = (input, room, Mathf.Lerp(1f, 0.09f, Math.Clamp(Muffled, 0f, 1f)));
+    (_input, _wanted, _lets) = (input, room, _voice.HasCockpit ? 1f : Mathf.Lerp(1f, 0.09f, Math.Clamp(Muffled, 0f, 1f)));
     (_takes, _working) = (_path, true);
     ThreadPool.UnsafeQueueUserWorkItem(this, preferLocal: false);
   }
@@ -241,7 +243,9 @@ public partial class VehicleSound : AudioStreamPlayer3D, IThreadPoolWorkItem {
       var (velocity, up) = (_vehicle.Velocity, _vehicle.GlobalBasis.Y);
       var sinks = Math.Clamp((-velocity.Y - 1f) / 6f, 0f, 1f) * Math.Clamp(velocity.Length() / 12f, 0.3f, 1f);
       var bends = Math.Clamp((0.94f - up.Y) / 0.16f, 0f, 1f) * Math.Clamp(velocity.Length() / 40f, 0f, 1f);
-      return new VoiceInput(_vehicle.EngineRuns, sim.EngineRpm, sim.Load, 0f, 0f, 0f, sim.RotorShare, MathF.Max(sinks, bends));
+      return new VoiceInput(_vehicle.EngineRuns, sim.EngineRpm, sim.Load, 0f, 0f, 0f, sim.RotorShare, MathF.Max(sinks, bends),
+        // Behind a canopy hardly anything comes from outside, however well it is shut.
+        velocity.Length(), Math.Clamp(Muffled * 1.5f, 0f, 1f));
     }
     // In the air there is nothing for its tires to roll on.
     if (spec.Wings is not null && _vehicle.GroundUnder(spec.Wheels.Count - 1) is null) { (speed, slip) = (0f, 0f); }

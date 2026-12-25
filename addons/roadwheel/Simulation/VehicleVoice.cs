@@ -13,7 +13,9 @@ using System.Runtime.CompilerServices;
 /// <param name="Grit">0 is a smooth road, 1 loose stones.</param>
 /// <param name="Rotor">0 to 1, how fast its rotor turns.</param>
 /// <param name="Sink">0 to 1, how much its blades cut through their own wake: coming down, or in a tight bend.</param>
-public readonly record struct VoiceInput(bool Running, float Rpm, float Load, float Speed, float Slip, float Grit, float Rotor = 0f, float Sink = 0f);
+/// <param name="Air">m/s, how fast it flies. Only a helicopter asks.</param>
+/// <param name="Inside">0 outside, 1 in the cockpit of a helicopter. See <see cref="VehicleVoice.HasCockpit"/>.</param>
+public readonly record struct VoiceInput(bool Running, float Rpm, float Load, float Speed, float Slip, float Grit, float Rotor = 0f, float Sink = 0f, float Air = 0f, float Inside = 0f);
 
 /// <summary>
 /// The sound of a vehicle, worked out from what makes it. Cylinders fire in turn and push a pulse into
@@ -30,7 +32,7 @@ public sealed class VehicleVoice {
   private const float Starter = 0.75f;  // s
 
   /// <summary>Two poles that ring at a frequency.</summary>
-  private struct Ring {
+  internal struct Ring {
     private float _a, _b, _gain, _y1, _y2;
 
     public static Ring At(float hertz, float seconds) {
@@ -92,12 +94,7 @@ public sealed class VehicleVoice {
   private int _next;
   private float _muffler, _muffler2, _rumbleSlow, _rush, _rushSlow, _air, _airSlow, _hit, _untilClatter;
   private float _roar, _roarSlow, _hiss, _wander, _tire, _tireSlow;
-  private readonly float _blades, _tailBlades;
-  private Ring _slap, _slap2;
-  private readonly float[] _bladeTrim = [1f];
-  private readonly float _hitFades, _hitRises;
-  private float _rotor, _sink, _blade, _tail, _beats = 1f, _late = 1f, _wash, _washSlow, _hits, _blow, _blowSlow, _slapped, _rushes, _pink0, _pink1, _pink2, _drift, _hush;
-  private int _passes;
+  private readonly RotorVoice? _rotor;
   private readonly bool _jet, _burner;
   private float _deep, _deepSlow, _crackle, _burns;
   private float _whine, _whine2, _starter, _squeal, _links, _strike, _lands, _trembles;
@@ -130,22 +127,16 @@ public sealed class VehicleVoice {
     // The block, its covers and the sump, from a dull thud to the click of a valve.
     _block = new Ring[_tones.Length];
     for (var i = 0; i < _tones.Length; i++) { _block[i] = Ring.At(_tones[i] / MathF.Sqrt(_size) / (1f + (0.45f * _growl)) * (1f + (0.06f * Noise())), 2.2f / _tones[i]); }
-    if (spec.Rotor is { } rotor) {
-      // Blades that pass in a second, at full speed.
-      (_blades, _tailBlades) = (rotor.Speed * rotor.Blades / MathF.Tau, rotor.TailRadius > 0f ? rotor.Speed * 5f * rotor.TailBlades / MathF.Tau : 0f);
-      // Large blades are deeper.
-      var deep = MathF.Sqrt(8f / rotor.Radius);
-      (_slap, _slap2) = (Ring.At(420f * deep, 0.003f), Ring.At(260f * deep, 0.004f));
-      (_hitFades, _hitRises) = (MathF.Exp(-deep / (0.0035f * Rate)), 0.045f * deep);
-      _bladeTrim = new float[Math.Max(1, rotor.Blades)];
-      for (var i = 0; i < _bladeTrim.Length; i++) { _bladeTrim[i] = 1f + (0.2f * Noise()); }
-    }
+    if (spec.Rotor is { } rotor) { _rotor = new RotorVoice(rotor); }
     (_jet, _burner) = (spec.Wings is not null, spec.Wings?.Burner ?? false);
     _plate = Ring.At(2150f, 0.006f);
   }
 
   /// <summary>Whether it sounds different from the front and from behind.</summary>
   public bool HasSides => _jet;
+
+  /// <summary>Whether it knows what it sounds like from inside. Others are only muffled there.</summary>
+  public bool HasCockpit => _rotor is not null;
 
   /// <summary>Makes the next piece, about -1 to 1.</summary>
   public void Render(Span<float> to, in VoiceInput input) => Render(to, default, input);
@@ -155,7 +146,7 @@ public sealed class VehicleVoice {
   /// </summary>
   [MethodImpl(MethodImplOptions.AggressiveOptimization)]
   public void Render(Span<float> to, Span<float> behind, in VoiceInput input) {
-    IsSilent = !input.Running && _rpm < 40f && input.Speed < 0.3f && _speed < 0.3f && _spool < 0.02f && (_blades == 0f || (input.Rotor < 0.02f && _rotor < 0.02f));
+    IsSilent = !input.Running && _rpm < 40f && input.Speed < 0.3f && _speed < 0.3f && _spool < 0.02f && (_rotor is null || _rotor.Stands(input));
     if (IsSilent || to.Length == 0) {
       to.Clear();
       behind.Clear();
@@ -177,8 +168,6 @@ public sealed class VehicleVoice {
     var (rpmStep, loadStep) = ((rpm - _rpm) / to.Length, (load - _load) / to.Length);
     var speedStep = (MathF.Abs(input.Speed) - _speed) / to.Length;
     var slipStep = (Math.Clamp(input.Slip, 0f, 1f) - _slip) / to.Length;
-    var rotorStep = (Math.Clamp(input.Rotor, 0f, 1.2f) - _rotor) / to.Length;
-    var sinkStep = (Math.Clamp(input.Sink, 0f, 1f) - _sink) / to.Length;
     var fires = input.Running && !cranks ? 1f : 0.16f;
 
     // Gas leaves a cylinder during part of a turn, so the pulses get shorter with the speed.
@@ -191,6 +180,7 @@ public sealed class VehicleVoice {
     var spools = 1f - MathF.Exp(-1f / (Rate * (_turbine ? 1.1f : 0.6f)));
     var grit = Math.Clamp(input.Grit, 0f, 1f);
 
+    _rotor?.Begin(to.Length, input);
     for (var i = 0; i < to.Length; i++) {
       // On the way down to nothing, rounding may lead past it, and roots and powers of less than that are no numbers.
       (_rpm, _load) = (MathF.Max(0f, _rpm + rpmStep), MathF.Max(0f, _load + loadStep));
@@ -202,11 +192,7 @@ public sealed class VehicleVoice {
         _starter = Turn(_starter, 95f + (0.45f * _rpm));
         sound += 0.05f * Sine(_starter * 3f) + (0.03f * Sine(_starter * 8f));
       }
-      if (_blades > 0f) {
-        (_rotor, _sink) = (MathF.Max(0f, _rotor + rotorStep), MathF.Max(0f, _sink + sinkStep));
-        // One hears the turbines until the blades are louder.
-        sound = (sound * (0.5f - (0.3f * MathF.Min(1f, _rotor)))) + Rotor(noise);
-      }
+      if (_rotor is not null) { sound = _rotor.Next(noise, sound - _burns, _burns, _load); }
       else if (_jet && behind.Length > 0) {
         behind[i] = MathF.Tanh((_burns * 0.7f) + Jet(noise));
         sound = ((sound - _burns) * 0.7f) + Tires(noise, grit);
@@ -303,53 +289,6 @@ public sealed class VehicleVoice {
   }
 
   /// <summary>
-  /// Each blade pushes a wave of air ahead of it: a short blow as it passes, no two alike, and a rush of air that is
-  /// loudest then and never dies away. One that meets the wake of the blade before slaps. Measured against recordings.
-  /// </summary>
-  [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-  private float Rotor(float noise) {
-    if (_rotor < 0.02f) { return 0f; }
-    var strong = _rotor * _rotor * (0.45f + (0.55f * MathF.Min(1f, _load * 1.3f)));
-    _blade += _blades * _rotor * _late / Rate;
-    if (_blade >= 1f) {
-      _blade -= 1f;
-      _passes = (_passes + 1) % _bladeTrim.Length;
-      _late = 1f + (0.012f * Noise());
-      _beats = MathF.Max(0.25f, _bladeTrim[_passes] + (0.5f * Noise()));
-      _hits = 1f;
-    }
-    // A blow is a push and a pull right after it, so that it does not hum.
-    _hits *= _hitFades;
-    _blow += ((_hits * _beats) - _blow) * _hitRises;
-    _blowSlow += (_blow - _blowSlow) * 0.022f;
-    var blow = _blow - _blowSlow;
-    _slapped += ((_hits * _hits * _hits * _beats) - _slapped) * 0.3f;
-    // The rush comes a little before the blade and goes a little after it.
-    var after = MathF.Min(_blade, 1f - _blade) * (_blade > 0.5f ? 1.3f : 1f);
-    var near = MathF.Max(0f, 1f - (after * 3.2f));
-    _rushes += ((near * near * _beats) - _rushes) * 0.01f;
-
-    // Noise with as much in each octave as in the next.
-    _pink0 = (0.99765f * _pink0) + (noise * 0.0990460f);
-    _pink1 = (0.96300f * _pink1) + (noise * 0.2965164f);
-    _pink2 = (0.57000f * _pink2) + (noise * 1.0526913f);
-    var pink = _pink0 + _pink1 + _pink2 + (noise * 0.1848f);
-    _wash += (pink - _wash) * 0.16f;
-    _washSlow += (_wash - _washSlow) * 0.03f;
-    // From up there little of the highest arrives.
-    _hush += (pink - _hush) * 0.42f;
-    var (deep, high) = (_wash - _washSlow, _hush - _wash);
-    // Now a little louder and now a little less, as the wind carries it.
-    _drift += (noise - _drift) * 0.00004f;
-    var carried = 1f + Math.Clamp(_drift * 60f, -0.3f, 0.3f);
-
-    _tail = Turn(_tail, _tailBlades * _rotor * (1f + (0.3f * _wander)));
-    var tail = (0.022f * Sine(_tail)) + (0.02f * Sine(_tail * 2f)) + (0.012f * Sine(_tail * 3f)) + (0.008f * Sine(_tail * 4f));
-    var air = (deep * (0.065f + (0.25f * _rushes))) + (high * (0.05f + (0.07f * _rushes) + (0.12f * _sink * _rushes)));
-    return strong * carried * 1.6f * ((blow * (0.62f + (0.3f * _sink))) + (_slap.Next(_slapped * noise) * (0.1f + (0.3f * _sink))) + (_slap2.Next(_slapped * _slapped) * (0.03f + (0.11f * _sink))) + air + tail);
-  }
-
-  /// <summary>
   /// A layer of its own over the engine: links that clank as they land on the sprocket, road wheels that rumble over
   /// their joints, and steel that squeals now and then where it is dragged round a bend.
   /// </summary>
@@ -399,14 +338,14 @@ public sealed class VehicleVoice {
   }
 
   [MethodImpl(MethodImplOptions.AggressiveInlining)]
-  private static float Turn(float phase, float hertz) {
+  internal static float Turn(float phase, float hertz) {
     phase += hertz / Rate;
     return phase >= 1f ? phase - 1f : phase;
   }
 
   /// <summary>The sine of a phase in turns, off by a thousandth at most.</summary>
   [MethodImpl(MethodImplOptions.AggressiveInlining)]
-  private static float Sine(float turns) {
+  internal static float Sine(float turns) {
     var x = turns - MathF.Floor(turns + 0.5f);
     var y = (8f * x) - (16f * x * MathF.Abs(x));
     return y * (0.775f + (0.225f * MathF.Abs(y)));
