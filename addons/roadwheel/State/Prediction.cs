@@ -81,14 +81,14 @@ public sealed class Prediction {
         _vehicle.Sim.Drive.Throttle = Math.Clamp(_vehicle.Sim.Drive.Throttle + moved, 0f, 1f);
       }
     }
-    else { TakeGear(number, then.Gear, truth.Gear); }
+    TakeGear(number, then.Gear, truth.Gear);
     // The poses left are as good as if they had been right from here on.
     Drop(1);
     _vehicle.TakeTurrets(truth);
     return true;
   }
 
-  /// <summary>Up a hill either of two gears may do, so after a shift that only one of them made they would stay apart.</summary>
+  /// <summary>Up a hill either of two gears may do, so after a shift that only one of them made they would stay apart. With wings it is whether the wheels are out, where a bump may be felt by one of them only.</summary>
   private void TakeGear(uint number, int then, int truth) {
     if (then == truth) { _apart = null; return; }
     _apart ??= number;
