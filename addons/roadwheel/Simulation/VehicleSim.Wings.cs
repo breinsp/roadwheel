@@ -48,12 +48,12 @@ public sealed partial class VehicleSim {
     Drive.EngineSpeed = Mathf.MoveToward(Drive.EngineSpeed, wanted, (full - idle) / wings.SpoolTime * dt);
     Load = runs ? Math.Clamp((Drive.EngineSpeed - idle) / (full - idle), 0f, 1f) : 0f;
 
-    // Under a belly that lies on the ground there is no room for them.
+    // Under a belly that lies on the ground there is no room for them, and a bump on the way to taking off does not fold them.
     Drive.Gear = input.Wheels switch {
-      WheelLever.In => stands ? Drive.Gear : 0,
+      WheelLever.In => stands || Height < RoomForWheels ? Drive.Gear : 0,
       WheelLever.Out => Drive.Gear != 0 || Height > RoomForWheels ? 1 : 0,
       _ when Drive.Gear != 0 && !stands && Height > 12f && speed > slowest * 1.35f => 0,
-      _ when Drive.Gear == 0 && Height < 45f && speed < slowest * 1.6f => 1,
+      _ when Drive.Gear == 0 && Height is > RoomForWheels and < 45f && speed < slowest * 1.6f => 1,
       _ => Drive.Gear,
     };
 
@@ -94,7 +94,8 @@ public sealed partial class VehicleSim {
     return body.Rotation * new Vector3(pitch, -yaw, -roll);
   }
 
-  private bool Stands() {
+  /// <summary>Whether any of its wheels touches the ground.</summary>
+  public bool Stands() {
     foreach (ref readonly var contact in Contacts.AsSpan()) {
       if (contact.Touching) { return true; }
     }

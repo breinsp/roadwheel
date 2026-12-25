@@ -123,7 +123,7 @@ public partial class Rider : CharacterBody3D {
     else if (@event.IsActionPressed(_use) && !Flies) { Use(); }
     else if (Vehicle is null) { return; }
     else if (@event.IsActionPressed(_hover)) { AutoHover = !AutoHover; }
-    else if (@event.IsActionPressed(_gear)) { Wheels = Vehicle.Sim.WheelsOut ? WheelLever.In : WheelLever.Out; }
+    else if (@event.IsActionPressed(_gear) && !Vehicle.Sim.Stands()) { Wheels = Vehicle.Sim.WheelsOut ? WheelLever.In : WheelLever.Out; }
     else if (@event.IsActionPressed(_seat)) { NextSeat(); }
     else if (@event.IsActionPressed(_view)) { _inside = !_inside; }
     else if (@event.IsActionPressed(_righten)) { Vehicle.Righten(); }
