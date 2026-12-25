@@ -286,6 +286,8 @@ public sealed record PartSpec(Vector3 Center, Vector3 Size, Color Color) {
   public bool Loose { get; init; }
   /// <summary>Part of the wheels of something with wings: not there while they are in.</summary>
   public bool Gear { get; init; }
+  /// <summary>Moves with the controls of something with wings: a rudder, an aileron, a flap.</summary>
+  public SurfaceSpec? Moves { get; init; }
   /// <summary>How many there are in a row, each <see cref="Step"/> from the last.</summary>
   public int Repeat { get; init; } = 1;
   public Vector3 Step { get; init; }

@@ -391,7 +391,7 @@ public sealed partial class VehicleSim {
     (pose.Steer, pose.EngineSpeed, pose.Gear, pose.Load) = (Drive.Steer, Drive.EngineSpeed, Drive.Gear, Load);
     TrackSpeeds.CopyTo(pose.Speeds, 0);
     if (Spec.Rotor is not null) { pose.Speeds[^1] = Drive.RotorSpeed; }
-    else if (Spec.Wings is not null) { pose.Speeds[^1] = Drive.Throttle; }
+    else if (Spec.Wings is not null) { (pose.Speeds[^1], pose.Surfaces) = (Drive.Throttle, Surfaces); }
     for (var i = 0; i < Wheels.Length; i++) {
       pose.Hubs[i] = Wheels[i].Hub;
       if (Spec.Wheels[i].Track < 0) { pose.Speeds[_spinnerOf[i]] = Wheels[i].Speed; }
@@ -402,7 +402,7 @@ public sealed partial class VehicleSim {
   internal void Show(VehiclePose pose) {
     (Drive.Steer, Drive.EngineSpeed, Drive.Gear, Load) = (pose.Steer, pose.EngineSpeed, pose.Gear, pose.Load);
     if (Spec.Rotor is { } rotor) { (Drive.RotorSpeed, Drive.Lift) = (pose.Speeds[^1], pose.Load * rotor.Lift); }
-    else if (Spec.Wings is not null) { Drive.Throttle = Math.Clamp(pose.Speeds[^1], 0f, 1f); }
+    else if (Spec.Wings is not null) { (Drive.Throttle, Surfaces) = (Math.Clamp(pose.Speeds[^1], 0f, 1f), pose.Surfaces); }
     var speed = pose.Velocity.Dot(pose.Rotation * Vector3.Forward);
     AimWheels(speed, MathF.Abs(speed), 0f, 0f, 0f);
     for (var t = 0; t < TrackSpeeds.Length; t++) { TrackSpeeds[t] = pose.Speeds[t]; }

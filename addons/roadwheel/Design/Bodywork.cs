@@ -273,9 +273,19 @@ internal sealed class Bodywork {
     PartSpec Flat(float y, float z, float half, float front, float back) => new(new Vector3(0f, y, z), new Vector3(1f, 0.14f, 1f), paint) {
       Outline = [new(0f, -front / 2f), new(half, (front / 2f) - back), new(half, front / 2f), new(0f, front / 2f)], Solid = true, Mirror = true,
     };
-    Parts.Add(Flat(Mathf.Lerp(floor, roof, 0.35f), _l * 0.02f, _w / 2f, root, tip));
-    Parts.Add(Flat(Mathf.Lerp(floor, roof, 0.7f), _l * 0.43f, _w * 0.22f, _l * 0.11f, _l * 0.06f));
+    var (wing, tail) = (Mathf.Lerp(floor, roof, 0.35f), Mathf.Lerp(floor, roof, 0.7f));
+    Parts.Add(Flat(wing, _l * 0.02f, _w / 2f, root, tip));
+    Parts.Add(Flat(tail, _l * 0.43f, _w * 0.22f, _l * 0.11f, _l * 0.06f));
     Parts.Add(Block(0.86f, 0.99f, roof - (body * 0.1f), _h, 0.14f, paint, 1f, 0.5f, _l * 0.025f));
+    // What moves is behind them: flaps, ailerons, elevators and a rudder.
+    PartSpec Moving(float from, float to, float y, float z, float depth, SurfaceSpec moves) =>
+      new(new Vector3((from + to) / 2f, y, z + (depth / 2f)), new Vector3(to - from, 0.09f, depth), paint) { Shade = 0.9f, Mirror = true, Moves = moves };
+    var (behind, last) = ((_l * 0.02f) + (root / 2f), (_l * 0.43f) + (_l * 0.055f));
+    Parts.Add(Moving(round * 0.7f, _w * 0.27f, wing, behind, _l * 0.035f, new SurfaceSpec { Flaps = 30f }));
+    Parts.Add(Moving(_w * 0.28f, _w * 0.49f, wing, behind, _l * 0.03f, new SurfaceSpec { Roll = 22f }));
+    Parts.Add(Moving(round * 0.5f, _w * 0.21f, tail, last, _l * 0.025f, new SurfaceSpec { Pitch = 22f }));
+    var fin = _h - roof;
+    Parts.Add(new PartSpec(new Vector3(0f, roof + (fin * 0.45f), _l * 0.505f), new Vector3(0.09f, fin * 0.7f, _l * 0.03f), paint) { Shade = 0.9f, Moves = new SurfaceSpec { Yaw = 25f } });
     Parts.Add(Block(0.965f, 1f, floor + (body * 0.35f), roof - (body * 0.1f), round * 0.7f, new Color(0.12f, 0.12f, 0.13f), 0.9f, 1f, solid: false));
     Exhaust(new Vector3(0f, Mathf.Lerp(floor, roof, 0.6f), _l * 0.5f), Vector3.Back, round * 0.3f, 0.4f);
     EngineAt = new Vector3(0f, Mathf.Lerp(floor, roof, 0.6f), _l * 0.25f);

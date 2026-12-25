@@ -22,6 +22,9 @@ public sealed partial class VehicleSim {
   /// <summary>Whether the wheels are out. They go in and out by themselves, unless the pilot does it: see <see cref="VehicleInput.Wheels"/>.</summary>
   public bool WheelsOut => Spec.Wings is null || Drive.Gear != 0;
 
+  /// <summary>Where its rudders, ailerons and flaps are.</summary>
+  public ControlSurfaces Surfaces { get; private set; }
+
   /// <summary>How steeply the air meets the wings, radians.</summary>
   public static float AngleOfAttack(in BodyState body) {
     var local = body.Rotation.Transposed() * body.Velocity;
@@ -63,6 +66,11 @@ public sealed partial class VehicleSim {
     // On its wheels they are flat, so that it stays there until the pilot pulls.
     var needed = pressure > 1f && !(stands && climb <= 0f) ? weight * MathF.Max(0f, up.Y) / (pressure * wings.Slope) : 0f;
     Drive.Flaps = Mathf.MoveToward(Drive.Flaps, Math.Clamp(needed, 0f, wings.Flaps), FlapRate * dt);
+    // The faster it is, the less of them it takes.
+    var share = Math.Clamp(slowest * 1.8f / MathF.Max(speed, 1f), 0.4f, 1f);
+    Surfaces = Surfaces.Toward(new ControlSurfaces(
+      side * share, climb * share, Math.Clamp(input.Steer, -1f, 1f) * share, Drive.Flaps / MathF.Max(wings.Flaps, 0.01f),
+      Drive.Throttle <= 0f && input.Drive < 0f ? 1f : 0f), dt);
     if (speed > 1f) {
       var way = body.Velocity / speed;
       var over = Math.Clamp((MathF.Abs(angle) - wings.Stall) / 0.15f, 0f, 1f);
