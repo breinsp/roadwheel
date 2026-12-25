@@ -68,6 +68,7 @@ list says, and `axles`, `steeredAxles` and the vehicle's own `drive` do nothing.
 | `engine`, `cylinders`, `turbo` | how it sounds: `petrol`, `diesel` or `turbine`; by default by `redlineRpm` and `powerKw` |
 | `growl` | 0 to 1, a deeper and rougher engine: it fires in uneven pairs |
 | `topSpeed` | what the highest gear is made for, m/s |
+| `climbs` | the slope it can climb, on grass: 0.6 rises 6 m over 10 m; if `gears` are too high for that it gets a low one more, for hills only; 0.6 by default where every wheel or belt drives |
 | `axles`, `steeredAxles`, `drive` | without `wheels`; `drive` is `front`, `rear` or `all` |
 | `wheelRadius`, `wheelWidth`, `sag`, `travel` | for wheels that do not say otherwise |
 | `balanceZ` | where the weight is, along `z`; by default in the middle of the wheels |

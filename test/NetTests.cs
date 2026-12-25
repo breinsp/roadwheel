@@ -24,6 +24,7 @@ public static class NetTests {
       tests.Add("net", $"{blueprint.Name}: another one goes on from the same bytes", () => GoesOn(blueprint));
       tests.Add("net", $"{blueprint.Name}: one that is only shown follows over a bad line", () => Shown(blueprint, true));
       tests.Add("net", $"{blueprint.Name}: the driver runs ahead and is put right", () => Predicted(blueprint));
+      tests.Add("net", $"{blueprint.Name}: uphill the driver ends in the gear it really is in", () => PredictedUphill(blueprint));
     }
     tests.Add("net", "Shown without physics interpolation too", () => Shown(Garage.Truck, false));
     tests.Add("net", "A shown vehicle can be taken over at speed", TakenOver);
@@ -35,10 +36,12 @@ public static class NetTests {
   }
 
   /// <summary>A world of its own, with a floor.</summary>
-  private static Node World() {
+  /// <param name="slope">How much it rises to the north, over the run.</param>
+  private static Node World(float slope = 0f) {
     var world = new SubViewport { OwnWorld3D = true, Size = new Vector2I(2, 2) };
     var floor = new StaticBody3D();
     floor.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(2000f, 2f, 2000f) }, Position = Vector3.Down });
+    floor.Rotation = new Vector3(MathF.Atan(slope), 0f, 0f);
     world.AddChild(floor);
     _tests.AddChild(world);
     return world;
@@ -279,6 +282,40 @@ public static class NetTests {
     Check(jerk < 0.06f, $"jerks by {jerk} m");
     Check(wheels > 5f, "its wheels do not turn");
     Check(shown.GlobalPosition.DistanceTo(real.GlobalPosition) < 0.02f && real.GlobalPosition.Length() > 20f, $"ends {shown.GlobalPosition.DistanceTo(real.GlobalPosition)} m off");
+  }
+
+  /// <summary>On a hill the gear depends on what was before, so one shift that only one of them makes must not last.</summary>
+  private static async Task PredictedUphill(Blueprint blueprint) {
+    var spec = blueprint.Build();
+    var (server, client) = (Spawn(World(0.35f), spec), Spawn(World(0.35f), spec));
+    var down = new Line(23);
+    var prediction = new Prediction(client);
+    var sent = new List<VehicleInput>();
+    var pose = new VehiclePose(spec);
+    const int away = 6;
+    var (apart, late, seen) = (0, 0f, new HashSet<string>());
+    for (var now = 0; now < 1200; now++) {
+      foreach (var (tick, bytes) in down.Receive(now)) {
+        if (prediction.Correct(tick, bytes) && now > 600) { late = MathF.Max(late, prediction.Error); }
+      }
+      var input = new VehicleInput(1f, 0f).Rounded();
+      sent.Add(input);
+      client.Input = input;
+      server.Input = now < away ? VehicleInput.Parked : sent[now - away];
+      if (now is 300 or 500 && server.Sim.Drive.Gear > 1) { server.Sim.Drive.Gear--; }
+      await _tests.Ticks(1);
+      prediction.Record((uint)now);
+      if (now >= away) {
+        server.ReadPose(pose);
+        down.Send(now, (uint)(now - away), Bytes(pose));
+      }
+      if (now > 600 && server.Sim.Drive.Gear != client.Sim.Drive.Gear) { apart++; }
+      if (now > 290 && now % 60 == 0) { seen.Add($"{now}:{server.Sim.Drive.Gear}/{client.Sim.Drive.Gear}"); }
+    }
+    GD.Print($"      {spec.Name}: uphill apart for {apart} ticks, corrected by up to {late * 100f:0.0} cm, gears {string.Join(" ", seen)}");
+    Check(server.Speed > 1f, "did not get up");
+    Check(apart < 60, $"in another gear than it really is for {apart} ticks");
+    Check(late < 0.1f, $"still corrected by {late} m");
   }
 
   private static async Task Predicted(Blueprint blueprint) {
