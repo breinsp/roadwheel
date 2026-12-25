@@ -1,8 +1,8 @@
 {
-  // After the Su-25: 15.5 m long with its probes, 14.36 m from tip to tip, 5.2 m high, 30 m² of wing, 9.5 t empty and 14.6 t to fight, two engines of 40.2 kN, 850 km/h with what hangs under it.
+  // After the Su-25: 15.5 m long with its probes, 14.36 m from tip to tip, 5.2 m high with its fin (its weight follows from the height without it), 30 m² of wing, 9.5 t empty and 14.6 t to fight, two engines of 40.2 kN, 850 km/h with what hangs under it.
   "style": "plane",
   "name": "Su-25",
-  "length": 14.1, "width": 14.36, "height": 5.16, "clearance": 0.93,
+  "length": 14.1, "width": 14.36, "height": 3.4, "clearance": 0.93,
   "mass": 14600, "powerKw": 8000, "topSpeed": 236, "redlineRpm": 15000, "balanceZ": -0.35,
   "sag": 0.16, "travel": 0.36, "damping": 0.75,
   "paint": "#7a7050", "rims": "#4d7a4a",
