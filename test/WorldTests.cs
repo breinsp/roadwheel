@@ -28,6 +28,7 @@ public static class WorldTests {
     tests.Add("world", "A vehicle on its roof can be put back", Righted);
     tests.Add("world", "A captured state can be put back", Snapshot);
     tests.Add("world", "Exhaust and dust come and go", Smokes);
+    tests.Add("world", "Lamps shine until they are switched off or fall off", Lights);
     tests.Add("world", "Smoke of twenty vehicles costs little", SmokeCost);
   }
 
@@ -44,6 +45,32 @@ public static class WorldTests {
     vehicle.Position = Vector3.Up * height;
     _tests.AddChild(vehicle);
     return vehicle;
+  }
+
+  private static Task Lights() {
+    foreach (var spec in new[] { Garage.All[0].Build(), VehicleConfig.Load("res://demo/vehicles/m1a1.json").Build() }) {
+      var vehicle = Vehicle.Create(spec);
+      _tests.AddChild(vehicle);
+      var lights = vehicle.Model!.Lights!;
+      Check(vehicle.HasLights && !lights.Visible && !lights.Shines, $"{spec.Name} is dark at first");
+      vehicle.Lights = true;
+      Check(lights.Visible && lights.Shines, $"{spec.Name} shines");
+      lights.Beams = false;
+      Check(lights.Visible && !lights.Shines, $"{spec.Name} only glows");
+      lights.Beams = true;
+      vehicle.Break(VehicleDamage.None.Wrecked(spec, turretsOff: false));
+      Check(!lights.Visible, $"{spec.Name} shines as a wreck");
+      vehicle.Break(VehicleDamage.None);
+      Check(lights.Shines, $"{spec.Name} shines again when mended");
+      vehicle.Lights = false;
+      Check(!lights.Visible, $"{spec.Name} is dark again");
+    }
+    var plane = VehicleConfig.Load("res://demo/vehicles/a-10.json").Build();
+    var dark = Vehicle.Create(plane);
+    _tests.AddChild(dark);
+    dark.Lights = true;
+    Check(!dark.HasLights && dark.Model!.Lights is null, "no lamps, no lights");
+    return Task.CompletedTask;
   }
 
   private static async Task Smokes() {

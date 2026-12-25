@@ -213,13 +213,14 @@ public partial class Demo : Node3D {
       : vehicle.Spec.Seats[_rider.Seat].Aims
       ? "Mouse aim, left button fire, F next seat, 1-9 seat, V view, E get out"
       : vehicle.Spec.Rotor is not null && _rider.Seat == 0 ? "W and S pitch, A and D roll, Q and E turn, Space up, Ctrl down, H auto-hover, F next seat, 1-9 seat, V view, E get out on the ground"
-      : "WASD drive, Space handbrake, F next seat, 1-9 seat, V view, R put back on its wheels, E get out";
+      : "WASD drive, Space handbrake, F next seat, 1-9 seat, V view, B lights, R put back on its wheels, E get out";
   }
 
   public override void _UnhandledKeyInput(InputEvent @event) {
     if (@event is not InputEventKey { Pressed: true, Echo: false } key) { return; }
     if (key.PhysicalKeycode == Key.N) { Generate(); }
     if (key.PhysicalKeycode == Key.L) { LoadConfigs(); }
+    if (key.PhysicalKeycode == Key.B && _rider is { Seat: 0, Vehicle: { } driven }) { driven.Lights = !driven.Lights; }
     if (key.PhysicalKeycode == Key.P && _rider.Vehicle is null) {
       _rider.GlobalPosition = _rider.GlobalPosition.X > 300f ? new Vector3(-6f, 0.1f, 8f) : Landscape.Strip + new Vector3(-4f, 0.2f, -3f);
     }

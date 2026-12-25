@@ -22,7 +22,7 @@
     { "center": [0, 0.85, -1.24], "size": [0.56, 1.004, 0.03], "turn": [75, 0, 0], "loose": true, "shade": 1.03 },
     { "center": [0, 0.8, -1.42], "size": [0.34, 0.2, 0.3], "color": "#474f33", "loose": true },
     { "center": [-0.26, 1.09, -1], "size": [0.15, 0.08, 0.15], "color": "#17181a", "loose": true, "round": 8, "turn": [90, 0, 0], "repeat": 2, "step": [0.52, 0, 0] },
-    { "center": [-0.26, 1.09, -1.05], "size": [0.13, 0.02, 0.13], "color": "#f2ecc8", "roughness": 0.2, "loose": true, "round": 8, "turn": [90, 0, 0], "repeat": 2, "step": [0.52, 0, 0] },
+    { "center": [-0.26, 1.09, -1.05], "size": [0.13, 0.02, 0.13], "color": "#f2ecc8", "roughness": 0.2, "loose": true, "round": 8, "turn": [90, 0, 0], "repeat": 2, "step": [0.52, 0, 0], "lamp": "head" },
     // Lower rails, from the nose to the engine.
     { "center": [0.395, 0.54, -1.25], "size": [0.05, 1.048, 0.05], "round": 6, "turn": [92.2, 17.2, 0], "color": "#2c2d29", "mirror": true },
     { "center": [0.565, 0.52, 0], "size": [0.05, 1.5, 0.05], "round": 6, "turn": [90, 1.1, 0], "color": "#2c2d29", "mirror": true },
@@ -93,7 +93,7 @@
     { "center": [0.52, 0.74, -1.22], "size": [0.08, 0.625, 0.08], "round": 6, "turn": [140.2, 126.9, 0], "color": "#a3852a", "mirror": true },
     { "center": [0.59, 0.785, 1.1], "size": [0.09, 0.594, 0.09], "round": 6, "turn": [153.1, 42, 0], "color": "#a3852a", "mirror": true },
     // Lamps, whip antenna.
-    { "center": [0.38, 0.98, 1.92], "size": [0.12, 0.09, 0.05], "color": "#8e1410", "roughness": 0.3, "mirror": true, "loose": true },
+    { "center": [0.38, 0.98, 1.92], "size": [0.12, 0.09, 0.05], "color": "#8e1410", "roughness": 0.3, "mirror": true, "loose": true, "lamp": "tail" },
     { "center": [0.46, 2.435, 1.185], "size": [0.014, 0.939, 0.014], "round": 6, "turn": [8, 0, 0], "color": "#17181a", "loose": true }
   ],
   "seats": [

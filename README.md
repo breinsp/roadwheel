@@ -38,7 +38,7 @@ through the hills that others drive on.
 | | |
 |---|---|
 | **On foot** | WASD, Shift to run, **E** to get in, **N** for new vehicles, **L** to read `demo/vehicles` again |
-| **Driving** | WASD, Space for the handbrake, **V** changes the view, **R** puts you back on your wheels |
+| **Driving** | WASD, Space for the handbrake, **V** changes the view, **B** switches the lights, **R** puts you back on your wheels |
 | **Flying** | W and S pitch, A and D roll, Q and E turn. Space and Ctrl take a helicopter up and down, and **H** switches its auto-hover: on, it comes level and stops by itself; off, it stays as it leans. **P** takes you to the runway and back: there Space and Ctrl are the throttle, S pulls to take off, and with Alt held it flies to where you look. The wheels go in and out by themselves until **G** does it by hand |
 | **Seats** | **F** for the next one, **1** to **9** for a certain one, **E** to get out |
 | **Gun** | Aim with the mouse, fire with the left button |
@@ -63,6 +63,7 @@ A gamepad works too, except for choosing a seat by number.
   turbo or gas turbine, tires and track links. No recordings.
 - **Damage**: soot, dents, parts that fall off, thrown tracks, bare rims, a dead engine, and burnt wrecks without their turret.
   All of it is eight bytes to send.
+- **Lights** that glow, are seen from afar and light the road; a lamp that was knocked off stays dark.
 - **Seats** for driver, gunner, commander and passengers. Change them while driving; nobody gets out
   into a wall.
 - **Turrets** that turn at their own rate, with recoil that rocks the vehicle, a machine gun beside the cannon, and more guns on top of them.
