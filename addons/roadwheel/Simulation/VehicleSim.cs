@@ -62,7 +62,7 @@ public struct WheelReport {
 public struct DriveState {
   /// <summary>rad/s.</summary>
   public float EngineSpeed;
-  /// <summary>-1 reverse, 0 neutral, 1 and up forward.</summary>
+  /// <summary>-1 reverse, 0 neutral, 1 and up forward. With wings: 1 while the wheels are out, 0 when they are not.</summary>
   public int Gear;
   /// <summary>Seconds until the clutch closes again.</summary>
   public float ShiftLeft;
@@ -74,6 +74,10 @@ public struct DriveState {
   public float RotorSpeed;
   /// <summary>How hard the rotor pushes, N.</summary>
   public float Lift;
+  /// <summary>With wings: where the lever of the engine is, 0 to 1.</summary>
+  public float Throttle;
+  /// <summary>With wings: how much steeper the flaps make them, radians.</summary>
+  public float Flaps;
 }
 
 /// <summary>
@@ -286,13 +290,25 @@ public sealed partial class VehicleSim {
     var ahead = -body.Rotation.Z;
     var speed = body.Velocity.Dot(ahead);
 
-    // On the ground a helicopter only rolls: it has brakes, and steers in the air.
-    var pedals = Spec.Rotor is null ? input : new VehicleInput(0f, input.Steer, input.Brake, input.Handbrake);
+    if (!WheelsOut) {
+      for (var i = 0; i < Contacts.Length; i++) { Contacts[i].Touching = false; }
+    }
+    // On the ground what flies only rolls: it has brakes, and with wings a wheel to steer by.
+    var pedals = Spec.Rotor is not null ? new VehicleInput(0f, input.Steer, input.Brake, input.Handbrake)
+      : Spec.Wings is not null ? new VehicleInput(0f, Math.Clamp(input.Steer + (Stands() ? input.Side : 0f), -1f, 1f), input.Brake, input.Handbrake)
+      : input;
     PrepareControls(pedals, speed, dt, out var throttle, out var brake);
-    var (lift, hold, wanted) = (Vector3.Zero, 0f, Vector3.Zero);
+    var (lift, firm, wanted) = (Vector3.Zero, Vector3.Zero, Vector3.Zero);
     if (Spec.Rotor is { } rotor) {
       throttle = Powered ? Math.Clamp(((Spec.Engine.RedlineRpm * 0.95f) - EngineRpm) / (Spec.Engine.RedlineRpm * 0.1f), 0f, 1f) : 0f;
-      lift = Fly(rotor, input, body, dt, out hold, out wanted);
+      lift = Fly(rotor, input, body, dt, out var hold, out wanted);
+      firm = Vector3.One * hold;
+    }
+    else if (Spec.Wings is { } wings) {
+      lift = Soar(wings, input, body, dt, out firm, out wanted);
+      // The engine pushes against whatever would hold it, and back on the lever is the brake.
+      if (Drive.Throttle > 0.02f) { brake = Math.Clamp(input.Brake, 0f, 1f); }
+      else if (input.Drive < 0f) { brake = MathF.Max(brake, -input.Drive); }
     }
     var work = Load;
     // Sliding sideways is speed too, or a vehicle that slides would be asked to turn even faster.
@@ -320,7 +336,7 @@ public sealed partial class VehicleSim {
 
     for (var step = 0; step < Substeps; step++) {
       var force = lift - (0.5f * AirDensity * Spec.DragArea * body.Velocity.Length() * body.Velocity);
-      var torque = hold > 0f ? Stabilize(body, wanted, hold) : Vector3.Zero;
+      var torque = firm != Vector3.Zero ? Stabilize(body, wanted, firm) : Vector3.Zero;
       Array.Clear(_torque);
       Array.Clear(_tireTorque);
       Array.Clear(_stiffness);
@@ -329,7 +345,7 @@ public sealed partial class VehicleSim {
       Array.Clear(_best);
       Array.Clear(_touching);
 
-      TurnEngine(throttle, h);
+      if (Spec.Wings is null) { TurnEngine(throttle, h); }
       SteerTracks(speed, course.Length(), -body.Spin.Dot(up));
 
       for (var i = 0; i < Wheels.Length; i++) {
@@ -357,7 +373,7 @@ public sealed partial class VehicleSim {
       body.Spin += body.Rotation * (local * inverseInertia) * h;
     }
 
-    if (Spec.Rotor is not null) { Load = work; }
+    if (Spec.Flies) { Load = work; }
     StoreSpinners();
     for (var i = 0; i < Wheels.Length; i++) {
       ref var wheel = ref Wheels[i];
@@ -375,6 +391,7 @@ public sealed partial class VehicleSim {
     (pose.Steer, pose.EngineSpeed, pose.Gear, pose.Load) = (Drive.Steer, Drive.EngineSpeed, Drive.Gear, Load);
     TrackSpeeds.CopyTo(pose.Speeds, 0);
     if (Spec.Rotor is not null) { pose.Speeds[^1] = Drive.RotorSpeed; }
+    else if (Spec.Wings is not null) { pose.Speeds[^1] = Drive.Throttle; }
     for (var i = 0; i < Wheels.Length; i++) {
       pose.Hubs[i] = Wheels[i].Hub;
       if (Spec.Wheels[i].Track < 0) { pose.Speeds[_spinnerOf[i]] = Wheels[i].Speed; }
@@ -385,6 +402,7 @@ public sealed partial class VehicleSim {
   internal void Show(VehiclePose pose) {
     (Drive.Steer, Drive.EngineSpeed, Drive.Gear, Load) = (pose.Steer, pose.EngineSpeed, pose.Gear, pose.Load);
     if (Spec.Rotor is { } rotor) { (Drive.RotorSpeed, Drive.Lift) = (pose.Speeds[^1], pose.Load * rotor.Lift); }
+    else if (Spec.Wings is not null) { Drive.Throttle = Math.Clamp(pose.Speeds[^1], 0f, 1f); }
     var speed = pose.Velocity.Dot(pose.Rotation * Vector3.Forward);
     AimWheels(speed, MathF.Abs(speed), 0f, 0f, 0f);
     for (var t = 0; t < TrackSpeeds.Length; t++) { TrackSpeeds[t] = pose.Speeds[t]; }

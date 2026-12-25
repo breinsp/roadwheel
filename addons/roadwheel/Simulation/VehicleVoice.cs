@@ -92,6 +92,8 @@ public sealed class VehicleVoice {
   private readonly float _blades, _tailBlades;
   private Ring _thump, _slap;
   private float _rotor, _sink, _blade, _tail, _beats = 1f, _wash, _washSlow;
+  private readonly bool _jet, _burner;
+  private float _deep, _deepSlow, _crackle;
   private float _whine, _whine2, _starter, _squeal, _links;
 
   /// <summary>Speed of the crankshaft as it sounds: it takes a moment to start and to stop.</summary>
@@ -125,6 +127,7 @@ public sealed class VehicleVoice {
       (_blades, _tailBlades) = (rotor.Speed * rotor.Blades / MathF.Tau, rotor.TailRadius > 0f ? rotor.Speed * 5f * rotor.TailBlades / MathF.Tau : 0f);
       (_thump, _slap) = (Ring.At(62f * MathF.Sqrt(8f / rotor.Radius), 0.02f), Ring.At(210f * MathF.Sqrt(8f / rotor.Radius), 0.007f));
     }
+    (_jet, _burner) = (spec.Wings is not null, spec.Wings?.Burner ?? false);
     (_metal, _plate) = (Ring.At(640f, 0.012f), Ring.At(2150f, 0.006f));
   }
 
@@ -178,6 +181,7 @@ public sealed class VehicleVoice {
         // The turbines are far above, and the blades louder than they are.
         sound = (sound * 0.55f) + Rotor(noise);
       }
+      else if (_jet) { sound = (sound * 0.7f) + Jet(noise) + Tires(noise, grit); }
       else { sound += _link > 0f ? Tracks(noise) : Tires(noise, grit); }
       to[i] = MathF.Tanh(sound * (1f + (0.5f * _growl)));
     }
@@ -248,6 +252,22 @@ public sealed class VehicleVoice {
     var whine = (0.02f * Sine(_whine)) + (0.045f * Sine(_whine2)) + (0.02f * Sine(_whine2 * 2f));
     var burns = (_roar - _roarSlow) * (0.6f + (1.1f * _load)) * (1f + (9f * _wander));
     return ((whine + burns) * (0.3f + (0.7f * _spool))) + ((_hiss - _roar) * _spool * 0.045f);
+  }
+
+  /// <summary>
+  /// The gas of a jet tears the air behind it: a deep roar, which crackles at full power as if cloth were torn.
+  /// </summary>
+  [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+  private float Jet(float noise) {
+    if (_spool < 0.01f) { return 0f; }
+    _deep += (noise - _deep) * (0.018f + (0.05f * _load));
+    _deepSlow += (_deep - _deepSlow) * 0.006f;
+    var roar = _deep - _deepSlow;
+    // Waves so strong that they stand up steeply, now and then.
+    _crackle += ((MathF.Max(0f, roar - 0.12f) * noise) - _crackle) * 0.5f;
+    var strong = _load * MathF.Sqrt(_load);
+    var burns = _burner ? Math.Clamp((_load - 0.86f) * 10f, 0f, 1f) : 0f;
+    return (roar * (0.35f + (2.6f * strong) + (1.2f * burns))) + (_crackle * strong * (2.2f + (2.8f * burns)));
   }
 
   /// <summary>

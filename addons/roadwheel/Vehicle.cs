@@ -147,7 +147,7 @@ public partial class Vehicle : RigidBody3D {
     for (var i = 0; i < count; i++) {
       _rays[i] = MakeRays(spec.Wheels[i]);
     }
-    if (spec.Rotor is not null) {
+    if (spec.Flies) {
       _altimeter = new RayCast3D { Enabled = false, Position = Vector3.Up, TargetPosition = Vector3.Down * 60f, CollisionMask = CollisionMask };
       AddChild(_altimeter);
     }
@@ -224,6 +224,12 @@ public partial class Vehicle : RigidBody3D {
     _model?.Refresh((float)delta);
   }
 
+  /// <summary>The controls that bring the nose of something with wings to a direction. See <see cref="VehicleSim.Toward"/>.</summary>
+  public VehicleInput Toward(Vector3 way, float drive = 0f) {
+    var body = new BodyState { Center = GlobalTransform * Spec.CenterOfMass, Rotation = GlobalBasis.Orthonormalized(), Velocity = LinearVelocity, Spin = AngularVelocity };
+    return Sim.Toward(body, way, drive);
+  }
+
   private void Simulate(float dt) {
     var spec = Spec.Turrets;
     for (var i = 0; i < Turrets.Length; i++) {
@@ -271,8 +277,8 @@ public partial class Vehicle : RigidBody3D {
     _model?.Refresh(dt);
   }
 
-  /// <summary>Whether a rotor turns, or is about to.</summary>
-  private bool Turning => Spec.Rotor is not null && (EngineRuns || Sim.Drive.RotorSpeed > 0f);
+  /// <summary>Whether the engine of something that flies turns, or is about to.</summary>
+  private bool Turning => Spec.Flies && (EngineRuns || Sim.Drive.RotorSpeed > 0f);
 
   private void Rest(float dt) {
     var still = Input.IsIdle && !Turning && LinearVelocity.LengthSquared() < 0.0025f && AngularVelocity.LengthSquared() < 0.0025f;

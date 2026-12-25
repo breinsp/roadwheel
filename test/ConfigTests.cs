@@ -106,7 +106,7 @@ public static class ConfigTests {
   }
 
   private static void RoundTrip() {
-    foreach (var blueprint in Garage.All.Append(Garage.Helicopter)) {
+    foreach (var blueprint in Garage.All.Append(Garage.Helicopter).Append(Garage.Plane)) {
       // Colors are kept in 8 bits.
       var back = VehicleConfig.Parse(VehicleConfig.Write(blueprint));
       Check(back with { Paint = blueprint.Paint } == blueprint, $"{blueprint} became {back}");

@@ -110,14 +110,19 @@ public partial class Demo : Node3D {
       old.QueueFree();
     }
     _configured.RemoveAll(v => v != _rider?.Vehicle);
+    var winged = 0;
+    var (row, rotors) = (0, 0);
     var files = DirAccess.GetFilesAt("res://demo/vehicles").Where(f => f.EndsWith(".json")).Order().ToArray();
     _message = "";
     for (var i = 0; i < files.Length; i++) {
-      var place = new Vector3(-22f + (i * 6.5f), 0.5f, -26f);
-      // Somebody sits in the old one.
-      if (_configured.Exists(v => v == _rider?.Vehicle && v.GlobalPosition.DistanceTo(place) < 5f)) { continue; }
       try {
-        _configured.Add(Park(VehicleConfig.Load($"res://demo/vehicles/{files[i]}"), place, 0f));
+        var blueprint = VehicleConfig.Load($"res://demo/vehicles/{files[i]}");
+        var place = blueprint.Style == BodyStyle.Plane
+          ? Landscape.Strip + new Vector3(0f, 0.3f, winged++ * -40f)
+          : blueprint.Style == BodyStyle.Helicopter ? new Vector3(14f + (rotors++ * 22f), 0.5f, -48f) : new Vector3(-22f + (row++ * 6.5f), 0.5f, -26f);
+        // Somebody sits in the old one.
+        if (_configured.Exists(v => v == _rider?.Vehicle && v.GlobalPosition.DistanceTo(place) < 5f)) { continue; }
+        _configured.Add(Park(blueprint, place, 0f));
       }
       catch (FormatException e) {
         _message += e.Message + "\n";
@@ -191,18 +196,21 @@ public partial class Demo : Node3D {
     _cross.Visible = _rider.Vehicle is { } armed && armed.Spec.Seats[_rider.Seat].Aims;
     if (_rider.Vehicle is not { } vehicle) {
       _status.Text = _rider.Nearest() is { } near ? $"E: get into the {near.Spec.Name}" : "";
-      _help.Text = "WASD walk, Shift run, Space jump, N new vehicles in the back row, L reload demo/vehicles, Esc mouse\n" + _message;
+      _help.Text = "WASD walk, Shift run, Space jump, N new vehicles in the back row, L reload demo/vehicles, P to the runway and back, Esc mouse\n" + _message;
       return;
     }
     var sim = vehicle.Sim;
     var gear = sim.Drive.Gear switch { < 0 => "R", 0 => "N", var g => g.ToString() };
-    var how = vehicle.Spec.Rotor is null ? $"gear {gear}   {sim.EngineRpm:0} rpm" : $"{MathF.Max(0f, sim.Height):0} m up   {vehicle.Velocity.Y:+0;-0;0} m/s   rotor {sim.RotorShare * 100f:0} %";
+    var how = vehicle.Spec.Wings is not null ? $"{vehicle.GlobalPosition.Y:0} m   {vehicle.Velocity.Y:+0;-0;0} m/s   lever {sim.Drive.Throttle * 100f:0} %" + (sim.WheelsOut ? "   wheels out" : "")
+      : vehicle.Spec.Rotor is null ? $"gear {gear}   {sim.EngineRpm:0} rpm" : $"{MathF.Max(0f, sim.Height):0} m up   {vehicle.Velocity.Y:+0;-0;0} m/s   rotor {sim.RotorShare * 100f:0} %";
     var text = new StringBuilder($"{vehicle.Spec.Name}\n{MathF.Abs(vehicle.Speed) * 3.6f:0} km/h   {how}\n");
     for (var i = 0; i < Math.Min(9, vehicle.Spec.Seats.Count); i++) {
       text.Append(i == _rider.Seat ? $"[{i + 1} {vehicle.Spec.Seats[i].Name}]  " : $"{i + 1} {vehicle.Spec.Seats[i].Name}  ");
     }
     _status.Text = text.ToString();
-    _help.Text = vehicle.Spec.Seats[_rider.Seat].Aims
+    _help.Text = vehicle.Spec.Wings is not null && _rider.Seat == 0
+      ? "W and S move the throttle, S at zero brakes, A and D steer on the ground and roll in the air, it flies to where you look\nTo take off: W, then Space at 220 km/h. V view, E get out"
+      : vehicle.Spec.Seats[_rider.Seat].Aims
       ? "Mouse aim, left button fire, F next seat, 1-9 seat, V view, E get out"
       : vehicle.Spec.Rotor is not null && _rider.Seat == 0 ? "W and S forward and back, A and D turn, Space up, Shift down, F next seat, 1-9 seat, V view, E get out"
       : "WASD drive, Space handbrake, F next seat, 1-9 seat, V view, R put back on its wheels, E get out";
@@ -212,6 +220,9 @@ public partial class Demo : Node3D {
     if (@event is not InputEventKey { Pressed: true, Echo: false } key) { return; }
     if (key.PhysicalKeycode == Key.N) { Generate(); }
     if (key.PhysicalKeycode == Key.L) { LoadConfigs(); }
+    if (key.PhysicalKeycode == Key.P && _rider.Vehicle is null) {
+      _rider.GlobalPosition = _rider.GlobalPosition.X > 300f ? new Vector3(-6f, 0.1f, 8f) : Landscape.Strip + new Vector3(-4f, 0.2f, -3f);
+    }
     if (key.PhysicalKeycode == Key.Escape) {
       Input.MouseMode = Input.MouseMode == Input.MouseModeEnum.Captured ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
     }
@@ -273,6 +284,14 @@ public partial class Demo : Node3D {
         // --fly=20 for how many meters up it goes first.
         if (Option("--fly=") is { Length: > 0 } fly) {
           model.Crew.TrySit(-52, 0);
+          if (model.Spec.Wings is not null) {
+            model.Place(new Transform3D(Basis.Identity, Landscape.Strip + (Vector3.Up * fly.ToFloat())));
+            model.LinearVelocity = Vector3.Forward * 130f;
+            model.Sim.Drive.Throttle = 1f;
+            model.Input = new VehicleInput(1f, 0f, Climb: 0.35f, Side: Option("--side=") is { Length: > 0 } lean ? lean.ToFloat() : 0f);
+            look = () => Follow(model, new Vector3(from[0], from[1], from[2]));
+            break;
+          }
           model.Input = new VehicleInput(0f, 0f, Climb: 1f);
           while (model.GlobalPosition.Y < fly.ToFloat()) { await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }
           model.Input = new VehicleInput(Option("--ahead=") is { Length: > 0 } ahead ? ahead.ToFloat() : 1f, 0f, Side: Option("--side=") is { Length: > 0 } side ? side.ToFloat() : 0f);

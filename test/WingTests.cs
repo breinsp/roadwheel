@@ -1,0 +1,287 @@
+namespace Roadwheel.Test;
+
+using System;
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+using static Tests;
+
+/// <summary>What has wings: in the simulation alone, and in the physics engine.</summary>
+public static class WingTests {
+  private static readonly VehicleInput _full = new(1f, 0f), _pull = new(1f, 0f, Climb: 0.6f), _none = new(0f, 0f), _brake = new(-1f, 0f);
+
+  private static Tests _tests = null!;
+
+  public static void Register(Tests tests) {
+    _tests = tests;
+    tests.Add("wings", "It stands on its wheels with the engine idling", Stands);
+    tests.Add("wings", "It rolls, takes off when pulled, and puts its wheels away", TakesOff);
+    tests.Add("wings", "It does not take off by itself", Rolls);
+    tests.Add("wings", "It reaches its top speed, and flies on level with no hands", Cruises);
+    tests.Add("wings", "It turns to where the pilot points, and stays there", Points);
+    tests.Add("wings", "Slow, it sinks instead of standing on its tail, and flies on once it is fast", Stalls);
+    tests.Add("wings", "It pulls no harder than it may", Loads);
+    tests.Add("wings", "It comes down, touches softly, and brakes to a stop", Lands);
+    tests.Add("wings", "Without its engine it glides", Glides);
+    tests.Add("wings", "Wild sticks break nothing", Wild);
+    tests.Add("wings", "A captured flight goes on the same", GoesOn);
+    tests.Add("wings", "200 of them from seeds all fly", Seeds);
+    tests.Add("wings", "Every file with wings takes off, reaches its top speed, and lands", Files);
+    tests.Add("wings", "In the physics engine it takes off from the ground", InWorld);
+    tests.Add("wings", "Its pilot sees it at once, and a lost input does not leave the lever elsewhere", Predicted);
+    tests.Add("wings", "Wings too small are an error that says so", Small);
+  }
+
+  private static Vehicle Spawn(Node parent) {
+    var vehicle = Vehicle.Create(VehicleConfig.Load("res://demo/vehicles/a-10.json").Build());
+    vehicle.Position = Vector3.Up * 0.05f;
+    parent.AddChild(vehicle);
+    return vehicle;
+  }
+
+  private static Node World() {
+    var world = new SubViewport { OwnWorld3D = true, Size = new Vector2I(2, 2) };
+    _tests.AddChild(world);
+    var ground = new StaticBody3D();
+    ground.AddChild(new CollisionShape3D { Shape = new WorldBoundaryShape3D() });
+    world.AddChild(ground);
+    return world;
+  }
+
+  private static async Task InWorld() {
+    var vehicle = Spawn(World());
+    await _tests.Ticks(180);
+    Check(vehicle.IsResting && vehicle.Sim.WheelsOut, "does not rest with nobody in it");
+    vehicle.Crew.TrySit(1, 0);
+    vehicle.Input = _full;
+    for (var i = 0; i < 40 * 60 && vehicle.GlobalPosition.Y < 80f; i++) {
+      if (vehicle.Speed > 62f) { vehicle.Input = vehicle.Toward(new Vector3(0f, 0.2f, -1f), 1f); }
+      await _tests.Ticks(1);
+    }
+    Check(vehicle.GlobalPosition.Y >= 80f && !vehicle.Sim.WheelsOut && MathF.Abs(vehicle.GlobalPosition.X) < 5f, $"{vehicle.GlobalPosition}, {vehicle.Speed} m/s");
+  }
+
+  private static async Task Predicted() {
+    var (server, client) = (Spawn(World()), Spawn(World()));
+    foreach (var vehicle in new[] { server, client }) {
+      vehicle.Crew.TrySit(1, 0);
+      vehicle.Place(new Transform3D(Basis.Identity, Vector3.Up * 800f));
+      vehicle.LinearVelocity = Vector3.Forward * 130f;
+      vehicle.Sim.Drive.Throttle = 0.5f;
+    }
+    var prediction = new Prediction(client);
+    var pose = new VehiclePose(server.Spec);
+    var sent = new System.Collections.Generic.Queue<VehicleInput>();
+    var answers = new System.Collections.Generic.Queue<(uint, byte[])>();
+    var worst = 0f;
+    for (var tick = 1u; tick < 20u * 60u; tick++) {
+      var time = tick / 60f;
+      var input = (time < 4f ? _none : time < 4.5f ? _full : time < 10f ? new VehicleInput(0f, 0f, Climb: 0.5f, Side: 0.3f) : _none).Rounded();
+      client.Input = input;
+      sent.Enqueue(input);
+      // For a fifth of a second the lever moves only here.
+      if (sent.Count > 6 && sent.Dequeue() is var late) { server.Input = time is > 4.2f and < 4.4f ? _none : late; }
+      await _tests.Ticks(1);
+      prediction.Record(tick);
+      if (tick <= 6) { continue; }
+      server.ReadPose(pose);
+      var bytes = new byte[pose.ByteSize];
+      pose.Write(bytes);
+      answers.Enqueue((tick - 6, bytes));
+      if (answers.Count <= 6) { continue; }
+      var (number, answer) = answers.Dequeue();
+      prediction.Correct(number, answer);
+      if (time > 7f) { worst = MathF.Max(worst, prediction.Error); }
+    }
+    var lever = client.Sim.Drive.Throttle - server.Sim.Drive.Throttle;
+    GD.Print($"      off by at most {worst:0.000} m, lever by {lever:0.000}");
+    Check(worst < 0.25f && MathF.Abs(lever) < 0.01f, $"off by {worst} m, lever by {lever}");
+  }
+
+  private static float Bank(Bench b) => Mathf.RadToDeg(MathF.Atan2(-b.Body.Rotation.X.Y, b.Body.Rotation.Y.Y));
+
+  private static Bench Flying(VehicleSpec spec, float height = 1000f, float speed = 140f) {
+    var bench = new Bench(spec);
+    bench.Body.Center += Vector3.Up * height;
+    bench.Body.Velocity = Vector3.Forward * speed;
+    bench.Sim.Drive.Throttle = 0.7f;
+    bench.Run(4f, b => b.Sim.Toward(b.Body, Vector3.Forward));
+    return bench;
+  }
+
+  private static void Stands() {
+    var bench = new Bench(Garage.Plane.Build());
+    bench.Run(10f, _none);
+    Check((bench.Body.Center - bench.Start).Length() < 0.05f, $"moved {bench.Body.Center - bench.Start}");
+  }
+
+  private static void TakesOff() {
+    var spec = Garage.Plane.Build();
+    var bench = new Bench(spec);
+    var slowest = spec.Wings!.StallSpeed(spec.Mass);
+    var side = 0f;
+    while (bench.Height < 15f && bench.Time < 40f) {
+      bench.Run(0.1f, b => b.Speed > slowest * 1.1f ? _pull : _full);
+      side = MathF.Max(side, MathF.Abs(bench.Body.Center.X));
+    }
+    GD.Print($"      stalls at {slowest * 3.6f:0} km/h; 15 m up after {bench.Start.DistanceTo(bench.Body.Center):0} m and {bench.Time:0.0} s, at {bench.Speed * 3.6f:0} km/h");
+    Check(bench.Height >= 15f && side < 1f, $"at {bench.Height} m after {bench.Time} s, {side} m to the side");
+    bench.Run(5f, b => b.Sim.Toward(b.Body, new Vector3(0f, 0.2f, -1f), 1f));
+    Check(!bench.Sim.WheelsOut && bench.Height > 40f, $"wheels out: {bench.Sim.WheelsOut}, {bench.Height} m");
+  }
+
+  private static void Rolls() {
+    var bench = new Bench(Garage.Plane.Build());
+    var highest = 0f;
+    bench.Run(14f, b => { highest = MathF.Max(highest, b.Height); return _full; });
+    Check(highest < 0.3f, $"{highest} m up at {bench.Speed} m/s");
+  }
+
+  private static void Cruises() {
+    var bench = Flying(Garage.Plane.Build());
+    bench.Run(90f, b => b.Sim.Toward(b.Body, Vector3.Forward, 1f));
+    Check(MathF.Abs(bench.Speed - Garage.Plane.TopSpeed) < Garage.Plane.TopSpeed * 0.08f, $"{bench.Speed} m/s, wanted {Garage.Plane.TopSpeed}");
+    var height = bench.Height;
+    bench.Run(1f, new VehicleInput(0f, 0f, Side: 0.5f));
+    Check(MathF.Abs(Bank(bench)) > 20f, $"leans {Bank(bench)}°");
+    bench.Run(30f, _none);
+    Check(MathF.Abs(Bank(bench)) < 1f && MathF.Abs(bench.Height - height) < 250f, $"leans {Bank(bench)}°, from {height} to {bench.Height} m");
+  }
+
+  private static void Points() {
+    foreach (var spec in new[] { Garage.Plane.Build(), VehicleConfig.Load("res://demo/vehicles/a-10.json").Build() }) {
+      foreach (var (yaw, pitch) in new[] { (90f, 0f), (-90f, 0f), (170f, 0f), (3f, 0f), (0f, 30f), (0f, -20f), (20f, -40f), (-120f, 40f) }) {
+        var bench = Flying(spec);
+        var way = new Basis(Vector3.Up, Mathf.DegToRad(-yaw)) * new Basis(Vector3.Right, Mathf.DegToRad(pitch)) * Vector3.Forward;
+        float Off() => Mathf.RadToDeg(bench.Ahead.AngleTo(way));
+        var (from, height) = (bench.Time, bench.Height);
+        while (Off() > 2f && bench.Time < from + 40f) { bench.Run(0.1f, b => b.Sim.Toward(b.Body, way)); }
+        var took = bench.Time - from;
+        bench.Run(4f, b => b.Sim.Toward(b.Body, way));
+        var worst = 0f;
+        bench.Run(5f, b => { worst = MathF.Max(worst, Off()); return b.Sim.Toward(b.Body, way); });
+        GD.Print($"      {yaw,4:0}° aside, {pitch,3:0}° up: there in {took:0.0} s, then {worst:0.00}° off, leaning {Bank(bench):0}°, {bench.Height - height:+0;-0} m, {bench.Speed:0} m/s");
+        Check(took < 25f && worst < 0.5f, $"{yaw}/{pitch}: took {took} s, {worst}° off");
+        Check(MathF.Abs(pitch) > 35f || MathF.Abs(Bank(bench)) < 3f, $"{yaw}/{pitch}: leans {Bank(bench)}°");
+      }
+    }
+  }
+
+  private static void Stalls() {
+    var bench = Flying(Garage.Plane.Build(), 2500f, 100f);
+    bench.Run(3f, _brake);
+    var most = 0f;
+    bench.Run(25f, b => { most = MathF.Max(most, MathF.Abs(VehicleSim.AngleOfAttack(b.Body))); return new VehicleInput(-1f, 0f, Climb: 1f); });
+    GD.Print($"      {bench.Speed:0} m/s and {bench.Body.Velocity.Y:0} m/s down after 25 s of pulling without power, {Mathf.RadToDeg(most):0}° at most to the air");
+    Check(bench.Body.Velocity.Y < -3f, $"does not sink: {bench.Body.Velocity}");
+    bench.Run(25f, b => b.Sim.Toward(b.Body, new Vector3(b.Body.Velocity.X, 0f, b.Body.Velocity.Z), 1f));
+    Check(bench.Body.Velocity.Y > -3f && bench.Speed > 70f && bench.Height > 100f, $"{bench.Body.Velocity}, {bench.Height} m");
+  }
+
+  private static void Loads() {
+    var spec = Garage.Plane.Build();
+    var bench = Flying(spec, speed: 210f);
+    var (before, most) = (bench.Body.Velocity, 0f);
+    bench.Run(3f, b => {
+      var pull = ((b.Body.Velocity - before) / Bench.Tick) + (Vector3.Up * 9.8f);
+      most = MathF.Max(most, pull.Dot(b.Body.Rotation.Y) / 9.8f);
+      before = b.Body.Velocity;
+      return new VehicleInput(1f, 0f, Climb: 1f);
+    });
+    Check(most > spec.Wings!.MaxLoad * 0.7f && most < spec.Wings.MaxLoad * 1.35f, $"{most} times its weight");
+  }
+
+  private static void Files() {
+    foreach (var file in DirAccess.GetFilesAt("res://demo/vehicles").Where(f => f.EndsWith(".json", StringComparison.Ordinal))) {
+      var blueprint = VehicleConfig.Load($"res://demo/vehicles/{file}");
+      if (blueprint.Style != BodyStyle.Plane) { continue; }
+      var spec = blueprint.Build();
+      var bench = new Bench(spec);
+      var slowest = spec.Wings!.StallSpeed(spec.Mass);
+      while (bench.Height < 15f && bench.Time < 60f) { bench.Run(0.1f, b => b.Speed > slowest * 1.1f ? _pull : _full); }
+      GD.Print($"      {file}: stalls at {slowest * 3.6f:0} km/h; 15 m up after {bench.Start.DistanceTo(bench.Body.Center):0} m and {bench.Time:0.0} s");
+      Check(bench.Height >= 15f && bench.Start.DistanceTo(bench.Body.Center) < 1100f, $"{file}: {bench.Height} m after {bench.Time} s");
+      bench.Run(100f, b => b.Sim.Toward(b.Body, Vector3.Forward, 1f));
+      Check(MathF.Abs(bench.Speed - blueprint.TopSpeed) < blueprint.TopSpeed * 0.1f, $"{file}: {bench.Speed} m/s");
+      Land(spec);
+    }
+  }
+
+  private static void Lands() => Land(Garage.Plane.Build());
+
+  private static void Land(VehicleSpec spec) {
+    var slowest = spec.Wings!.StallSpeed(spec.Mass);
+    var bench = Flying(spec, 150f, slowest * 1.5f);
+    var (touch, at, before) = (0f, Vector3.Zero, bench.Speed);
+    bench.Run(130f, b => {
+      var stands = b.Sim.Contacts.Any(c => c.Touching);
+      if (stands && at == Vector3.Zero) { (touch, at) = (b.Body.Velocity.Y, b.Body.Center); }
+      if (at != Vector3.Zero) { return _brake; }
+      var gains = (b.Speed - before) / Bench.Tick;
+      before = b.Speed;
+      // Down a slope of 4 degrees, and flat just above the ground.
+      var sink = -MathF.Min(b.Height * 0.09f, slowest * 0.08f) - 0.4f;
+      var angle = (sink / slowest) + ((sink - b.Body.Velocity.Y) * 0.02f) + VehicleSim.AngleOfAttack(b.Body);
+      return b.Sim.Toward(b.Body, new Vector3(0f, angle, -1f), b.Height < 2f ? (b.Sim.Drive.Throttle > 0f ? -1f : 0f) : Math.Clamp((((slowest * 1.25f) - b.Speed) * 0.15f) - (gains * 0.6f), -1f, 1f));
+    });
+    GD.Print($"      touches at {touch:0.0} m/s and stops after {bench.Body.Center.DistanceTo(at):0} m");
+    Check(touch is < 0f and > -2f, $"touched the ground at {touch} m/s");
+    Check(bench.Body.Velocity.Length() < 0.1f && MathF.Abs(bench.Height) < 0.05f && bench.Body.Rotation.Y.Y > 0.99f, $"{bench.Body.Velocity}, {bench.Height} m");
+  }
+
+  private static void Glides() {
+    var bench = Flying(Garage.Plane.Build());
+    bench.Sim.Powered = false;
+    var from = bench.Body.Center;
+    bench.Run(60f, b => b.Sim.Toward(b.Body, new Vector3(0f, -0.1f, -1f)));
+    var way = bench.Body.Center - from;
+    GD.Print($"      {-way.Z:0} m far and {-way.Y:0} m down in a minute, at {bench.Speed:0} m/s");
+    Check(bench.Sim.Load == 0f && -way.Z / -way.Y > 5f && bench.Speed > 50f, $"{way}, {bench.Speed} m/s");
+  }
+
+  private static void Wild() {
+    var random = new Random(4);
+    var bench = Flying(Garage.Plane.Build(), 20_000f);
+    for (var i = 0; i < 600; i++) {
+      float Any() => random.Next(-1, 2);
+      var stick = new VehicleInput(Any(), Any(), Climb: Any(), Side: Any());
+      bench.Run(0.1f + random.NextSingle(), stick);
+      Check(bench.Body.Velocity.IsFinite() && bench.Body.Velocity.Length() < 500f && bench.Body.Spin.Length() < 6f, $"{bench.Body.Velocity}, {bench.Body.Spin}");
+    }
+    bench.Run(30f, b => b.Sim.Toward(b.Body, Vector3.Forward, 1f));
+    Check(bench.Ahead.AngleTo(Vector3.Forward) < 0.02f, $"flies to {bench.Ahead}");
+  }
+
+  private static void GoesOn() {
+    var spec = Garage.Plane.Build();
+    var (one, other) = (Flying(spec), new Bench(spec));
+    one.Run(1f, _pull with { Side = 0.4f });
+    var kept = new VehicleSnapshot(new Transform3D(one.Body.Rotation, one.Body.Center), one.Body.Velocity, one.Body.Spin, _pull, one.Sim.Drive, one.Sim.Wheels, one.Sim.TrackSpeeds, [], [], new long[spec.Seats.Count]);
+    var read = VehicleSnapshot.FromBytes(kept.ToBytes());
+    Check(read.Drive.Equals(one.Sim.Drive), $"{read.Drive.Throttle}, {read.Drive.Flaps}");
+    (other.Body, other.Sim.Drive) = (one.Body, read.Drive);
+    read.Wheels.CopyTo(other.Sim.Wheels, 0);
+    one.Run(5f, _pull with { Side = -0.4f });
+    other.Run(5f, _pull with { Side = -0.4f });
+    Check(one.Body.Center == other.Body.Center, $"{one.Body.Center} and {other.Body.Center}");
+  }
+
+  private static void Seeds() {
+    for (var seed = 0UL; seed < 200; seed++) {
+      var spec = Garage.Random(seed, BodyStyle.Plane).Build();
+      var bench = new Bench(spec);
+      var slowest = spec.Wings!.StallSpeed(spec.Mass);
+      while (bench.Height < 60f && bench.Time < 60f) {
+        bench.Run(0.1f, b => b.Height > 5f ? b.Sim.Toward(b.Body, new Vector3(0f, 0.15f, -1f), 1f) : b.Speed > slowest * 1.1f ? _pull : _full);
+      }
+      bench.Run(15f, b => b.Sim.Toward(b.Body, new Vector3(1f, 0.1f, 0f), 1f));
+      Check(bench.Height > 50f && bench.Ahead.X > 0.98f, $"seed {seed}: {bench.Height} m, to {bench.Ahead}");
+    }
+  }
+
+  private static void Small() {
+    try { (Garage.Plane with { Wings = new WingPlacement { Area = 2f } }).Build(); }
+    catch (ArgumentException e) { Check(e.Message.Contains("m²", StringComparison.Ordinal), e.Message); return; }
+    Check(false, "it was built");
+  }
+}

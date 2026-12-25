@@ -97,6 +97,6 @@ public sealed partial class VehicleSim {
   }
 
   /// <summary>What turns it the way the stabilizer wants, N·m.</summary>
-  private Vector3 Stabilize(in BodyState body, Vector3 spin, float hold) =>
-    body.Rotation * (body.Rotation.Transposed() * (spin - body.Spin) * Spec.Inertia) * (5f * hold);
+  private Vector3 Stabilize(in BodyState body, Vector3 spin, Vector3 firm) =>
+    body.Rotation * (body.Rotation.Transposed() * (spin - body.Spin) * Spec.Inertia * firm * 5f);
 }

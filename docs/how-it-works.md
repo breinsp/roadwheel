@@ -74,6 +74,13 @@ not slide sideways. The last meters down are slower by themselves, for which it 
 Without an engine the air from below turns the rotor, enough to come down at about 8 m/s. Without anybody in
 the pilot's seat the engine is off, so a helicopter that is left in the air comes down that way too.
 
+Wings lift with the square of the speed and with how steeply the air meets them, up to an angle at which they
+stall. Lift costs drag, so a tight bend costs speed. `Drive` moves a throttle lever that stays where it is put; at
+zero, more of the same brakes. `Climb` pulls, no harder than the wings and the pilot bear, `Side` rolls, and with
+hands off the wings come level. The flaps set themselves, so that level flight needs no pulling, and the wheels go
+in and out by themselves. `VehicleSim.Toward` works out the controls that bring the nose to a direction, which is
+how a mouse or a computer flies one.
+
 `VehiclePart.TailRotor` and `VehiclePart.Rotor` can break. Without the small one it turns against its main rotor,
 fast on the spot and little at speed. A broken main rotor carries a bit less than the weight.
 
@@ -153,6 +160,8 @@ and how much one turn of the camshaft resembles the next.
 
 A rotor thumps as each blade passes, with a rush of air behind it, and slaps when it comes down through its own wake or
 flies a tight bend. The small one hums. Helicopters can be heard at 1.8 km.
+
+A jet roars deep, more than in proportion to its power, and crackles at full power. It can be heard at 3 km.
 
 `vehicle.Sound` plays it. It is an `AudioStreamPlayer3D`, so bus, volume and distance are set there. `Muffled` is for a listener in a
 closed cab. The nearest 12 vehicles can be heard (`VehicleSound.Most`), and their sound is made on other threads.

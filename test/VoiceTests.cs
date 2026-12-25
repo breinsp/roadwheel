@@ -24,7 +24,7 @@ public static class VoiceTests {
     tests.Add("voice", "A rotor beats as often as its blades pass, and slaps coming down", Beats);
     tests.Add("voice", "Tracks and tires can be heard rolling", Rolls);
     tests.Add("voice", "Twenty voices cost little", Cost);
-    foreach (var blueprint in Garage.All.Append(Garage.Helicopter).Append(Garage.Tank with { Name = "Turbine", Engine = EngineKind.Turbine })) {
+    foreach (var blueprint in Garage.All.Append(Garage.Helicopter).Append(Garage.Plane).Append(Garage.Tank with { Name = "Turbine", Engine = EngineKind.Turbine })) {
       tests.Add("listen", $"{blueprint.Name} drives off, changes gear, coasts and stops", () => Record(tests, blueprint));
     }
   }
