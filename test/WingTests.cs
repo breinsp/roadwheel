@@ -142,6 +142,12 @@ public static class WingTests {
     bench.Run(90f, b => b.Sim.Toward(b.Body, Vector3.Forward, 1f));
     Check(MathF.Abs(bench.Speed - Garage.Plane.TopSpeed) < Garage.Plane.TopSpeed * 0.08f, $"{bench.Speed} m/s, wanted {Garage.Plane.TopSpeed}");
     var height = bench.Height;
+    var held = Flying(Garage.Plane.Build());
+    held.Run(0.5f, new VehicleInput(0f, 0f, Side: 0.5f, Free: true));
+    held.Run(0.5f, new VehicleInput(0f, 0f, Free: true));
+    var bank = Bank(held);
+    held.Run(4f, new VehicleInput(0f, 0f, Free: true));
+    Check(bank > 20f && MathF.Abs(Bank(held) - bank) < 6f, $"held at {bank}°, then {Bank(held)}°");
     bench.Run(1f, new VehicleInput(0f, 0f, Side: 0.5f));
     Check(MathF.Abs(Bank(bench)) > 20f, $"leans {Bank(bench)}°");
     bench.Run(30f, _none);

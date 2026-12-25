@@ -146,6 +146,9 @@ public sealed record RotorSpec {
   public float SinkRate { get; init; } = 8f;
   /// <summary>Turning on the spot, rad/s.</summary>
   public float TurnRate { get; init; } = 0.9f;
+  /// <summary>How fast it leans forward and to the side while the pilot holds it himself, rad/s.</summary>
+  public float PitchRate { get; init; } = Mathf.DegToRad(32f);
+  public float RollRate { get; init; } = Mathf.DegToRad(48f);
   public Vector3 TailHub { get; init; }
   /// <summary>0 is none.</summary>
   public float TailRadius { get; init; }

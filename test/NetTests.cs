@@ -78,6 +78,7 @@ public static class NetTests {
     var back = input.Rounded();
     Check(MathF.Abs(back.Drive - 0.5f) < 0.005f && back.Steer == -1f && MathF.Abs(back.Brake - 0.25f) < 0.003f && back.Handbrake, $"{back}");
     Check(back.Rounded() == back && VehicleInput.Parked.Rounded() == VehicleInput.Parked, "changes each time");
+    Check(new VehicleInput(0f, 0f, Free: true).Rounded() == new VehicleInput(0f, 0f, Free: true), "forgets who holds it");
     Check(new VehicleInput(float.NaN, float.PositiveInfinity, float.NaN).Rounded() == default, "lets nonsense through");
     Check(VehicleInput.Read([0x80, 0x7f, 0xff, 0xff, 0x80, 0x7f]) is { Drive: -1f, Steer: 1f, Brake: 1f, Climb: -1f, Side: 1f }, "leaves its limits");
 

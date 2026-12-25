@@ -64,7 +64,7 @@ public sealed partial class VehicleSim {
       var drag = (LiftDrag * lift * lift) + (over * MathF.Sin(angle) * MathF.Sin(angle)) + (WheelsOut ? 0.012f : 0f) + brake;
       var slip = Math.Clamp(MathF.Asin(Math.Clamp(way.Dot(right), -1f, 1f)), -0.5f, 0.5f);
       force += pressure * ((across * lift) - (way * drag) - (right * (0.9f * slip)));
-      spin = Turn(wings, climb, side, angle, slip, speed, stands, body);
+      spin = Turn(wings, climb, side, input.Free, angle, slip, speed, stands, body);
     }
     else { spin = Vector3.Zero; }
 
@@ -73,12 +73,12 @@ public sealed partial class VehicleSim {
     return force;
   }
 
-  private Vector3 Turn(WingSpec wings, float climb, float side, float angle, float slip, float speed, bool stands, in BodyState body) {
+  private Vector3 Turn(WingSpec wings, float climb, float side, bool free, float angle, float slip, float speed, bool stands, in BodyState body) {
     var pitch = climb * MathF.Min(wings.PitchRate, (climb > 0f ? wings.MaxLoad : wings.MaxLoad * 0.5f) * Gravity / speed);
     pitch = Math.Clamp(pitch, ((wings.Stall * -0.6f) - angle) * 3f, ((wings.Stall * 0.92f) - angle) * 3f);
     if (stands) { pitch = MathF.Min(pitch, (LiftOff - MathF.Asin(Math.Clamp(-body.Rotation.Z.Y, -1f, 1f))) * 2f); }
-    // Hands off, its wings come level.
-    var roll = side == 0f && climb == 0f && body.Rotation.Y.Y > 0f
+    // Hands off, its wings come level, if the pilot wants that.
+    var roll = !free && side == 0f && climb == 0f && body.Rotation.Y.Y > 0f
       ? Math.Clamp(body.Rotation.X.Y * 1.5f, wings.RollRate * -0.5f, wings.RollRate * 0.5f)
       : side * wings.RollRate;
     // The tail turns it into the wind, and what it weighs draws it to the side it leans to.

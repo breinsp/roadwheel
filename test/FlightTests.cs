@@ -21,6 +21,11 @@ public static class FlightTests {
     tests.Add("flight", "Fast, it leans into a bend and does not slide sideways", Bends);
     tests.Add("flight", "It lands softly with the stick held down", Lands);
     tests.Add("flight", "Wild sticks do not turn it over", Wild);
+    tests.Add("flight", "Held by its pilot it stays as it leans, and flies there", Holds);
+    tests.Add("flight", "Held by its pilot it hovers, climbs and lands softly", HoldsHeight);
+    tests.Add("flight", "Held by its pilot it goes where its nose points", FollowsNose);
+    tests.Add("flight", "Held by its pilot it flies a bend by leaning", HeldBends);
+    tests.Add("flight", "Wild hands do not turn it over, and the stabilizer catches it", HeldWild);
     tests.Add("flight", "Without its engine it sinks, and can still be landed", EngineOut);
     tests.Add("flight", "A burnt one falls", Falls);
     tests.Add("flight", "Without its tail rotor it whirls on the spot, and can still fly fast", NoTail);
@@ -149,6 +154,101 @@ public static class FlightTests {
     Check(least > 0.62f, $"leaned {Mathf.RadToDeg(MathF.Acos(least)):0}°");
     bench.Run(40f, _hover);
     Check(bench.Body.Velocity.Length() < 0.2f && Lean(bench) < 1f, $"does not calm down: {bench.Body.Velocity}");
+  }
+
+  private static readonly VehicleInput _held = new(0f, 0f, Free: true);
+
+  private static float NoseDown(Bench b) => Mathf.RadToDeg(MathF.Asin(Math.Clamp(b.Body.Rotation.Z.Y, -1f, 1f)));
+  private static float LeanRight(Bench b) => Mathf.RadToDeg(MathF.Asin(Math.Clamp(-b.Body.Rotation.X.Y, -1f, 1f)));
+
+  private static void Holds() {
+    var bench = Flying(Garage.Helicopter.Build(), 200f);
+    bench.Run(0.5f, _held with { Drive = 1f });
+    bench.Run(0.5f, _held);
+    var nose = NoseDown(bench);
+    Check(nose is > 11f and < 22f, $"{nose}° after half a second");
+    bench.Run(10f, _held);
+    Check(MathF.Abs(NoseDown(bench) - nose) < 0.5f && MathF.Abs(LeanRight(bench)) < 0.5f, $"from {nose}° to {NoseDown(bench)}°, {LeanRight(bench)}° aside");
+    Check(bench.Speed > 18f, $"{bench.Speed} m/s");
+    var side = Flying(Garage.Helicopter.Build(), 200f);
+    side.Run(0.3f, _held with { Side = 1f });
+    side.Run(0.5f, _held);
+    var lean = LeanRight(side);
+    side.Run(2f, _held);
+    Check(lean > 8f && MathF.Abs(LeanRight(side) - lean) < 1f && side.Body.Velocity.Dot(side.Body.Rotation.X) > 3f, $"from {lean}° to {LeanRight(side)}°, {side.Body.Velocity}");
+    var turn = Flying(Garage.Helicopter.Build());
+    turn.Run(1f, _held with { Steer = 1f });
+    turn.Run(0.7f, _held);
+    var ahead = turn.Ahead;
+    turn.Run(5f, _held);
+    Check(turn.Ahead.X > 0.5f && turn.Ahead.AngleTo(ahead) < 0.02f && Lean(turn) < 1f, $"to {ahead}, then {turn.Ahead}");
+  }
+
+  private static void HoldsHeight() {
+    var spec = Garage.Helicopter.Build();
+    var bench = new Bench(spec);
+    bench.Run(9f, _held with { Climb = -1f });
+    Check((bench.Body.Center - bench.Start).Length() < 0.05f, $"moved {bench.Body.Center - bench.Start}");
+    bench.Run(7f, _held with { Climb = 1f });
+    Check(MathF.Abs(bench.Body.Velocity.Y - spec.Rotor!.ClimbRate) < 0.7f, $"climbs at {bench.Body.Velocity.Y}");
+    bench.Run(6f, _held);
+    var height = bench.Height;
+    bench.Run(20f, _held);
+    Check(MathF.Abs(bench.Height - height) < 0.5f && Lean(bench) < 0.5f, $"from {height} to {bench.Height} m, leans {Lean(bench)}°");
+    var touch = 0f;
+    bench.Run(25f, b => {
+      if (touch == 0f && b.Sim.Contacts.Any(c => c.Touching)) { touch = b.Body.Velocity.Y; }
+      return _held with { Climb = -1f };
+    });
+    Check(touch is < 0f and > -2f && MathF.Abs(bench.Height) < 0.05f && bench.Body.Velocity.Length() < 0.05f, $"touched at {touch}, now at {bench.Height}");
+  }
+
+  private static void FollowsNose() {
+    foreach (var (what, stick) in new[] { ("as it is", 0f), ("nose up", -1f), ("nose down", 1f) }) {
+      var bench = Flying(Garage.Helicopter.Build(), 400f);
+      bench.Run(40f, _ahead);
+      var (nose, height, speed) = (NoseDown(bench), bench.Height, bench.Speed);
+      bench.Run(0.4f, _held with { Drive = stick });
+      bench.Run(6f, _held);
+      GD.Print($"      {what}: from {nose:0}° to {NoseDown(bench):0}° down, {bench.Height - height:+0;-0} m in 6 s, from {speed * 3.6f:0} to {bench.Speed * 3.6f:0} km/h");
+      Check(stick == 0f ? MathF.Abs(bench.Height - height) < 15f : -stick * (bench.Height - height) > 35f, $"{what}: {bench.Height - height} m");
+      Check(stick == 0f || stick * (bench.Speed - speed) > 1f, $"{what}: from {speed} to {bench.Speed} m/s");
+    }
+  }
+
+  private static void HeldBends() {
+    var bench = Flying(Garage.Helicopter.Build(), 400f);
+    bench.Run(25f, _ahead);
+    bench.Run(0.8f, _held with { Side = 1f });
+    bench.Run(0.8f, _held);
+    var (turned, slide, lean, height) = (0f, 0f, LeanRight(bench), bench.Height);
+    bench.Run(8f, b => {
+      turned -= b.Body.Spin.Y * Bench.Tick;
+      if (turned > 0.4f) { slide = MathF.Max(slide, MathF.Abs(b.Body.Velocity.Dot(b.Body.Rotation.X)) / b.Body.Velocity.Length()); }
+      return _held;
+    });
+    GD.Print($"      {Mathf.RadToDeg(turned):0}° in 8 s at {bench.Speed * 3.6f:0} km/h, leaning {lean:0}° and then {LeanRight(bench):0}°, sideways {slide:0.00}, {bench.Height - height:+0;-0} m");
+    Check(turned > 0.6f && slide < 0.25f && MathF.Abs(LeanRight(bench) - lean) < 6f, $"turned {turned}, slides {slide}, from {lean}° to {LeanRight(bench)}°");
+  }
+
+  private static void HeldWild() {
+    var random = new Random(4);
+    var (least, longest) = (1f, 0f);
+    for (var i = 0; i < 60; i++) {
+      var bench = Flying(Garage.Helicopter.Build(), 60f);
+      bench.Body.Center += Vector3.Up * 2000f;
+      for (var j = 0; j < 8; j++) {
+        float Any() => random.Next(-1, 2);
+        var stick = new VehicleInput(Any(), Any(), Climb: Any(), Side: Any(), Free: true);
+        bench.Run(0.1f + (random.NextSingle() * 2f), b => { least = MathF.Min(least, b.Body.Rotation.Y.Y); return stick; });
+      }
+      var from = bench.Time;
+      while ((Lean(bench) > 13f || MathF.Abs(bench.Body.Velocity.Y) > 1f) && bench.Time < from + 30f) { bench.Run(0.1f, _hover); }
+      longest = MathF.Max(longest, bench.Time - from);
+    }
+    GD.Print($"      leans up to {Mathf.RadToDeg(MathF.Acos(least)):0}°, and is caught within {longest:0.0} s");
+    Check(least > 0.12f, $"leaned {Mathf.RadToDeg(MathF.Acos(least)):0}°");
+    Check(longest < 18f, $"not caught after {longest} s");
   }
 
   private static void EngineOut() {
@@ -334,7 +434,7 @@ public static class FlightTests {
     var worst = 0f;
     for (var tick = 1u; tick < 40u * 60u; tick++) {
       var time = tick / 60f;
-      var input = (time < 9f ? _hover : time < 14f ? _up : time < 20f ? _ahead with { Side = 0.6f } : new VehicleInput(0.5f, -1f, Side: -0.4f)).Rounded();
+      var input = (time < 9f ? _hover : time < 14f ? _up : time < 20f ? _ahead with { Side = 0.6f } : time < 30f ? new VehicleInput(0.5f, -1f, Side: -0.4f) : new VehicleInput(MathF.Sin(time * 2f) * 0.6f, MathF.Sin(time), Climb: 0.3f, Side: MathF.Cos(time * 2f) * 0.6f, Free: true)).Rounded();
       client.Input = input;
       sent.Enqueue(input);
       if (sent.Count > 6) { server.Input = sent.Dequeue(); }

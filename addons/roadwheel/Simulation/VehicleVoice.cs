@@ -90,8 +90,11 @@ public sealed class VehicleVoice {
   private float _muffler, _muffler2, _rumbleSlow, _rush, _rushSlow, _air, _airSlow, _hit, _untilClatter;
   private float _roar, _roarSlow, _hiss, _wander, _tire, _tireSlow;
   private readonly float _blades, _tailBlades;
-  private Ring _thump, _slap;
-  private float _rotor, _sink, _blade, _tail, _beats = 1f, _wash, _washSlow;
+  private Ring _slap, _slap2;
+  private readonly float[] _bladeTrim = [1f];
+  private readonly float _hitFades, _hitRises;
+  private float _rotor, _sink, _blade, _tail, _beats = 1f, _late = 1f, _wash, _washSlow, _hits, _blow, _blowSlow, _slapped, _rushes, _pink0, _pink1, _pink2, _drift, _hush;
+  private int _passes;
   private readonly bool _jet, _burner;
   private float _deep, _deepSlow, _crackle;
   private float _whine, _whine2, _starter, _squeal, _links;
@@ -125,7 +128,12 @@ public sealed class VehicleVoice {
     if (spec.Rotor is { } rotor) {
       // Blades that pass in a second, at full speed.
       (_blades, _tailBlades) = (rotor.Speed * rotor.Blades / MathF.Tau, rotor.TailRadius > 0f ? rotor.Speed * 5f * rotor.TailBlades / MathF.Tau : 0f);
-      (_thump, _slap) = (Ring.At(62f * MathF.Sqrt(8f / rotor.Radius), 0.02f), Ring.At(210f * MathF.Sqrt(8f / rotor.Radius), 0.007f));
+      // Large blades are deeper.
+      var deep = MathF.Sqrt(8f / rotor.Radius);
+      (_slap, _slap2) = (Ring.At(420f * deep, 0.003f), Ring.At(260f * deep, 0.004f));
+      (_hitFades, _hitRises) = (MathF.Exp(-deep / (0.0035f * Rate)), 0.045f * deep);
+      _bladeTrim = new float[Math.Max(1, rotor.Blades)];
+      for (var i = 0; i < _bladeTrim.Length; i++) { _bladeTrim[i] = 1f + (0.2f * Noise()); }
     }
     (_jet, _burner) = (spec.Wings is not null, spec.Wings?.Burner ?? false);
     (_metal, _plate) = (Ring.At(640f, 0.012f), Ring.At(2150f, 0.006f));
@@ -178,8 +186,8 @@ public sealed class VehicleVoice {
       }
       if (_blades > 0f) {
         (_rotor, _sink) = (_rotor + rotorStep, _sink + sinkStep);
-        // The turbines are far above, and the blades louder than they are.
-        sound = (sound * 0.55f) + Rotor(noise);
+        // One hears the turbines until the blades are louder.
+        sound = (sound * (0.5f - (0.3f * MathF.Min(1f, _rotor)))) + Rotor(noise);
       }
       else if (_jet) { sound = (sound * 0.7f) + Jet(noise) + Tires(noise, grit); }
       else { sound += _link > 0f ? Tracks(noise) : Tires(noise, grit); }
@@ -271,29 +279,50 @@ public sealed class VehicleVoice {
   }
 
   /// <summary>
-  /// Each blade pushes a wave of air ahead of it: a thump as it passes, with a rush of air behind it. One
-  /// that meets the wake of the blade before slaps.
+  /// Each blade pushes a wave of air ahead of it: a short blow as it passes, no two alike, and a rush of air that is
+  /// loudest then and never dies away. One that meets the wake of the blade before slaps. Measured against recordings.
   /// </summary>
   [MethodImpl(MethodImplOptions.AggressiveOptimization)]
   private float Rotor(float noise) {
     if (_rotor < 0.02f) { return 0f; }
-    var strong = _rotor * _rotor * (0.35f + (0.65f * MathF.Min(1f, _load * 1.3f)));
-    _blade += _blades * _rotor / Rate;
-    var hit = 0f;
+    var strong = _rotor * _rotor * (0.45f + (0.55f * MathF.Min(1f, _load * 1.3f)));
+    _blade += _blades * _rotor * _late / Rate;
     if (_blade >= 1f) {
       _blade -= 1f;
-      _beats = 1f + (0.16f * Noise());
-      hit = _beats;
+      _passes = (_passes + 1) % _bladeTrim.Length;
+      _late = 1f + (0.012f * Noise());
+      _beats = MathF.Max(0.25f, _bladeTrim[_passes] + (0.5f * Noise()));
+      _hits = 1f;
     }
-    // Strongest just as it passes, then it dies away until the next.
-    var passes = (1f - _blade) * (1f - _blade);
-    _wash += (noise - _wash) * 0.09f;
-    _washSlow += (_wash - _washSlow) * 0.02f;
-    var air = (_wash - _washSlow) * (0.25f + (1.5f * passes * passes * _beats));
-    var push = MathF.Sin(MathF.PI * MathF.Min(1f, _blade * 4f)) * _beats;
-    _tail = Turn(_tail, _tailBlades * _rotor);
-    var tail = (0.05f * Sine(_tail)) + (0.03f * Sine(_tail * 2f)) + (0.015f * Sine(_tail * 3f));
-    return strong * ((push * 0.2f) + (_thump.Next(hit * 4f) * 0.5f) + (_slap.Next(hit * 4f) * (0.1f + (1.7f * _sink))) + (air * 0.9f) + tail);
+    // A blow is a push and a pull right after it, so that it does not hum.
+    _hits *= _hitFades;
+    _blow += ((_hits * _beats) - _blow) * _hitRises;
+    _blowSlow += (_blow - _blowSlow) * 0.022f;
+    var blow = _blow - _blowSlow;
+    _slapped += ((_hits * _hits * _hits * _beats) - _slapped) * 0.3f;
+    // The rush comes a little before the blade and goes a little after it.
+    var after = MathF.Min(_blade, 1f - _blade) * (_blade > 0.5f ? 1.3f : 1f);
+    var near = MathF.Max(0f, 1f - (after * 3.2f));
+    _rushes += ((near * near * _beats) - _rushes) * 0.01f;
+
+    // Noise with as much in each octave as in the next.
+    _pink0 = (0.99765f * _pink0) + (noise * 0.0990460f);
+    _pink1 = (0.96300f * _pink1) + (noise * 0.2965164f);
+    _pink2 = (0.57000f * _pink2) + (noise * 1.0526913f);
+    var pink = _pink0 + _pink1 + _pink2 + (noise * 0.1848f);
+    _wash += (pink - _wash) * 0.16f;
+    _washSlow += (_wash - _washSlow) * 0.03f;
+    // From up there little of the highest arrives.
+    _hush += (pink - _hush) * 0.42f;
+    var (deep, high) = (_wash - _washSlow, _hush - _wash);
+    // Now a little louder and now a little less, as the wind carries it.
+    _drift += (noise - _drift) * 0.00004f;
+    var carried = 1f + Math.Clamp(_drift * 60f, -0.3f, 0.3f);
+
+    _tail = Turn(_tail, _tailBlades * _rotor * (1f + (0.3f * _wander)));
+    var tail = (0.022f * Sine(_tail)) + (0.02f * Sine(_tail * 2f)) + (0.012f * Sine(_tail * 3f)) + (0.008f * Sine(_tail * 4f));
+    var air = (deep * (0.065f + (0.25f * _rushes))) + (high * (0.05f + (0.07f * _rushes) + (0.12f * _sink * _rushes)));
+    return strong * carried * 1.6f * ((blow * (0.62f + (0.3f * _sink))) + (_slap.Next(_slapped * noise) * (0.1f + (0.3f * _sink))) + (_slap2.Next(_slapped * _slapped) * (0.03f + (0.11f * _sink))) + air + tail);
   }
 
   [MethodImpl(MethodImplOptions.AggressiveOptimization)]

@@ -71,13 +71,20 @@ how fast to rise and where the top of the rotor should point, and turns the body
 and holds its height. At speed, `Side` and `Steer` both fly a bend: it leans as much as it turns, so it does
 not slide sideways. The last meters down are slower by themselves, for which it looks at the ground below.
 
+With `VehicleInput.Free` the pilot holds it himself. `Drive`, `Side` and `Steer` then say how fast it pitches, rolls and
+turns, and when he lets go it stays as it leans. A slight lean costs no height, a steep one does. What air comes
+through the rotor from below carries it better and what comes from above worse, which ends a climb or a fall and, at
+speed, makes it fly to where its nose points: pulled up it climbs and slows down, pushed down it dives. Its tail turns it
+into the wind, so leaning is enough for a bend. Leaning further than 55 degrees it answers less and less, so nobody turns
+it over. An auto-hover is only this one switch: without `Free`, the stabilizer brings it level and to a stop.
+
 Without an engine the air from below turns the rotor, enough to come down at about 8 m/s. Without anybody in
 the pilot's seat the engine is off, so a helicopter that is left in the air comes down that way too.
 
 Wings lift with the square of the speed and with how steeply the air meets them, up to an angle at which they
 stall. Lift costs drag, so a tight bend costs speed. `Drive` moves a throttle lever that stays where it is put; at
 zero, more of the same brakes. `Climb` pulls, no harder than the wings and the pilot bear, `Side` rolls, and with
-hands off the wings come level. The flaps set themselves, so that level flight needs no pulling, and the wheels go
+hands off the wings come level, unless `Free` is set. The flaps set themselves, so that level flight needs no pulling, and the wheels go
 in and out by themselves. `VehicleSim.Toward` works out the controls that bring the nose to a direction, which is
 how a mouse or a computer flies one.
 
@@ -158,7 +165,7 @@ six frequencies, and the fan and the intake hiss. No two strokes are alike in ti
 measuring recordings of trucks, a car and a tank with a gas turbine: the share of each third of an octave, how sharp the peaks are,
 and how much one turn of the camshaft resembles the next.
 
-A rotor thumps as each blade passes, with a rush of air behind it, and slaps when it comes down through its own wake or
+A rotor gives a short blow as each blade passes, no two alike, in a rush of air that never dies away between them, much as in recordings. It slaps when it comes down through its own wake or
 flies a tight bend. The small one hums. Helicopters can be heard at 1.8 km.
 
 A jet roars deep, more than in proportion to its power, and crackles at full power. It can be heard at 3 km.

@@ -202,17 +202,17 @@ public partial class Demo : Node3D {
     var sim = vehicle.Sim;
     var gear = sim.Drive.Gear switch { < 0 => "R", 0 => "N", var g => g.ToString() };
     var how = vehicle.Spec.Wings is not null ? $"{vehicle.GlobalPosition.Y:0} m   {vehicle.Velocity.Y:+0;-0;0} m/s   lever {sim.Drive.Throttle * 100f:0} %" + (sim.WheelsOut ? "   wheels out" : "")
-      : vehicle.Spec.Rotor is null ? $"gear {gear}   {sim.EngineRpm:0} rpm" : $"{MathF.Max(0f, sim.Height):0} m up   {vehicle.Velocity.Y:+0;-0;0} m/s   rotor {sim.RotorShare * 100f:0} %";
+      : vehicle.Spec.Rotor is null ? $"gear {gear}   {sim.EngineRpm:0} rpm" : $"{MathF.Max(0f, sim.Height):0} m up   {vehicle.Velocity.Y:+0;-0;0} m/s   rotor {sim.RotorShare * 100f:0} %   auto-hover {(_rider.AutoHover ? "on" : "off")}";
     var text = new StringBuilder($"{vehicle.Spec.Name}\n{MathF.Abs(vehicle.Speed) * 3.6f:0} km/h   {how}\n");
     for (var i = 0; i < Math.Min(9, vehicle.Spec.Seats.Count); i++) {
       text.Append(i == _rider.Seat ? $"[{i + 1} {vehicle.Spec.Seats[i].Name}]  " : $"{i + 1} {vehicle.Spec.Seats[i].Name}  ");
     }
     _status.Text = text.ToString();
     _help.Text = vehicle.Spec.Wings is not null && _rider.Seat == 0
-      ? "W and S move the throttle, S at zero brakes, A and D steer on the ground and roll in the air, it flies to where you look\nTo take off: W, then Space at 220 km/h. V view, E get out"
+      ? "W and S pitch, A and D roll, Q and E turn, Space and Ctrl throttle, Ctrl at zero brakes, hold Alt to fly to where you look\nTo take off: Space, then S at 220 km/h. V view, E get out on the ground"
       : vehicle.Spec.Seats[_rider.Seat].Aims
       ? "Mouse aim, left button fire, F next seat, 1-9 seat, V view, E get out"
-      : vehicle.Spec.Rotor is not null && _rider.Seat == 0 ? "W and S forward and back, A and D turn, Space up, Shift down, F next seat, 1-9 seat, V view, E get out"
+      : vehicle.Spec.Rotor is not null && _rider.Seat == 0 ? "W and S pitch, A and D roll, Q and E turn, Space up, Ctrl down, H auto-hover, F next seat, 1-9 seat, V view, E get out on the ground"
       : "WASD drive, Space handbrake, F next seat, 1-9 seat, V view, R put back on its wheels, E get out";
   }
 

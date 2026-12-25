@@ -24,6 +24,7 @@ public static class VoiceTests {
     tests.Add("voice", "A rotor beats as often as its blades pass, and slaps coming down", Beats);
     tests.Add("voice", "Tracks and tires can be heard rolling", Rolls);
     tests.Add("voice", "Twenty voices cost little", Cost);
+    tests.Add("hum", "A helicopter in steady flight, for the ear", Hum);
     foreach (var blueprint in Garage.All.Append(Garage.Helicopter).Append(Garage.Plane).Append(Garage.Tank with { Name = "Turbine", Engine = EngineKind.Turbine })) {
       tests.Add("listen", $"{blueprint.Name} drives off, changes gear, coasts and stops", () => Record(tests, blueprint));
     }
@@ -172,6 +173,24 @@ public static class VoiceTests {
   }
 
   /// <summary>Drives a while and writes what that sounds like to artifacts/voices, for somebody with ears.</summary>
+  /// <summary>Steady flight, to be compared with recordings.</summary>
+  private static void Hum() {
+    var spec = VehicleConfig.Load("res://demo/vehicles/uh-60.json").Build();
+    foreach (var (name, load, sink, rotor) in new[] { ("hover", 0.65f, 0f, 1f), ("cruise", 0.65f, 0.1f, 1f), ("sinking", 0.5f, 1f, 1f), ("slow", 0.1f, 0f, 0.4f) }) {
+      var sound = Steady(new VehicleVoice(spec), new VoiceInput(true, spec.Engine.RedlineRpm * 0.95f, load, 0f, 0f, 0f, rotor, sink), 12f, 6);
+      GD.Print($"      {name}: level {Level(sound):0.00}, highest {sound.Max(MathF.Abs):0.00}");
+      Save(name, [.. sound.Select(s => (short)(s * 32000f))], Rate);
+    }
+  }
+
+  private static void Save(string name, short[] made, int rate) {
+    var bytes = new byte[made.Length * 2];
+    Buffer.BlockCopy(made, 0, bytes, 0, bytes.Length);
+    DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath("res://artifacts/voices"));
+    using var wav = new AudioStreamWav { Data = bytes, Format = AudioStreamWav.FormatEnum.Format16Bits, MixRate = rate };
+    Check(wav.SaveToWav($"res://artifacts/voices/{name}.wav") == Error.Ok, "cannot be written");
+  }
+
   private static async Task Record(Tests tests, Blueprint blueprint) {
     var floor = new StaticBody3D();
     floor.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(4000f, 2f, 4000f) }, Position = Vector3.Down });
@@ -194,11 +213,7 @@ public static class VoiceTests {
       voice.Render(piece, vehicle.Sound!.Listen());
       foreach (var s in piece) { made.Add((short)(s * 32000f)); }
     }
-    var bytes = new byte[made.Count * 2];
-    Buffer.BlockCopy(made.ToArray(), 0, bytes, 0, bytes.Length);
-    DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath("res://artifacts/voices"));
-    using var wav = new AudioStreamWav { Data = bytes, Format = AudioStreamWav.FormatEnum.Format16Bits, MixRate = (piece.Length * 60) };
-    Check(wav.SaveToWav($"res://artifacts/voices/{blueprint.Name.Split(' ')[0].ToLowerInvariant()}.wav") == Error.Ok, "cannot be written");
+    Save(blueprint.Name.Split(' ')[0].ToLowerInvariant(), [.. made], piece.Length * 60);
   }
 
   private static void Cost() {
