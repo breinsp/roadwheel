@@ -66,7 +66,7 @@ list says, and `axles`, `steeredAxles` and the vehicle's own `drive` do nothing.
 | `length`, `width`, `height`, `clearance` | the hull, m; `clearance` is the gap below it |
 | `mass` | kg |
 | `powerKw`, `redlineRpm`, `gears` | engine and gearbox |
-| `engine`, `cylinders`, `turbo` | how it sounds: `petrol`, `diesel` or `turbine`; by default by `redlineRpm` and `powerKw` |
+| `engine`, `cylinders`, `turbo` | how it sounds: `petrol`, `diesel` or `turbine`, and for fighters `turbofan` (one large engine) or `twinTurbofan`; by default by `redlineRpm` and `powerKw` |
 | `growl` | 0 to 1, a deeper and rougher engine: it fires in uneven pairs |
 | `topSpeed` | what the highest gear is made for, m/s |
 | `climbs` | the slope it can climb, on grass: 0.6 rises 6 m over 10 m; if `gears` are too high for that it gets a low one more, for hills only; 0.6 by default where every wheel or belt drives |

@@ -65,7 +65,8 @@ public sealed record TrackSpec {
 }
 
 /// <summary>What burns in an engine, and how. A turbine has no cylinders.</summary>
-public enum EngineKind { Petrol, Diesel, Turbine }
+/// <summary>What it sounds like. The last two are for fighters: one large engine, or two, sharper than a <see cref="Turbine"/>.</summary>
+public enum EngineKind { Petrol, Diesel, Turbine, Turbofan, TwinTurbofan }
 
 public sealed record EngineSpec {
   // How it sounds; what it can do is in the rest.

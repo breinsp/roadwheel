@@ -186,6 +186,10 @@ it beats, and how much there is of each octave, follows a recording made in one.
 
 A jet roars deep, more than in proportion to its power, and crackles at full power.
 
+A fighter (`TurbofanVoice`, by `"engine": "turbofan"` or `"twinTurbofan"`) is sharper: the fan howls ahead of it and buzzes at full power, as the tips of its
+blades are faster than sound, and the gas behind it tears and crackles. Its burner lights with a thud and is so deep that the air leaves
+it alone: one hears it at 14 km. Two engines never turn at quite the same speed, so they swell and fade against each other.
+
 In its cockpit (`JetCabin`) the roar stays behind and only growls through the frame. The turbines sing over it, two of them, never quite in tune, and
 the air rushes along the canopy, more than anything else once it is fast. In a hard turn, near a stall or behind its air brakes, the air leaves the wings in lumps,
 a dozen a second, that shake the frame and rattle what is screwed to it. No recording was at hand to measure this one against.
@@ -194,7 +198,7 @@ A sound takes its time to arrive, 343 m each second (`SoundPath`). It is kept fo
 vehicle was when it made it. Since the way gets shorter and then longer, the pitch falls as it goes by. The air swallows the high tones
 first, so a jet 8 km away is a rumble. Its fan sings ahead of it and its gas roars behind it, so it is loudest after it has passed. Wind
 makes it swell and fade the farther away it is, and the ground throws it back a moment later, which sounds like a sweep through a pipe.
-Whoever sits in it, or follows it closely, hears it as it is made. Jets can be heard at 10 km, helicopters at 6 km and others at 400 m.
+Whoever sits in it, or follows it closely, hears it as it is made. Fighters can be heard at 14 km, other jets at 10 km, helicopters at 6 km and others at 400 m.
 
 Tracks are a layer of their own over the engine: links that clank, wheels that rumble over the joints, and steel that squeals in a bend.
 To turn, a tracked vehicle speeds up its engine, on the spot with the clutch open.

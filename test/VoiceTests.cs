@@ -24,10 +24,11 @@ public static class VoiceTests {
     tests.Add("voice", "A rotor beats as often as its blades pass, and slaps coming down", Beats);
     tests.Add("voice", "A helicopter sounds different in its cockpit, and louder with load and speed", Cockpit);
     tests.Add("voice", "A jet sounds different in its cockpit, louder with speed, and shakes in a hard turn", Cabin);
+    tests.Add("voice", "Fighters are sharper than a slow jet, and their burner carries for kilometers", Fighters);
     tests.Add("voice", "The wings of a jet strain in a hard turn, and not in level flight", () => Strains(tests));
     tests.Add("voice", "Pulled up hard, a rotor slows down for a moment", Sags);
     tests.Add("voice", "Tracks and tires can be heard rolling", Rolls);
-    foreach (var blueprint in Garage.All.Append(Garage.Helicopter).Append(Garage.Plane)) {
+    foreach (var blueprint in Garage.All.Append(Garage.Helicopter).Append(Garage.Plane).Append(Fighter(EngineKind.Turbofan)).Append(Fighter(EngineKind.TwinTurbofan))) {
       tests.Add("voice", $"{blueprint.Name} never makes a sound that is no number", () => StaysFinite(blueprint));
     }
     tests.Add("voice", "A jet that goes to idle from any power can still be heard", Idles);
@@ -245,6 +246,33 @@ public static class VoiceTests {
     var (voice, piece, behind) = (new VehicleVoice(spec), new float[256], new float[256]);
     for (var i = 0; i < 40; i++) { voice.Render(piece, behind, flies); }
     Check(Level(behind) < 1e-6f && Level(piece) > 0.01f, $"{Level(behind)} behind it, {Level(piece)} in it");
+  }
+
+  private static Blueprint Fighter(EngineKind engine) => Garage.Plane with { Name = $"{engine}", Engine = engine, Wings = new WingPlacement { Burner = true } };
+
+  private static void Fighters() {
+    float[] Behind(Blueprint blueprint, float load) {
+      var (voice, piece, behind) = (new VehicleVoice(blueprint.Build()), new float[256], new float[256]);
+      var made = new List<float>();
+      for (var i = 0; i < 7 * Rate / 256; i++) {
+        voice.Render(piece, behind, new VoiceInput(true, 15000f, load, 0f, 0f, 0f));
+        if (i > 4 * Rate / 256) { made.AddRange(behind); }
+      }
+      return [.. made];
+    }
+    // What is left of it after some kilometers of air.
+    float Far(float[] sound) {
+      var (low, far) = (0f, new float[sound.Length]);
+      for (var i = 0; i < sound.Length; i++) { far[i] = low += (sound[i] - low) * 0.04f; }
+      return Level(far);
+    }
+    var slow = Behind(Garage.Plane, 0.8f);
+    foreach (var engine in new[] { EngineKind.Turbofan, EngineKind.TwinTurbofan }) {
+      var (dry, burns) = (Behind(Fighter(engine), 0.8f), Behind(Fighter(engine), 1f));
+      GD.Print($"      {engine}: bright {Bright(dry) / Level(dry):0.00}, slow jet {Bright(slow) / Level(slow):0.00}; from afar {Far(dry):0.000}, burning {Far(burns):0.000}");
+      Check(Bright(dry) / Level(dry) > Bright(slow) / Level(slow) * 1.15f, $"{engine} is not sharper");
+      Check(Far(burns) > Far(dry) * 1.6f, $"{engine} burning {Far(burns)}, else {Far(dry)}");
+    }
   }
 
   private static void Strains(Tests tests) {

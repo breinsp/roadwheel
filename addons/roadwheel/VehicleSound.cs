@@ -71,9 +71,10 @@ public partial class VehicleSound : AudioStreamPlayer3D, IThreadPoolWorkItem {
     _voice = new VehicleVoice(vehicle.Spec),
     Position = vehicle.Spec.EngineAt,
     Stream = new AudioStreamGenerator { MixRate = VehicleVoice.Rate, BufferLength = Furthest },
-    _unit = vehicle.Spec.Wings is not null ? 38f : vehicle.Spec.Rotor is not null ? 26f : Math.Clamp(4f * MathF.Pow(vehicle.Spec.Engine.PeakTorque / 300f, 0.3f), 3f, 14f),
+    // A fighter is louder yet than what flies slowly.
+    _unit = IsFighter(vehicle.Spec) ? 72f : vehicle.Spec.Wings is not null ? 38f : vehicle.Spec.Rotor is not null ? 26f : Math.Clamp(4f * MathF.Pow(vehicle.Spec.Engine.PeakTorque / 300f, 0.3f), 3f, 14f),
     // One hears what flies long before one sees it.
-    _reach = vehicle.Spec.Wings is not null ? 10000f : vehicle.Spec.Rotor is not null ? 6000f : 400f,
+    _reach = IsFighter(vehicle.Spec) ? 14000f : vehicle.Spec.Wings is not null ? 10000f : vehicle.Spec.Rotor is not null ? 6000f : 400f,
     _falls = vehicle.Spec.Wings is not null ? 0.62f : vehicle.Spec.Rotor is not null ? 0.7f : 1f,
     // The way it takes does all of that.
     MaxDistance = 0f,
@@ -82,6 +83,8 @@ public partial class VehicleSound : AudioStreamPlayer3D, IThreadPoolWorkItem {
   };
 
   public override void _ExitTree() => Hush();
+
+  private static bool IsFighter(VehicleSpec spec) => spec.Wings is not null && spec.Engine.Kind is (EngineKind.Turbofan or EngineKind.TwinTurbofan);
 
   private static bool Flies(VehicleSpec spec) => spec.Wings is not null || spec.Rotor is not null;
 

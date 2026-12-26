@@ -3,7 +3,7 @@
   "style": "plane",
   "name": "F-16",
   "length": 15.06, "width": 9.96, "height": 3.2, "clearance": 0.85,
-  "mass": 12000, "powerKw": 12000, "topSpeed": 330, "redlineRpm": 15000, "balanceZ": 1.32,
+  "mass": 12000, "powerKw": 12000, "engine": "turbofan", "topSpeed": 330, "redlineRpm": 15000, "balanceZ": 1.32,
   "sag": 0.14, "travel": 0.34, "damping": 0.75,
   "paint": "#747d84", "rims": "#d5d7d4",
   "wings": { "area": 27.9, "span": 9.96, "thrust": 129, "burner": true, "spool": 3, "maxLoad": 9, "rollRate": 220, "pitchRate": 48, "stall": 20 },
