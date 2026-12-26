@@ -23,6 +23,8 @@ public static class VoiceTests {
     tests.Add("voice", "A turbine has no beat, and whines", Turbine);
     tests.Add("voice", "A rotor beats as often as its blades pass, and slaps coming down", Beats);
     tests.Add("voice", "A helicopter sounds different in its cockpit, and louder with load and speed", Cockpit);
+    tests.Add("voice", "A jet sounds different in its cockpit, louder with speed, and shakes in a hard turn", Cabin);
+    tests.Add("voice", "The wings of a jet strain in a hard turn, and not in level flight", () => Strains(tests));
     tests.Add("voice", "Pulled up hard, a rotor slows down for a moment", Sags);
     tests.Add("voice", "Tracks and tires can be heard rolling", Rolls);
     foreach (var blueprint in Garage.All.Append(Garage.Helicopter).Append(Garage.Plane)) {
@@ -224,6 +226,43 @@ public static class VoiceTests {
     var (fast, pulls) = (Level(Hear(hovers with { Air = 70f })), Level(Hear(hovers with { Load = 1f })));
     GD.Print($"      level inside {Level(inside):0.00}, fast {fast:0.00}, pulling up {pulls:0.00}, outside {Level(outside):0.00}");
     Check(Level(inside) is > 0.08f and < 0.4f && fast > Level(inside) * 1.15f && pulls > Level(inside) * 1.1f, $"{Level(inside)}, fast {fast}, pulling up {pulls}");
+  }
+
+  private static void Cabin() {
+    var spec = Garage.Plane.Build();
+    Check(new VehicleVoice(spec).HasCockpit, "no cockpit");
+    var flies = new VoiceInput(true, spec.Engine.RedlineRpm * 0.7f, 0.6f, 0f, 0f, 0f, Air: 60f, Inside: 1f);
+    float[] Hear(VoiceInput input) => Steady(new VehicleVoice(spec), input, seconds: 4f, settle: 6);
+    var (inside, outside) = (Hear(flies), Hear(flies with { Inside = 0f }));
+    var (bright, brightOutside) = (Bright(inside) / Level(inside), Bright(outside) / Level(outside));
+    Check(bright < brightOutside * 0.8f, $"as bright inside, {bright}, as outside, {brightOutside}");
+    var (fast, turns) = (Level(Hear(flies with { Air = 180f })), Level(Hear(flies with { Air = 180f, Sink = 1f })));
+    GD.Print($"      level inside {Level(inside):0.00}, fast {fast:0.00}, in a hard turn {turns:0.00}, outside {Level(outside):0.00}");
+    Check(Level(inside) is > 0.04f and < 0.4f && fast > Level(inside) * 1.3f && turns > fast * 1.2f, $"{Level(inside)}, fast {fast}, in a hard turn {turns}");
+
+    // Outside, neither speed nor a hard turn changes anything, and inside nothing is left of what goes out behind it.
+    Check(Hear(flies with { Inside = 0f, Air = 180f, Sink = 1f }).SequenceEqual(outside), "the cockpit is heard outside");
+    var (voice, piece, behind) = (new VehicleVoice(spec), new float[256], new float[256]);
+    for (var i = 0; i < 40; i++) { voice.Render(piece, behind, flies); }
+    Check(Level(behind) < 1e-6f && Level(piece) > 0.01f, $"{Level(behind)} behind it, {Level(piece)} in it");
+  }
+
+  private static void Strains(Tests tests) {
+    var vehicle = Vehicle.Create(Garage.Plane.Build(), visuals: false);
+    tests.AddChild(vehicle);
+    var sound = VehicleSound.Create(vehicle);
+    var wings = vehicle.Spec.Wings!;
+    float At(float speed, float angle) {
+      vehicle.LinearVelocity = new Vector3(0f, -MathF.Sin(angle), -MathF.Cos(angle)) * speed;
+      return sound.Strain(wings);
+    }
+    var fast = wings.StallSpeed(vehicle.Spec.Mass) * 2f;
+    // Its wheels are still out.
+    Check(At(fast, 0.02f) < 0.45f, $"{At(fast, 0.02f)} in level flight");
+    Check(At(fast, wings.Stall * 0.65f) > At(fast, 0.02f) + 0.4f, $"{At(fast, wings.Stall * 0.65f)} in a hard turn");
+    Check(At(10f, wings.Stall) == 0f, "on the way to the runway");
+    sound.Free();
+    vehicle.Free();
   }
 
   /// <summary>How much of it is above some 1500 Hz.</summary>

@@ -36,7 +36,7 @@ public partial class VehicleSound : AudioStreamPlayer3D, IThreadPoolWorkItem {
   private volatile bool _working;
 
   /// <summary>
-  /// 0 outside, 1 for a listener shut in a cab: only the deep part gets through. A helicopter has a sound of its own in there.
+  /// 0 outside, 1 for a listener shut in a cab: only the deep part gets through. What flies has a sound of its own in there.
   /// </summary>
   public float Muffled { get; set; }
 
@@ -97,7 +97,9 @@ public partial class VehicleSound : AudioStreamPlayer3D, IThreadPoolWorkItem {
     }
 
     var input = Listen();
-    var makesNone = !input.Running && input.Speed < 0.3f && input.Rotor < 0.02f;
+    // Without its engine a jet still has the wind to be heard, by whoever sits in it.
+    var glides = _vehicle.Spec.Wings is not null && input.Inside > 0f && input.Air >= 1f;
+    var makesNone = !input.Running && input.Speed < 0.3f && input.Rotor < 0.02f && !glides;
     _loud = SoundPath.Gain(away, Reach, _unit, Falls, Flies(_vehicle.Spec)) * (0.3f + (0.7f * input.Load));
     if (_playback is null && (makesNone || !Begin())) { return; }
     _waited += delta;
@@ -248,7 +250,25 @@ public partial class VehicleSound : AudioStreamPlayer3D, IThreadPoolWorkItem {
         velocity.Length(), Math.Clamp(Muffled * 1.5f, 0f, 1f));
     }
     // In the air there is nothing for its tires to roll on.
-    if (spec.Wings is not null && _vehicle.GroundUnder(spec.Wheels.Count - 1) is null) { (speed, slip) = (0f, 0f); }
+    if (spec.Wings is { } wings) {
+      var flies = _vehicle.GroundUnder(spec.Wheels.Count - 1) is null;
+      if (flies) { (speed, slip) = (0f, 0f); }
+      return new VoiceInput(_vehicle.EngineRuns, sim.EngineRpm, sim.Load, speed, slip, grit, Sink: flies ? Strain(wings) : 0f, Air: _vehicle.Velocity.Length(), Inside: Math.Clamp(Muffled * 1.5f, 0f, 1f));
+    }
     return new VoiceInput(_vehicle.EngineRuns, sim.EngineRpm, sim.Load, speed, slip, grit);
+  }
+
+  /// <summary>How much air tears off its wings: near a stall, pulling as hard as it can, or behind its brakes and wheels.</summary>
+  internal float Strain(WingSpec wings) {
+    var (velocity, basis) = (_vehicle.Velocity, _vehicle.GlobalBasis);
+    var speed = velocity.Length();
+    if (speed < 25f) { return 0f; }
+    var angle = MathF.Abs(MathF.Atan2(-velocity.Dot(basis.Y), -velocity.Dot(basis.Z)));
+    // As hard as its stick lets it, it pulls some two thirds of what its wings could do.
+    var stalls = Mathf.SmoothStep(0.38f, 0.72f, angle / wings.Stall);
+    var pulls = 0.6f * speed * speed * wings.Area * wings.Slope * angle / (_vehicle.Spec.Mass * 9.8f);
+    var bears = Mathf.SmoothStep(wings.MaxLoad * 0.4f, wings.MaxLoad * 0.8f, pulls);
+    var drags = (0.45f * _vehicle.Sim.Surfaces.Brake) + (_vehicle.Sim.WheelsOut ? 0.3f * MathF.Min(1f, speed / 90f) : 0f);
+    return MathF.Min(1f, MathF.Max(MathF.Max(stalls, bears), drags) + (0.3f * drags));
   }
 }
