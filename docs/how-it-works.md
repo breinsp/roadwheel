@@ -204,7 +204,8 @@ Whoever sits in it, or follows it closely, hears it as it is made. Fighters can 
 Tracks are a layer of their own over the engine: links that clank, wheels that rumble over the joints, and steel that squeals in a bend.
 To turn, a tracked vehicle speeds up its engine, on the spot with the clutch open.
 
-The sound is made 0.18 s ahead, and up to 0.35 s for a while after a slow frame has left a gap in it.
+The sound is made 0.12 s ahead, by one thread for all vehicles, which goes on while the picture stands still: for up to 1.5 s it takes each
+vehicle to go on as it did. On a computer that is too slow for that it is made up to 0.35 s ahead for a while (`VehicleSound.Gaps` counts).
 
 `vehicle.Sound` plays it. It is an `AudioStreamPlayer3D`, so bus and volume are set there; `Reach` is how far it can be heard
 and `Falls` how quickly it gets quieter. `Muffled` is for a listener in a closed cab, or in the cockpit of what flies. The loudest 12 vehicles can be heard (`VehicleSound.Most`), and their sound is made on other threads.

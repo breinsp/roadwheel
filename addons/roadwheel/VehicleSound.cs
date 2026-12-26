@@ -3,37 +3,44 @@ namespace Roadwheel;
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Threading;
 using Godot;
 
 /// <summary>
 /// Plays the <see cref="VehicleVoice"/> of a vehicle, as it arrives over its <see cref="SoundPath"/>: from where its
 /// engine was when it made it. It is made while it plays, a few milliseconds ahead, and only within <see cref="Reach"/>
-/// of the listener. Bus, volume and the loudest it may get are those of the player.
+/// of the listener. A thread of its own does that, so that it goes on while the picture stands still. Bus, volume and
+/// the loudest it may get are those of the player.
 /// </summary>
-public partial class VehicleSound : AudioStreamPlayer3D, IThreadPoolWorkItem {
-  private const float Ahead = 0.18f;  // s, longer than two slow frames
+public partial class VehicleSound : AudioStreamPlayer3D {
+  private const float Ahead = 0.12f;  // s
   private const float Furthest = 0.35f;  // s, for a computer that is too slow for that
+  private const float Alone = 1.5f;  // s it goes on without hearing of its vehicle
   private const int Piece = 256;
+  private const int Turn = 24;  // pieces of one before it is the next one's turn
 
+  // Whoever changes it or reads it on another thread than the main one holds it.
   private static readonly List<VehicleSound> _playing = [];
+  private static Thread? _maker;
 
   /// <summary>How many vehicles can be heard at once; the loudest are.</summary>
   public static int Most { get; set; } = 12;
 
   private readonly float[] _piece = new float[Piece], _behind = new float[Piece], _arrives = new float[Piece];
-  private readonly Vector2[] _frames = new Vector2[Piece * 32];
+  private readonly Vector2[] _frames = new Vector2[Piece];
+  private readonly object _making = new();  // held for one piece at a time, so that a frame hardly ever waits
   private Vehicle _vehicle = null!;
   private VehicleVoice _voice = null!;
   private AudioStreamGeneratorPlayback? _playback;
   private VoiceInput _input;
-  private SoundPath? _path, _takes;  // the second is that of the piece being made: the first may be another by then
+  private SoundPath? _path;
   private double _waited, _quiet;
   private float _inside, _lets = 1f, _loud, _runs, _reach, _unit, _falls;
-  private int _ready, _wanted, _before, _holds, _gaps;
-  private float _ahead = Ahead, _plays;
-  private long _made;
-  private volatile bool _working;
+  private int _before, _holds, _gaps;
+  private float _ahead = Ahead;
+  private long _made, _heardOf;
+  private bool _knows, _full;
 
   /// <summary>
   /// 0 outside, 1 for a listener shut in a cab: only the deep part gets through. What flies has a sound of its own in there.
@@ -61,6 +68,9 @@ public partial class VehicleSound : AudioStreamPlayer3D, IThreadPoolWorkItem {
       (_falls, _path) = (value, null);
     }
   }
+
+  /// <summary>How often the sound card has found nothing to play since it began. 0, unless the computer is too slow.</summary>
+  public int Gaps { get; private set; }
 
   /// <summary>How long ago what is heard now was made, s.</summary>
   public float Late => _path?.Late ?? 0f;
@@ -108,41 +118,71 @@ public partial class VehicleSound : AudioStreamPlayer3D, IThreadPoolWorkItem {
     _waited += delta;
     // What was made last is still on its way for a while.
     _quiet = makesNone ? _quiet + delta : 0.0;
-    if (_working) { return; }
-    _path!.Follow(_waited, ear!.Value, engine, _vehicle.Velocity, _vehicle.Forward);
-    // The player itself is never louder than that, and cannot know how near this is.
-    var plays = MathF.Min(VolumeDb, MaxDb);
-    (_path.Times, _path.Most) = (Mathf.DbToLinear(VolumeDb - plays), Mathf.DbToLinear(MaxDb - plays));
-    _waited = 0.0;
-    GlobalPosition = _path.From;
-    // What was made since the last frame goes out, and the next piece is made meanwhile, on another thread.
-    if (_ready > 0) {
-      _playback!.PushBuffer(_ready == _frames.Length ? _frames : _frames[.._ready]);
-      _ready = 0;
+    // It is made on the other thread, which only has to be told how things stand.
+    lock (_making) {
+      _path!.Follow(_waited, ear!.Value, engine, _vehicle.Velocity, _vehicle.Forward);
+      // The player itself is never louder than that, and cannot know how near this is.
+      var plays = MathF.Min(VolumeDb, MaxDb);
+      (_path.Times, _path.Most) = (Mathf.DbToLinear(VolumeDb - plays), Mathf.DbToLinear(MaxDb - plays));
+      _waited = 0.0;
+      GlobalPosition = _path.From;
+      if (_voice.IsSilent && makesNone && _made > 0 && _quiet > _path.Late + 1f) {
+        Hush();
+        return;
+      }
+      // It did not begin when somebody came near enough to hear it.
+      if (!_knows) { _before = (int)(MathF.Min(_path.Late, _runs) * VehicleVoice.Rate) / Piece; }
+      (_input, _lets) = (input, _voice.HasCockpit ? 1f : Mathf.Lerp(1f, 0.09f, Math.Clamp(Muffled, 0f, 1f)));
+      (_heardOf, _knows) = (Stopwatch.GetTimestamp(), true);
     }
-    if (_voice.IsSilent && makesNone && _made > 0 && _quiet > _path.Late + 1f) {
-      Hush();
-      return;
-    }
-    var held = _holds - _playback!.GetFramesAvailable();
-    var room = Math.Min((int)(KeepUp((float)delta) * VehicleVoice.Rate) - held, Math.Min(_holds - held, _frames.Length)) / Piece * Piece;
-    if (room <= 0) { return; }
-    // It did not begin when somebody came near enough to hear it.
-    _before = _made == 0 ? (int)(MathF.Min(_path.Late, _runs) * VehicleVoice.Rate) / Piece : 0;
-    (_input, _wanted, _lets) = (input, room, _voice.HasCockpit ? 1f : Mathf.Lerp(1f, 0.09f, Math.Clamp(Muffled, 0f, 1f)));
-    (_takes, _working) = (_path, true);
-    ThreadPool.UnsafeQueueUserWorkItem(this, preferLocal: false);
   }
 
-  void IThreadPoolWorkItem.Execute() {
-    var path = _takes!;
-    for (; _before > 0; _before--) {
-      Voice(_input);
-      path.Fill(_piece, _behind);
+  /// <summary>Makes what all of them need, in turns, until none plays any more.</summary>
+  private static void MakeAll() {
+    var turn = new List<VehicleSound>();
+    while (true) {
+      lock (_playing) {
+        if (_playing.Count == 0) {
+          _maker = null;
+          return;
+        }
+        turn.Clear();
+        turn.AddRange(_playing);
+      }
+      var more = false;
+      foreach (var sound in turn) {
+        try { more |= sound.MakeSome(); }
+        catch (Exception e) {
+          GD.PushError($"{e}");
+          lock (sound._making) { sound._knows = false; }
+        }
+      }
+      if (!more) { Thread.Sleep(5); }
     }
-    Make(_frames.AsSpan(0, _wanted), path, _input);
-    (_ready, _made) = (_wanted, _made + _wanted);
-    _working = false;
+  }
+
+  /// <summary>Whether it needs more than that right now.</summary>
+  private bool MakeSome() {
+    for (var i = 0; i < Turn; i++) {
+      lock (_making) {
+        if (_playback is null || !_knows || Stopwatch.GetElapsedTime(_heardOf).TotalSeconds > Alone) { return false; }
+        if (_before > 0) {
+          _before--;
+          Voice(_input);
+          _path!.Fill(_piece, _behind);
+          continue;
+        }
+        var free = _playback.GetFramesAvailable();
+        if (_holds - free >= (int)(_ahead * VehicleVoice.Rate) || free < Piece) {
+          KeepUp();
+          return false;
+        }
+        Make(_frames, _path!, _input);
+        _playback.PushBuffer(_frames);
+        _made += Piece;
+      }
+    }
+    return true;
   }
 
   /// <summary>
@@ -172,13 +212,13 @@ public partial class VehicleSound : AudioStreamPlayer3D, IThreadPoolWorkItem {
   /// How far ahead to make it, s. As little as possible, since the engine answers the pedal that much later, but each
   /// gap crackles: after one it is made further ahead, and slowly less far again.
   /// </summary>
-  private float KeepUp(float seconds) {
+  private void KeepUp() {
     var gaps = _playback!.GetSkips();
-    _plays += seconds;
     // It always begins with one, as nothing is made yet.
-    var late = gaps > _gaps && _plays > 0.5f;
-    _gaps = gaps;
-    return _ahead = late ? MathF.Min(Furthest, _ahead + 0.05f) : MathF.Max(Ahead, _ahead - (seconds * 0.002f));
+    var late = _full && gaps > _gaps;
+    Gaps += late ? gaps - _gaps : 0;
+    _ahead = late ? MathF.Min(Furthest, _ahead + 0.05f) : MathF.Max(Ahead, _ahead - 0.00001f);
+    (_gaps, _full) = (gaps, true);
   }
 
   /// <summary>A way that begins now.</summary>
@@ -195,7 +235,6 @@ public partial class VehicleSound : AudioStreamPlayer3D, IThreadPoolWorkItem {
   }
 
   private bool Begin() {
-    if (_working) { return false; }
     if (_playing.Count >= Most) {
       var quietest = _playing[0];
       foreach (var other in _playing) {
@@ -208,16 +247,25 @@ public partial class VehicleSound : AudioStreamPlayer3D, IThreadPoolWorkItem {
     _playback = GetStreamPlayback() as AudioStreamGeneratorPlayback;
     if (_playback is null) { return false; }
     Path();
-    (_made, _ready, _waited, _quiet) = (0, 0, 1.0 / 60.0, 0.0);
-    (_holds, _gaps, _plays) = (_playback.GetFramesAvailable(), 0, 0f);
-    _playing.Add(this);
+    (_made, _before, _waited, _quiet) = (0, 0, 1.0 / 60.0, 0.0);
+    (_holds, _gaps, Gaps, _ahead) = (_playback.GetFramesAvailable(), 0, 0, Ahead);
+    (_knows, _full) = (false, false);
+    lock (_playing) {
+      _playing.Add(this);
+      if (_maker is null) {
+        _maker = new Thread(MakeAll) { Name = "Vehicle sounds", IsBackground = true, Priority = ThreadPriority.AboveNormal };
+        _maker.Start();
+      }
+    }
     return true;
   }
 
   private void Hush() {
-    if (_playback is null) { return; }
-    _playback = null;
-    _playing.Remove(this);
+    lock (_playing) { _playing.Remove(this); }
+    lock (_making) {
+      if (_playback is null) { return; }
+      (_playback, _knows) = (null, false);
+    }
     Stop();
   }
 
