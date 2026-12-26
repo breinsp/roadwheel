@@ -97,7 +97,9 @@ public partial class VehicleSound : AudioStreamPlayer3D, IThreadPoolWorkItem {
     }
 
     var input = Listen();
-    var makesNone = !input.Running && input.Speed < 0.3f && input.Rotor < 0.02f;
+    // Without its engine a jet still has the wind to be heard, by whoever sits in it.
+    var glides = _vehicle.Spec.Wings is not null && input.Inside > 0f && input.Air >= 1f;
+    var makesNone = !input.Running && input.Speed < 0.3f && input.Rotor < 0.02f && !glides;
     _loud = SoundPath.Gain(away, Reach, _unit, Falls, Flies(_vehicle.Spec)) * (0.3f + (0.7f * input.Load));
     if (_playback is null && (makesNone || !Begin())) { return; }
     _waited += delta;
@@ -248,9 +250,10 @@ public partial class VehicleSound : AudioStreamPlayer3D, IThreadPoolWorkItem {
         velocity.Length(), Math.Clamp(Muffled * 1.5f, 0f, 1f));
     }
     // In the air there is nothing for its tires to roll on.
-    if (spec.Wings is not null && _vehicle.GroundUnder(spec.Wheels.Count - 1) is null) { (speed, slip) = (0f, 0f); }
     if (spec.Wings is { } wings) {
-      return new VoiceInput(_vehicle.EngineRuns, sim.EngineRpm, sim.Load, speed, slip, grit, Sink: Strain(wings), Air: _vehicle.Velocity.Length(), Inside: Math.Clamp(Muffled * 1.5f, 0f, 1f));
+      var flies = _vehicle.GroundUnder(spec.Wheels.Count - 1) is null;
+      if (flies) { (speed, slip) = (0f, 0f); }
+      return new VoiceInput(_vehicle.EngineRuns, sim.EngineRpm, sim.Load, speed, slip, grit, Sink: flies ? Strain(wings) : 0f, Air: _vehicle.Velocity.Length(), Inside: Math.Clamp(Muffled * 1.5f, 0f, 1f));
     }
     return new VoiceInput(_vehicle.EngineRuns, sim.EngineRpm, sim.Load, speed, slip, grit);
   }
@@ -259,7 +262,7 @@ public partial class VehicleSound : AudioStreamPlayer3D, IThreadPoolWorkItem {
   internal float Strain(WingSpec wings) {
     var (velocity, basis) = (_vehicle.Velocity, _vehicle.GlobalBasis);
     var speed = velocity.Length();
-    if (speed < 25f || _vehicle.Sim.Stands()) { return 0f; }
+    if (speed < 25f) { return 0f; }
     var angle = MathF.Abs(MathF.Atan2(-velocity.Dot(basis.Y), -velocity.Dot(basis.Z)));
     // As hard as its stick lets it, it pulls some two thirds of what its wings could do.
     var stalls = Mathf.SmoothStep(0.38f, 0.72f, angle / wings.Stall);

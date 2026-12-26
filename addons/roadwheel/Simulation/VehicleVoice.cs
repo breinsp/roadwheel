@@ -148,7 +148,7 @@ public sealed class VehicleVoice {
   /// </summary>
   [MethodImpl(MethodImplOptions.AggressiveOptimization)]
   public void Render(Span<float> to, Span<float> behind, in VoiceInput input) {
-    IsSilent = !input.Running && _rpm < 40f && input.Speed < 0.3f && _speed < 0.3f && _spool < 0.02f && (_rotor is null || _rotor.Stands(input));
+    IsSilent = !input.Running && _rpm < 40f && input.Speed < 0.3f && _speed < 0.3f && _spool < 0.02f && (_rotor is null || _rotor.Stands(input)) && (_cabin is null || _cabin.IsStill(input));
     if (IsSilent || to.Length == 0) {
       to.Clear();
       behind.Clear();

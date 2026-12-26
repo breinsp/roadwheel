@@ -29,6 +29,9 @@ internal sealed class JetCabin {
   /// <summary>How far one sits in it, at this sample.</summary>
   public float Inside => _inside;
 
+  /// <summary>Whether nobody sits in it, or no air goes by.</summary>
+  public bool IsStill(in VoiceInput input) => (input.Inside <= 0f && _inside <= 0f) || (input.Air < 1f && _air < 1f);
+
   /// <summary>What it does during the next piece. False if nobody sits in it.</summary>
   public bool Begin(int samples, in VoiceInput input) {
     _airStep = (Math.Clamp(input.Air, 0f, 500f) - _air) / samples;
@@ -89,7 +92,8 @@ internal sealed class JetCabin {
     _shake += (_shakes - _shake) * 0.0045f;
     _shakeSlow += (_shake - _shakeSlow) * 0.0009f;
     var lump = Math.Clamp((_shake - _shakeSlow) * 34f, -1.5f, 1.5f);
-    var strikes = MathF.Max(0f, MathF.Abs(lump) - 0.25f) * shaking;
+    // Never quite nothing: numbers too small to be told from it take a processor far longer.
+    var strikes = MathF.Max(1e-9f, (MathF.Abs(lump) - 0.25f) * shaking);
     _knock += ((strikes * noise) - _knock) * 0.3f;
     var buffets = (_frame.Next(strikes * _growl * 0.10f) * 0.09f) + ((_growl2 - _growlSlow) * strikes * 0.42f)
       + (_panel.Next(_knock) * 0.075f) + (_panel2.Next(_knock) * 0.03f) + (_rush2 * strikes * 0.10f);
