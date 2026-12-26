@@ -130,11 +130,11 @@
     { "name": "Driver", "role": "driver", "pose": "inside", "eye": [-0.72, 1.84, -1.8], "door": [-2.4, 0.5, -1.4] },
     { "name": "Gunner", "role": "gunner", "pose": "inside", "turret": 0, "aims": true, "eye": [-0.4, 0.58, -0.5], "door": [-2.4, 0.5, 0.6] },
     { "name": "Commander", "role": "commander", "pose": "inside", "turret": 0, "eye": [0.42, 0.74, -0.24], "door": [2.4, 0.5, 0.6] },
-    { "name": "Scout 1", "role": "passenger", "pose": "inside", "eye": [-0.5, 1.95, 1.8], "door": [-0.55, 0.5, 4.2] },
-    { "name": "Scout 2", "role": "passenger", "pose": "inside", "eye": [0.5, 1.95, 1.8], "door": [0.55, 0.5, 4.2] },
-    { "name": "Scout 3", "role": "passenger", "pose": "inside", "eye": [-0.5, 1.95, 2.35], "door": [-0.55, 0.5, 4.9] },
-    { "name": "Scout 4", "role": "passenger", "pose": "inside", "eye": [0.5, 1.95, 2.35], "door": [0.55, 0.5, 4.9] },
-    { "name": "Scout 5", "role": "passenger", "pose": "inside", "eye": [-0.5, 1.95, 2.9], "door": [-0.55, 0.5, 5.6] },
-    { "name": "Scout 6", "role": "passenger", "pose": "inside", "eye": [0.5, 1.95, 2.9], "door": [0.55, 0.5, 5.6] }
+    { "name": "Scout 1", "role": "passenger", "pose": "inside", "facing": 90, "eye": [-0.9, 1.95, 1.8], "door": [-0.55, 0.5, 4.2] },
+    { "name": "Scout 2", "role": "passenger", "pose": "inside", "facing": 270, "eye": [0.9, 1.95, 1.8], "door": [0.55, 0.5, 4.2] },
+    { "name": "Scout 3", "role": "passenger", "pose": "inside", "facing": 90, "eye": [-0.9, 1.95, 2.35], "door": [-0.55, 0.5, 4.9] },
+    { "name": "Scout 4", "role": "passenger", "pose": "inside", "facing": 270, "eye": [0.9, 1.95, 2.35], "door": [0.55, 0.5, 4.9] },
+    { "name": "Scout 5", "role": "passenger", "pose": "inside", "facing": 90, "eye": [-0.9, 1.95, 2.9], "door": [-0.55, 0.5, 5.6] },
+    { "name": "Scout 6", "role": "passenger", "pose": "inside", "facing": 270, "eye": [0.9, 1.95, 2.9], "door": [0.55, 0.5, 5.6] }
   ]
 }
