@@ -3,6 +3,7 @@ namespace Roadwheel;
 
 using System;
 using System.Runtime.CompilerServices;
+using System.Runtime.Intrinsics;
 using static VehicleVoice;
 
 /// <summary>
@@ -11,15 +12,16 @@ using static VehicleVoice;
 /// moment, until the turbines have caught up. Measured against recordings. No Godot in here.
 /// </summary>
 internal sealed class RotorVoice {
-  // Where the teeth of its gears meet and its turbines turn, Hz, and how loud that is in the cockpit and outside.
-  private static readonly (float Hertz, float In, float Out, bool Turbine)[] _whines = [
-    (467f, 0.016f, 0.012f, false), (934f, 0.012f, 0.020f, false), (1410f, 0.010f, 0.018f, false), (2115f, 0.005f, 0.012f, false),
-    (2790f, 0.006f, 0.026f, true), (2826f, 0.005f, 0.023f, true), (4640f, 0.002f, 0.018f, true), (5580f, 0.001f, 0.012f, true),
-  ];
+  // Where the teeth of its gears meet, and then its turbines turn, Hz, and how loud that is in the cockpit and outside.
+  private static readonly Vector256<float>
+    _hertz = Vector256.Create(467f, 934f, 1410f, 2115f, 2790f, 2826f, 4640f, 5580f),
+    _in = Vector256.Create(0.016f, 0.012f, 0.010f, 0.005f, 0.006f, 0.005f, 0.002f, 0.001f),
+    _out = Vector256.Create(0.012f, 0.020f, 0.018f, 0.012f, 0.026f, 0.023f, 0.018f, 0.012f);
 
   private readonly float _blades, _tailBlades, _hitFades, _hitRises, _deepens;
   private readonly float[] _trim, _tailTrim;
-  private readonly float[] _phases = new float[_whines.Length], _strays = new float[_whines.Length];
+  private readonly Notes _notes = new(362436069, 0.0012f, 0.35f, 14f);
+  private Vector256<float> _loudIn, _loudOut;
   private Ring _slap, _slap2, _panel, _panel2, _frame;
   private uint _seed = 88172645;
   private float _turns, _sink, _air, _inside, _turnStep, _sinkStep, _airStep, _insideStep;
@@ -159,22 +161,19 @@ internal sealed class RotorVoice {
     return outside + (((inside * 1.2f) - outside) * _inside);
   }
 
-  /// <summary>
-  /// The song of its gears and turbines. Each note strays a little by itself: held quite still, it would be an organ.
-  /// </summary>
+  /// <summary>The song of its gears and turbines.</summary>
   [MethodImpl(MethodImplOptions.AggressiveInlining)]
   private float Whine(float speed, float works, out float cabin) {
-    var outside = cabin = 0f;
-    for (var i = 0; i < _whines.Length; i++) {
-      var (hertz, @in, @out, turbine) = _whines[i];
-      _strays[i] += (Noise() - _strays[i]) * 0.0012f;
+    if (_notes.IsDue) {
       // The gears turn with the blades. The turbines turn faster the more there is to do.
-      _phases[i] = Turn(_phases[i], hertz * (turbine ? 0.45f + (0.47f * MathF.Min(1f, speed)) + (0.1f * works) : speed) * (1f + (0.35f * _strays[i])));
-      var wave = Sine(_phases[i]) * (1f + (14f * _strays[i]));
-      cabin += wave * @in * (turbine ? 0.6f + (0.6f * works) : 0.35f + (0.9f * works));
-      outside += wave * @out * (turbine ? 0.7f + (0.5f * works) : 0.4f + (0.6f * works));
+      static Vector256<float> Both(float gears, float turbines) => Vector256.Create(Vector128.Create(gears), Vector128.Create(turbines));
+      _notes.Set(_hertz * Both(speed, 0.45f + (0.47f * MathF.Min(1f, speed)) + (0.1f * works)));
+      _loudIn = _in * Both(0.35f + (0.9f * works), 0.6f + (0.6f * works));
+      _loudOut = _out * Both(0.4f + (0.6f * works), 0.7f + (0.5f * works));
     }
-    return outside;
+    var waves = _notes.Next();
+    cabin = Vector256.Dot(waves, _loudIn);
+    return Vector256.Dot(waves, _loudOut);
   }
 
   private float[] Uneven(int count, float how) {

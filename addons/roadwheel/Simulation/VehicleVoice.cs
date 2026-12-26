@@ -12,9 +12,9 @@ using System.Runtime.CompilerServices;
 /// <param name="Slip">0 to 1, how much the tires squeal, or the tracks, dragged round a bend.</param>
 /// <param name="Grit">0 is a smooth road, 1 loose stones.</param>
 /// <param name="Rotor">0 to 1, how fast its rotor turns.</param>
-/// <param name="Sink">0 to 1, how much its blades cut through their own wake: coming down, or in a tight bend.</param>
-/// <param name="Air">m/s, how fast it flies. Only a helicopter asks.</param>
-/// <param name="Inside">0 outside, 1 in the cockpit of a helicopter. See <see cref="VehicleVoice.HasCockpit"/>.</param>
+/// <param name="Sink">0 to 1, how much its blades cut through their own wake: coming down, or in a tight bend. For a jet, how near its wings are to what they bear.</param>
+/// <param name="Air">m/s, how fast it flies. Only what has a cockpit asks.</param>
+/// <param name="Inside">0 outside, 1 in the cockpit. See <see cref="VehicleVoice.HasCockpit"/>.</param>
 public readonly record struct VoiceInput(bool Running, float Rpm, float Load, float Speed, float Slip, float Grit, float Rotor = 0f, float Sink = 0f, float Air = 0f, float Inside = 0f);
 
 /// <summary>
@@ -95,6 +95,7 @@ public sealed class VehicleVoice {
   private float _muffler, _muffler2, _rumbleSlow, _rush, _rushSlow, _air, _airSlow, _hit, _untilClatter;
   private float _roar, _roarSlow, _hiss, _wander, _tire, _tireSlow;
   private readonly RotorVoice? _rotor;
+  private readonly JetCabin? _cabin;
   private readonly bool _jet, _burner;
   private float _deep, _deepSlow, _crackle, _burns;
   private float _whine, _whine2, _starter, _squeal, _links, _strike, _lands, _trembles;
@@ -129,6 +130,7 @@ public sealed class VehicleVoice {
     for (var i = 0; i < _tones.Length; i++) { _block[i] = Ring.At(_tones[i] / MathF.Sqrt(_size) / (1f + (0.45f * _growl)) * (1f + (0.06f * Noise())), 2.2f / _tones[i]); }
     if (spec.Rotor is { } rotor) { _rotor = new RotorVoice(rotor); }
     (_jet, _burner) = (spec.Wings is not null, spec.Wings?.Burner ?? false);
+    if (_jet) { _cabin = new JetCabin(_burner); }
     _plate = Ring.At(2150f, 0.006f);
   }
 
@@ -136,7 +138,7 @@ public sealed class VehicleVoice {
   public bool HasSides => _jet;
 
   /// <summary>Whether it knows what it sounds like from inside. Others are only muffled there.</summary>
-  public bool HasCockpit => _rotor is not null;
+  public bool HasCockpit => _rotor is not null || _cabin is not null;
 
   /// <summary>Makes the next piece, about -1 to 1.</summary>
   public void Render(Span<float> to, in VoiceInput input) => Render(to, default, input);
@@ -181,6 +183,7 @@ public sealed class VehicleVoice {
     var grit = Math.Clamp(input.Grit, 0f, 1f);
 
     _rotor?.Begin(to.Length, input);
+    var sits = _cabin?.Begin(to.Length, input) ?? false;
     for (var i = 0; i < to.Length; i++) {
       // On the way down to nothing, rounding may lead past it, and roots and powers of less than that are no numbers.
       (_rpm, _load) = (MathF.Max(0f, _rpm + rpmStep), MathF.Max(0f, _load + loadStep));
@@ -193,11 +196,17 @@ public sealed class VehicleVoice {
         sound += 0.05f * Sine(_starter * 3f) + (0.03f * Sine(_starter * 8f));
       }
       if (_rotor is not null) { sound = _rotor.Next(noise, sound - _burns, _burns, _load); }
-      else if (_jet && behind.Length > 0) {
-        behind[i] = MathF.Tanh((_burns * 0.7f) + Jet(noise));
-        sound = ((sound - _burns) * 0.7f) + Tires(noise, grit);
+      else if (_jet) {
+        var (tires, roar) = (Tires(noise, grit), Jet(noise));
+        // Its fan ahead of it, and the gas behind it, where somebody asks for them apart.
+        var (ahead, gas) = behind.Length > 0 ? (((sound - _burns) * 0.7f) + tires, MathF.Tanh((_burns * 0.7f) + roar)) : ((sound * 0.7f) + roar + tires, 0f);
+        if (sits) {
+          var cabin = _cabin!.Next(_spool, _load, tires + (sound * 0.1f));
+          (ahead, gas) = (ahead + ((cabin - ahead) * _cabin.Inside), gas * (1f - _cabin.Inside));
+        }
+        if (behind.Length > 0) { behind[i] = gas; }
+        sound = ahead;
       }
-      else if (_jet) { sound = (sound * 0.7f) + Jet(noise) + Tires(noise, grit); }
       else { sound += _link > 0f ? Tracks(noise, grit) * _heavy : Tires(noise, grit); }
       to[i] = MathF.Tanh(sound * (1f + (0.5f * _growl)));
     }

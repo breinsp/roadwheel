@@ -186,6 +186,10 @@ it beats, and how much there is of each octave, follows a recording made in one.
 
 A jet roars deep, more than in proportion to its power, and crackles at full power.
 
+In its cockpit (`JetCabin`) the roar stays behind and only growls through the frame. The turbines sing over it, two of them, never quite in tune, and
+the air rushes along the canopy, more than anything else once it is fast. In a hard turn, near a stall or behind its air brakes, the air leaves the wings in lumps,
+a dozen a second, that shake the frame and rattle what is screwed to it. No recording was at hand to measure this one against.
+
 A sound takes its time to arrive, 343 m each second (`SoundPath`). It is kept for as long as it is on its way, and comes from where the
 vehicle was when it made it. Since the way gets shorter and then longer, the pitch falls as it goes by. The air swallows the high tones
 first, so a jet 8 km away is a rumble. Its fan sings ahead of it and its gas roars behind it, so it is loudest after it has passed. Wind
@@ -198,7 +202,7 @@ To turn, a tracked vehicle speeds up its engine, on the spot with the clutch ope
 The sound is made 0.18 s ahead, and up to 0.35 s for a while after a slow frame has left a gap in it.
 
 `vehicle.Sound` plays it. It is an `AudioStreamPlayer3D`, so bus and volume are set there; `Reach` is how far it can be heard
-and `Falls` how quickly it gets quieter. `Muffled` is for a listener in a closed cab, or in the cockpit of a helicopter. The loudest 12 vehicles can be heard (`VehicleSound.Most`), and their sound is made on other threads.
+and `Falls` how quickly it gets quieter. `Muffled` is for a listener in a closed cab, or in the cockpit of what flies. The loudest 12 vehicles can be heard (`VehicleSound.Most`), and their sound is made on other threads.
 
 `engine`, `cylinders` and `turbo` in a vehicle's file change it. `tools/test.sh listen` drives each preset for 24 seconds and writes
 what that sounds like to `artifacts/voices`, and lets a jet and a helicopter fly by.
