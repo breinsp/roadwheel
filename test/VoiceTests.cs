@@ -31,6 +31,7 @@ public static class VoiceTests {
     tests.Add("voice", "Turned off, a helicopter runs down by ear: its beat gets slower, and quieter", RunsDown);
     tests.Add("voice", "Pulled up hard, a rotor slows down for a moment", Sags);
     tests.Add("voice", "Tracks and tires can be heard rolling", Rolls);
+    tests.Add("voice", "Tracks clatter, and are no hiss", Clatters);
     foreach (var blueprint in Garage.All.Append(Garage.Helicopter).Append(Garage.Plane).Append(Fighter(EngineKind.Turbofan)).Append(Fighter(EngineKind.TwinTurbofan))) {
       tests.Add("voice", $"{blueprint.Name} never makes a sound that is no number", () => StaysFinite(blueprint));
     }
@@ -368,6 +369,18 @@ public static class VoiceTests {
     var hums = spec.Rotor!.Speed * 5f * spec.Rotor.TailBlades / MathF.Tau;
     float Pitch(float[] sound) => Enumerable.Range(-60, 81).Select(i => hums * (1f + (i / 1000f))).MaxBy(hertz => At(sound, hertz));
     Check(Pitch(pulls) < Pitch(after) * 0.99f, $"{Pitch(pulls)} Hz as it pulls up, {Pitch(after)} Hz after");
+  }
+
+  private static void Clatters() {
+    var spec = Garage.Tank.Build();
+    foreach (var inside in new[] { 0f, 1f }) {
+      var sound = Steady(new VehicleVoice(spec), new VoiceInput(true, spec.Engine.RedlineRpm * 0.5f, 0.4f, 9f, 0f, 0f, Inside: inside), 4f, 1);
+      var steps = sound.Skip(1).Zip(sound, (now, before) => (double)(now - before)).ToArray();
+      var square = steps.Average(step => step * step);
+      var peaks = steps.Average(step => Math.Pow(step, 4)) / (square * square);
+      // 3 is noise, in which no moment stands out.
+      Check(peaks > 3.6, $"inside {inside}: peaks {peaks}");
+    }
   }
 
   private static void Rolls() {

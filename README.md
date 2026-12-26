@@ -60,7 +60,7 @@ A gamepad works too, except for choosing a seat by number.
 - **Engine and gearbox**: torque curve, clutch, automatic gears, engine braking.
 - **Exhaust, dust and smoke** by engine load, ground, speed and slip, in one draw call a vehicle.
 - **Sound** worked out while it plays: cylinders that fire in turn, the length of the exhaust pipe, diesel knock,
-  turbo or gas turbine, tires and track links. No recordings.
+  turbo or gas turbine, tires, and tracks that clatter link by link and growl from afar. No recordings.
 - **Damage**: soot, dents, parts that fall off, thrown tracks, bare rims, a dead engine, and burnt wrecks without their turret.
   All of it is eight bytes to send.
 - **Lights** that glow, are seen from afar and light the road; a lamp that was knocked off stays dark.

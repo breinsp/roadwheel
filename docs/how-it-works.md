@@ -176,6 +176,13 @@ six frequencies, and the fan and the intake hiss. No two strokes are alike in ti
 measuring recordings of trucks, a car and a tank with a gas turbine: the share of each third of an octave, how sharp the peaks are,
 and how much one turn of the camshaft resembles the next.
 
+What runs on tracks has a sound of its own on top (`TrackVoice`). Each link of both belts falls, is run over and bites into the sprocket, and that
+blow rings in a plate of steel at eight frequencies. Most links lie well and a few are loose, so a belt has a pattern that comes round again. The upper
+half slaps on the rollers, the final drives howl, and dry pins squeal, above all in a bend. Below that the ground rumbles in time with the links and
+the lowest orders of the crankshaft growl: that is what is left over a kilometer. The heavier, the lower it rings and the farther it is
+heard: 2.2 km for the lightest, 4 km for a battle tank. Inside, the engine is behind a wall and the links beat below the feet. How sharp the
+clatter is and how it is spread over the octaves was compared with recordings of an Abrams.
+
 A rotor gives a short blow as each blade passes, no two alike, in a rush of air that never dies away between them, much as in recordings. It slaps when it comes down through its own wake or
 flies a tight bend. The small one hums. The blades hit harder the more they carry and the faster it flies. Pulled up hard, they slow down for a
 second until the turbines have caught up, and all that turns with them gets lower. A small helicopter has smaller, faster gears

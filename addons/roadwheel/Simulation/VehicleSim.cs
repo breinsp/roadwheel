@@ -252,6 +252,17 @@ public sealed partial class VehicleSim {
     }
   }
 
+  /// <summary>
+  /// How belts and engine turn in something that is moved along its way without being driven, m/s: for whoever sees and
+  /// hears it from afar.
+  /// </summary>
+  public void Pretend(float speed) {
+    for (var t = 0; t < TrackSpeeds.Length; t++) { TrackSpeeds[t] = speed / Spec.Tracks[t].SprocketRadius; }
+    var share = Math.Clamp(MathF.Abs(speed) / 8f, 0f, 1f);
+    Drive.EngineSpeed = Mathf.Lerp(Spec.Engine.IdleRpm, Spec.Engine.RedlineRpm * 0.65f, share) / RpmPerRad;
+    Load = 0.55f * share;
+  }
+
   /// <summary>The steering that drives a circle of this curvature (1/m, right positive).</summary>
   public float SteerFor(float curvature, float speed) {
     var most = MaxCurvature(speed);
