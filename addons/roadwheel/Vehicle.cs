@@ -12,6 +12,8 @@ using Godot;
 public partial class Vehicle : RigidBody3D {
   /// <summary>Seconds of standing still, without input, until a vehicle costs nothing.</summary>
   private const float RestAfter = 1f;
+  /// <summary>Longer than its landing gear needs to fold, s.</summary>
+  private const float SettlesAfter = 3f;
 
   private RayCast3D[][] _rays = [];
   private Rid[] _groundIds = [];
@@ -23,6 +25,10 @@ public partial class Vehicle : RigidBody3D {
   private bool _displayOnly;
   private readonly List<(int Turret, CollisionShape3D Shape)> _turretShapes = [];
   private VehiclePose? _shown;
+  // What everything was moved to last, and for how long nothing has had to be moved since.
+  private VehiclePose? _moved;
+  private float _settled;
+  private bool _ran;
   private bool _lights;
 
   public VehicleSpec Spec { get; private set; } = null!;
@@ -76,6 +82,8 @@ public partial class Vehicle : RigidBody3D {
       _displayOnly = value;
       FreezeMode = FreezeModeEnum.Kinematic;
       Freeze = value;
+      Unsettle();
+      WakeEffects();
       SetProcess(value);
       if (value) {
         Timeline.Clear();
@@ -110,6 +118,8 @@ public partial class Vehicle : RigidBody3D {
   public float Speed => Velocity.Dot(Forward);
   /// <summary>Parked and asleep in the physics engine.</summary>
   public bool IsResting => Sleeping;
+  /// <summary>Nothing of it moves, simulated or only shown, so there is nothing to bring up to date. Its engine may run.</summary>
+  public bool IsSettled => _displayOnly ? _settled >= SettlesAfter : Sleeping;
 
   /// <param name="visuals">False on a dedicated server: no meshes are made.</param>
   /// <param name="effects">Exhaust, dust and smoke; only with visuals.</param>
@@ -216,11 +226,13 @@ public partial class Vehicle : RigidBody3D {
   public override void _PhysicsProcess(double delta) {
     if (!_displayOnly) { Simulate((float)delta); }
     else if (IsPhysicsInterpolatedAndEnabled()) { Follow(delta); }
+    else if (!IsProcessing()) { SetProcess(true); }
   }
 
   public override void _Process(double delta) {
     // With physics interpolation the engine smooths between ticks; without, every frame is its own.
-    if (_displayOnly && !IsPhysicsInterpolatedAndEnabled()) { Follow(delta); }
+    if (!_displayOnly || IsPhysicsInterpolatedAndEnabled()) { SetProcess(false); }
+    else { Follow(delta); }
   }
 
   private void Follow(double delta) {
@@ -228,6 +240,18 @@ public partial class Vehicle : RigidBody3D {
     var from = pose.Position;
     foreach (var turret in Turrets) { turret.Reload = MathF.Max(0f, turret.Reload - (float)delta); }
     if (!Timeline.Advance(delta, pose)) { return; }
+    // Most vehicles are parked. Somebody else may have moved it, too.
+    var stands = _moved is { } moved && pose.StandsLike(moved) && GlobalPosition.DistanceSquaredTo(moved.Position) < 1e-4f && TurretsAre(pose);
+    if (stands) { _settled += (float)delta; }
+    else { Unsettle(); }
+    if (IsSettled) {
+      if (EngineRuns != _ran) {
+        _ran = !_ran;
+        WakeEffects();
+      }
+      return;
+    }
+    (_moved ??= new VehiclePose(Spec)).CopyFrom(pose);
     GlobalTransform = pose.Transform;
     var far = 2f + (2f * pose.Velocity.Length() * (float)delta);
     if (from.DistanceSquaredTo(pose.Position) > far * far) {
@@ -239,6 +263,24 @@ public partial class Vehicle : RigidBody3D {
       (Turrets[i].Yaw, Turrets[i].Pitch) = (pose.Turrets[i].X, pose.Turrets[i].Y);
     }
     _model?.Refresh((float)delta);
+  }
+
+  private void Unsettle() {
+    if (_settled >= SettlesAfter) { WakeEffects(); }
+    _settled = 0f;
+  }
+
+  // Smoke and sound switch themselves off while there is none.
+  private void WakeEffects() {
+    Sound?.SetProcess(true);
+    _model?.Effects?.SetProcess(true);
+  }
+
+  private bool TurretsAre(VehiclePose pose) {
+    for (var i = 0; i < Turrets.Length; i++) {
+      if (MathF.Abs(Turrets[i].Yaw - pose.Turrets[i].X) > 0.002f || MathF.Abs(Turrets[i].Pitch - pose.Turrets[i].Y) > 0.002f) { return false; }
+    }
+    return true;
   }
 
   /// <summary>The controls that bring the nose of something with wings to a direction. See <see cref="VehicleSim.Toward"/>.</summary>
@@ -480,6 +522,7 @@ public partial class Vehicle : RigidBody3D {
     Sim.Reset();
     Sleeping = false;
     _still = 0f;
+    Unsettle();
     if (_displayOnly) { ReadPose(_shown!); }
     if (IsInsideTree()) { ResetPhysicsInterpolation(); }
     _model?.Moved();
@@ -514,6 +557,7 @@ public partial class Vehicle : RigidBody3D {
     var before = Sim.Damage;
     if (damage == before) { return; }
     Sim.Damage = damage;
+    Unsettle();
     for (var i = 0; i < Turrets.Length; i++) {
       Turrets[i].Stuck = damage.Has(VehiclePart.Turret, i);
       Turrets[i].Silent = damage.Has(VehiclePart.Gun, i);

@@ -88,6 +88,22 @@ public sealed class VehiclePose {
     return 2f * MathF.Asin(MathF.Min(1f, MathF.Min((a - b).Length(), (a + b).Length()) / 2f)) * 2f;
   }
 
+  /// <summary>Whether it stands still, nothing on it turns, and nobody could tell it from another pose.</summary>
+  public bool StandsLike(VehiclePose other) {
+    if (Velocity.LengthSquared() > 0.0004f || Spin.LengthSquared() > 0.0004f || Position.DistanceSquaredTo(other.Position) > 1e-6f || TurnedFrom(other) > 1e-3f) { return false; }
+    if (MathF.Abs(Steer - other.Steer) > 0.01f || MathF.Abs(EngineSpeed - other.EngineSpeed) > 0.5f || MathF.Abs(Load - other.Load) > 0.01f || Gear != other.Gear || !Surfaces.Equals(other.Surfaces)) { return false; }
+    for (var i = 0; i < Speeds.Length; i++) {
+      if (MathF.Abs(Speeds[i]) > 0.02f || MathF.Abs(other.Speeds[i]) > 0.02f) { return false; }
+    }
+    for (var i = 0; i < Hubs.Length; i++) {
+      if (MathF.Abs(Hubs[i] - other.Hubs[i]) > 0.001f) { return false; }
+    }
+    for (var i = 0; i < Turrets.Length; i++) {
+      if (Turrets[i].DistanceSquaredTo(other.Turrets[i]) > 1e-6f) { return false; }
+    }
+    return true;
+  }
+
   /// <summary>Goes on straight for a while.</summary>
   public void Advance(float seconds) {
     Position += Velocity * seconds;

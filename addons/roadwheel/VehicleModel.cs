@@ -452,6 +452,9 @@ public partial class VehicleModel : Node3D {
       Name = $"Belt{index}", Multimesh = mesh,
       CustomAabb = new Aabb(-spec.Size, spec.Size * 2f),
     };
+    // It is part of what is drawn between two ticks, but its links are not: they are where they are for a tick. The engine would
+    // work out all of them in every picture, and it does so on the wrong thread where drawing has one of its own.
+    node.TreeEntered += () => RenderingServer.MultimeshSetPhysicsInterpolated(mesh.GetRid(), false);
     AddChild(node);
 
     var ends = new Node3D[2];
