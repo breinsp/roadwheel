@@ -192,14 +192,15 @@ public sealed class VehicleVoice {
       (_speed, _slip) = (MathF.Max(0f, _speed + speedStep), MathF.Max(0f, _slip + slipStep));
       _spool += (spool - _spool) * spools;
       var noise = Noise();
-      var sound = _fans is not null ? _fans.Ahead(noise, _spool, _load, out _burns) : _turbine ? Turbine(noise) : Pistons(noise, fires, slowFades, fastFades, opens, share);
+      var power = _load < 1e-9f ? 0f : _load;
+      var sound = _fans is not null ? _fans.Ahead(noise, _spool, power, out _burns) : _turbine ? Turbine(noise) : Pistons(noise, fires, slowFades, fastFades, opens, share);
       if (cranks) {
         _starter = Turn(_starter, 95f + (0.45f * _rpm));
         sound += 0.05f * Sine(_starter * 3f) + (0.03f * Sine(_starter * 8f));
       }
       if (_rotor is not null) { sound = _rotor.Next(noise, sound - _burns, _burns, _load); }
       else if (_jet) {
-        var (tires, roar) = (Tires(noise, grit), _fans?.Behind(noise, _spool, _load) ?? Jet(noise));
+        var (tires, roar) = (Tires(noise, grit), _fans?.Behind(noise, _spool, power) ?? Jet(noise));
         // Its fan ahead of it, and the gas behind it, where somebody asks for them apart.
         var (ahead, gas) = behind.Length > 0 ? (((sound - _burns) * 0.7f) + tires, MathF.Tanh((_burns * 0.7f) + roar)) : ((sound * 0.7f) + roar + tires, 0f);
         if (sits) {
@@ -295,7 +296,7 @@ public sealed class VehicleVoice {
     // Waves so strong that they stand up steeply, now and then.
     _crackle += ((MathF.Max(0f, roar - 0.12f) * noise) - _crackle) * 0.5f;
     var strong = _load * MathF.Sqrt(_load);
-    var burns = _burner ? Math.Clamp((_load - 0.86f) * 10f, 0f, 1f) : 0f;
+    var burns = _burner ? TurbofanVoice.Burns(_load) : 0f;
     return (roar * (0.35f + (2.6f * strong) + (1.2f * burns))) + (_crackle * strong * (2.2f + (2.8f * burns)));
   }
 

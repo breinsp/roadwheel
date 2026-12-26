@@ -79,7 +79,8 @@ internal sealed class TurbofanVoice {
     _crackle += ((MathF.Max(0f, roar - 0.10f) * noise) - _crackle) * 0.65f;
 
     // The second engine lights a moment after the first.
-    var wanted = _burner ? Burns(load) : 0f;
+    // Never quite out: numbers too small to be told from nothing take a processor far longer.
+    var wanted = _burner ? MathF.Max(1e-9f, Burns(load)) : 0f;
     _lit += (wanted - _lit) * 0.0009f;
     _litToo += ((_twin ? _lit : wanted) - _litToo) * (_twin ? 0.00022f : 0.0009f);
     var lit = 0.5f * (_lit + _litToo);
@@ -95,7 +96,8 @@ internal sealed class TurbofanVoice {
     var throbs = _twin ? 1f + (0.32f * Sine(_throb)) : 1f;
 
     var strong = load * MathF.Sqrt(load);
-    return 0.8f * ((((roar * (0.3f + (2.3f * strong) + (0.9f * lit))) + (boom * _low)) * throbs)
+    // It dies away with the turbine.
+    return 0.8f * MathF.Min(1f, spool * 4f) * ((((roar * (0.3f + (2.3f * strong) + (0.9f * lit))) + (boom * _low)) * throbs)
       + (tear * ((0.07f + (0.6f * strong)) * (1f + (0.3f * lit)))) + (_crackle * strong * (3.6f + (4.6f * lit))));
   }
 
