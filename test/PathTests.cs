@@ -17,6 +17,7 @@ public static class PathTests {
     tests.Add("path", "The same with frames of any length, and places told now and then", Uneven);
     tests.Add("path", "From afar only the deep part arrives", Deep);
     tests.Add("path", "A jet sings ahead and roars behind", Sides);
+    tests.Add("path", "The blades of a helicopter slap ahead of it as it flies fast", Slaps);
     tests.Add("path", "Whoever goes along hears it as it is made", Aboard);
     tests.Add("path", "Something that jumps does not click", Jumps);
     tests.Add("path", "Nothing that flies anyhow makes a sound that is no number", StaysFinite);
@@ -127,6 +128,25 @@ public static class PathTests {
     Check(levels[1].Roar > levels[1].Whine * 2f, $"{levels[1].Whine} whine and {levels[1].Roar} roar behind");
   }
 
+  private static void Slaps() {
+    var spec = Garage.Helicopter.Build();
+    // How loud it is 300 m away, and how far its peaks stand out, coming and going.
+    (float Level, float Peak) Of(float way, float speed) {
+      var (voice, path) = (new VehicleVoice(spec), new SoundPath(6000f, 60f, 0.62f, flies: true, hasSides: true, slaps: true));
+      var (front, rest, piece, heard) = (new float[256], new float[256], new float[256], new List<float>());
+      for (var i = 0; i < 1200; i++) {
+        voice.Render(front, rest, new VoiceInput(true, spec.Engine.RedlineRpm * 0.95f, 0.7f, 0f, 0f, 0f, Rotor: 1f, Air: speed));
+        path.Follow(256.0 / Rate, Vector3.Zero, new Vector3(0f, 40f, -300f), Vector3.Zero, Vector3.Back * way);
+        path.Pass(front, rest, piece);
+        if (i > 850) { heard.AddRange(piece); }
+      }
+      return (Level(heard), heard.Max(MathF.Abs) / Level(heard));
+    }
+    var (comes, goes, hovers) = (Of(1f, 60f), Of(-1f, 60f), Of(1f, 0f));
+    GD.Print($"      coming {comes.Level:0.000} with peaks of {comes.Peak:0.0}, going {goes.Level:0.000} with {goes.Peak:0.0}, hovering {hovers.Level:0.000} with {hovers.Peak:0.0}");
+    Check(comes.Peak > goes.Peak * 1.15f && comes.Peak > hovers.Peak * 1.15f && comes.Level > goes.Level, $"{comes} coming, {goes} going, {hovers} hovering");
+  }
+
   private static void Aboard() {
     var path = new SoundPath(10000f, 38f, 0.8f, flies: true, hasSides: true);
     Vector3 Flies(double t) => new((float)(Math.Sin(t * 0.5) * 100.0), 300f, (float)(-150.0 * t));
@@ -186,11 +206,11 @@ public static class PathTests {
   private static void FlyBys() {
     foreach (var (name, file, distance, height, speed, load, unit, reach) in new[] {
       ("jet-100m", "a-10", 60f, 80f, 150f, 0.9f, 38f, 10000f), ("jet-2km", "a-10", 1900f, 600f, 150f, 0.9f, 38f, 10000f),
-      ("helicopter-100m", "uh-60", 60f, 80f, 65f, 0.65f, 26f, 6000f) }) {
+      ("helicopter-100m", "uh-60", 60f, 80f, 65f, 0.65f, 60f, 6000f) }) {
       var spec = VehicleConfig.Load($"res://demo/vehicles/{file}.json").Build();
       var voice = new VehicleVoice(spec);
-      var input = new VoiceInput(true, spec.Engine.RedlineRpm * 0.95f, load, 0f, 0f, 0f, spec.Rotor is null ? 0f : 1f);
-      var path = new SoundPath(reach, unit, spec.Rotor is null ? 0.62f : 0.7f, flies: true, voice.HasSides);
+      var input = new VoiceInput(true, spec.Engine.RedlineRpm * 0.95f, load, 0f, 0f, 0f, spec.Rotor is null ? 0f : 1f, Air: speed);
+      var path = new SoundPath(reach, unit, 0.62f, flies: true, voice.HasSides, slaps: spec.Rotor is not null);
       var (front, behind, piece, heard) = (new float[256], new float[256], new float[256], new List<short>());
       const float Before = 25f, After = 35f;
       var highest = 0f;

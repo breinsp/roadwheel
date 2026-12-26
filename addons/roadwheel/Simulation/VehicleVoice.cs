@@ -30,6 +30,7 @@ public sealed class VehicleVoice {
 
   private const float HotGas = 480f;  // speed of sound in the pipe, m/s
   private const float Starter = 0.75f;  // s
+  private const float Coasts = 3.5f;  // s, the turbines of a helicopter that are turned off
 
   /// <summary>Two poles that ring at a frequency.</summary>
   internal struct Ring {
@@ -132,8 +133,8 @@ public sealed class VehicleVoice {
     _plate = Ring.At(2150f, 0.006f);
   }
 
-  /// <summary>Whether it sounds different from the front and from behind.</summary>
-  public bool HasSides => _jet;
+  /// <summary>Whether it sounds different from the front and from behind: the fan and the gas of a jet, the slap of a rotor.</summary>
+  public bool HasSides => _jet || _rotor is not null;
 
   /// <summary>Whether it knows what it sounds like from inside. Others are only muffled there.</summary>
   public bool HasCockpit => _rotor is not null || _cabin is not null || _tracks is not null;
@@ -142,7 +143,7 @@ public sealed class VehicleVoice {
   public void Render(Span<float> to, in VoiceInput input) => Render(to, default, input);
 
   /// <summary>
-  /// The same in two parts, for something with <see cref="HasSides"/>: what it sends ahead, and the gas behind it.
+  /// The same in two parts, for something with <see cref="HasSides"/>: what it sends ahead, and the rest: the gas behind a jet, and all of a rotor but its slap.
   /// </summary>
   [MethodImpl(MethodImplOptions.AggressiveOptimization)]
   public void Render(Span<float> to, Span<float> behind, in VoiceInput input) {
@@ -169,7 +170,6 @@ public sealed class VehicleVoice {
     var speedStep = (MathF.Abs(input.Speed) - _speed) / to.Length;
     var slipStep = (Math.Clamp(input.Slip, 0f, 1f) - _slip) / to.Length;
     var fires = input.Running && !cranks ? 1f : 0.16f;
-    var runs = MathF.Min(1f, rpm / _engine.IdleRpm);
 
     // Gas leaves a cylinder during part of a turn, so the pulses get shorter with the speed.
     var turn = MathF.Max(rpm, 150f) / 60f / Rate;
@@ -178,7 +178,7 @@ public sealed class VehicleVoice {
     var share = Math.Clamp(rpm / _engine.RedlineRpm, 0f, 1.1f);
     var opens = MathF.Min(0.9f, (0.07f + (0.1f * load) + (0.12f * share)) / _size / (1f + (0.5f * _growl)));
     var spool = (_turbine ? MathF.Max(input.Running ? 0.34f : 0f, MathF.Max(load, share * 0.8f)) : _engine.Turbo ? load * share : 0f);
-    var spools = 1f - MathF.Exp(-1f / (Rate * (_turbine ? 1.1f : 0.6f)));
+    var spools = 1f - MathF.Exp(-1f / (Rate * (!_turbine ? 0.6f : !input.Running && input.Rotor > 0.02f ? Coasts : 1.1f)));
     var grit = Math.Clamp(input.Grit, 0f, 1f);
 
     _rotor?.Begin(to.Length, input);
@@ -196,7 +196,11 @@ public sealed class VehicleVoice {
         _starter = Turn(_starter, 95f + (0.45f * _rpm));
         sound += 0.05f * Sine(_starter * 3f) + (0.03f * Sine(_starter * 8f));
       }
-      if (_rotor is not null) { sound = _rotor.Next(noise, sound - _burns, _burns, _load); }
+      if (_rotor is not null) {
+        var rest = _rotor.Next(noise, sound - _burns, _burns, _load, out var slap);
+        if (behind.Length > 0) { (behind[i], sound) = (MathF.Tanh(rest), slap); }
+        else { sound = rest + slap; }
+      }
       else if (_jet) {
         var (tires, roar) = (Tires(noise, grit), _fans?.Behind(noise, _spool, power) ?? Jet(noise));
         // Its fan ahead of it, and the gas behind it, where somebody asks for them apart.
@@ -208,7 +212,7 @@ public sealed class VehicleVoice {
         if (behind.Length > 0) { behind[i] = gas; }
         sound = ahead;
       }
-      else { sound = _tracks?.Next(sound, _rpm, _load, runs, grit) ?? sound + Tires(noise, grit); }
+      else { sound = _tracks?.Next(sound, _rpm, _load, MathF.Min(1f, _rpm / _engine.IdleRpm), grit) ?? sound + Tires(noise, grit); }
       to[i] = MathF.Tanh(sound * (1f + (0.5f * _growl)));
     }
   }

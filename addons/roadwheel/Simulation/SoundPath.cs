@@ -21,7 +21,7 @@ public sealed class SoundPath {
   private readonly record struct Place(double At, Vector3 Position, Vector3 Forward);
 
   private readonly float _reach, _unit, _falls;
-  private readonly bool _flies;
+  private readonly bool _flies, _slaps;
   private readonly float[] _front;
   private readonly float[]? _behind;
   private readonly Place[] _places;
@@ -41,7 +41,7 @@ public sealed class SoundPath {
   /// <summary>As much louder it is at every distance.</summary>
   public float Times { get; set; } = 1f;
 
-  /// <summary>As much louder as it gets close by, at most.</summary>
+  /// <summary>As much louder as it gets close by, at most. Blades that pass overhead may be a third louder than for who goes along.</summary>
   public float Most { get; set; } = 1.41f;
 
   /// <summary>Where the vehicle was when it made what is heard now.</summary>
@@ -52,8 +52,9 @@ public sealed class SoundPath {
   /// <param name="falls">1 is half as loud at twice the distance; less carries farther.</param>
   /// <param name="flies">Ground, wind and direction change what flies, and what is heard as far.</param>
   /// <param name="hasSides">Whether it sounds different from the front and from behind.</param>
-  public SoundPath(float reach, float unit, float falls, bool flies, bool hasSides) {
-    (_reach, _unit, _falls, _flies) = (reach, unit, falls, flies);
+  /// <param name="slaps">What goes ahead are the blades of a rotor, and the rest goes everywhere.</param>
+  public SoundPath(float reach, float unit, float falls, bool flies, bool hasSides, bool slaps = false) {
+    (_reach, _unit, _falls, _flies, _slaps) = (reach, unit, falls, flies, slaps);
     var length = (int)((reach / Speed * 1.5f + 1f) * Rate);
     _front = new float[length];
     _behind = hasSides ? new float[length] : null;
@@ -134,7 +135,7 @@ public sealed class SoundPath {
     var way = ear - from;
     var distance = MathF.Max(way.Length(), 0.1f);
 
-    var (wanted, level) = (Math.Clamp(_late * (1f - _aboard) * Rate, 3f, _front.Length - length - 2048f), Gain(distance, _reach, _unit, _falls, _flies, Times, Most));
+    var (wanted, level) = (Math.Clamp(_late * (1f - _aboard) * Rate, 3f, _front.Length - length - 2048f), Gain(distance, _reach, _unit, _falls, _flies, Times, Most * (_slaps ? 1.35f - (0.35f * _aboard) : 1f)));
     var change = wanted - _lag;
     var jumps = MathF.Abs(change) > 0.3f * Rate;
     // As fast as it can still be told to be the same sound. If it cannot be, it dies away and comes back there.
@@ -147,8 +148,11 @@ public sealed class SoundPath {
       if (_behind is not null) {
         // The fan sings ahead, the gas roars behind, most of all half to the side.
         var back = (1f - (forward.Dot(way) / distance)) * 0.5f;
-        frontLevel = Mathf.Lerp(1f, 3.2f - (2.85f * back), free);
-        behindLevel = Mathf.Lerp(1f, 0.4f + (0.8f * Mathf.SmoothStep(0.2f, 0.75f, back)) - (0.25f * Mathf.SmoothStep(0.85f, 1f, back)), free);
+        if (_slaps) { frontLevel = Mathf.Lerp(1f, Mathf.Lerp(2.2f, 0.15f, Mathf.SmoothStep(0.05f, 0.75f, back)), free); }
+        else {
+          frontLevel = Mathf.Lerp(1f, 3.2f - (2.85f * back), free);
+          behindLevel = Mathf.Lerp(1f, 0.4f + (0.8f * Mathf.SmoothStep(0.2f, 0.75f, back)) - (0.25f * Mathf.SmoothStep(0.85f, 1f, back)), free);
+        }
       }
       var rises = MathF.Max(0f, -way.Y / distance);
       echo = 0.5f * free * Mathf.SmoothStep(0.01f, 0.06f, rises);

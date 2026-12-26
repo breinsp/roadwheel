@@ -120,8 +120,9 @@ internal sealed class TrackVoice {
           belt.Strike += belt.Links[(belt.Link + (belt.Wheel * 11)) % belt.Links.Length] * hard * 0.22f * (0.7f + (0.6f * Noise()));
         }
       }
-      belt.Strike *= 0.962f;
-      belt.Joint *= 0.9965f;
+      // Never quite nothing, here and below: numbers too small to be told from it take a processor far longer.
+      belt.Strike = MathF.Max(1e-9f, belt.Strike * 0.962f);
+      belt.Joint = MathF.Max(1e-9f, belt.Joint * 0.9965f);
       joints += belt.Joint;
       belt.Lands += ((belt.Strike * (0.25f + noise)) - belt.Lands) * 0.62f;
       // Between two blows steel still grinds on steel.
@@ -137,7 +138,7 @@ internal sealed class TrackVoice {
       _slaps += 0.55f + ((Noise() + 1f) * 0.5f);
       _slap += fast * (0.55f + (0.45f * Noise()));
     }
-    _slap *= 0.9915f;
+    _slap = MathF.Max(1e-9f, _slap * 0.9915f);
     _slapSlow += ((_slap * noise) - _slapSlow) * 0.30f;
     var slaps = ((_skirt.Next(_slapSlow) * 0.21f) + (_skirt2.Next(_slapSlow) * 0.15f)) * (0.7f + (0.3f * _weight));
 
@@ -196,6 +197,7 @@ internal sealed class TrackVoice {
       if (begins) { _squealAt = (640f + (330f * (Noise() + 1f))) * (1.35f - (0.45f * _weight)); }
     }
     _squealSwell += ((_squeals * MathF.Min(1f, 0.3f + (_speed / 4f))) - _squealSwell) * 0.0011f;
+    _squealSwell = MathF.Max(1e-9f, _squealSwell);
     if (_squealSwell < 0.002f) { return 0f; }
     _rough += (noise - _rough) * 0.02f;
     _squeal = Turn(_squeal, _squealAt * (1f + (0.55f * _rough) + (0.06f * fast)));

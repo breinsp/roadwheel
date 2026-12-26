@@ -304,12 +304,12 @@ public partial class VehicleModel : Node3D {
     }
     if (VehicleLights.Has(spec)) { AddChild(Lights = VehicleLights.Create(spec)); }
     if (spec.Rotor is { } rotor) {
-      AddChild(_rotor = new MeshInstance3D { Name = "Rotor", Position = rotor.Hub, Mesh = Blades(rotor.Radius, rotor.Blades, rotor.Chord, rotor.Radius * 0.018f) });
+      AddChild(_rotor = new MeshInstance3D { Name = "Rotor", Position = rotor.Hub, Mesh = Blades(rotor.Radius, rotor.Blades, i => MathF.Tau * i / rotor.Blades, rotor.Chord, rotor.Radius * 0.018f) });
       _rotor.AddChild(_sweep = Sweep(rotor.Radius, rotor.Blades, rotor.Speed / 50f, rotor.Radius * -0.012f));
       if (rotor.TailRadius > 0f) {
         // On its side, so that it pushes across.
         AddChild(_tailRotor = new Node3D { Name = "TailRotor", Position = rotor.TailHub, Rotation = new Vector3(0f, 0f, MathF.PI / 2f) });
-        _tailRotor.AddChild(new MeshInstance3D { Mesh = Blades(rotor.TailRadius, rotor.TailBlades, rotor.Chord * 0.5f, 0f) });
+        _tailRotor.AddChild(new MeshInstance3D { Mesh = Blades(rotor.TailRadius, rotor.TailBlades, rotor.TailTurn, rotor.Chord * 0.5f, 0f) });
         _tailRotor.GetChild(0).AddChild(_tailSweep = Sweep(rotor.TailRadius, rotor.TailBlades, MathF.Tau / rotor.TailBlades, 0f));
       }
     }
@@ -411,15 +411,16 @@ public partial class VehicleModel : Node3D {
     return new MeshInstance3D { Name = "Sweep", Mesh = mesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
   }
 
+  /// <param name="at">Where each blade is, radians.</param>
   /// <param name="droop">How far the tips hang down, m.</param>
-  private static ArrayMesh Blades(float radius, int count, float chord, float droop) {
+  private static ArrayMesh Blades(float radius, int count, Func<int, float> at, float chord, float droop) {
     var kit = new MeshKit();
     var dark = new Color(0.12f, 0.12f, 0.12f);
     kit.Box(Vector3.Zero, new Vector3(chord * 1.6f, chord * 0.5f, chord * 1.6f), dark.Lightened(0.08f));
     var root = radius * 0.06f;
     for (var i = 0; i < count; i++) {
-      var turn = new Vector3(0f, 360f * i / count, 0f);
-      var way = new Basis(Vector3.Up, MathF.Tau * i / count);
+      var turn = new Vector3(0f, Mathf.RadToDeg(at(i)), 0f);
+      var way = new Basis(Vector3.Up, at(i));
       // Two pieces, the outer one lower: enough to look heavy.
       var (inner, outer) = (radius * 0.55f, radius);
       kit.Part(new PartSpec(way * new Vector3((root + inner) / 2f, 0f, 0f), new Vector3(inner - root, 0.05f, chord), dark) { Turn = turn });
