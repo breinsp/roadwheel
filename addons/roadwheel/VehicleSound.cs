@@ -130,7 +130,8 @@ public partial class VehicleSound : AudioStreamPlayer3D {
       var plays = MathF.Min(VolumeDb, MaxDb);
       (_path.Times, _path.Most) = (Mathf.DbToLinear(VolumeDb - plays), Mathf.DbToLinear(MaxDb - plays));
       _waited = 0.0;
-      GlobalPosition = Aboard ? engine : _path.From;
+      // Where it is drawn, as the camera of whoever rides in it is.
+      GlobalPosition = Aboard ? _vehicle.GetGlobalTransformInterpolated() * _vehicle.Spec.EngineAt : _path.From;
       if (_voice.IsSilent && makesNone && _made > 0 && _quiet > _path.Late + 1f) {
         Hush();
         return;
