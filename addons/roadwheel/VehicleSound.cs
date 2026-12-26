@@ -48,6 +48,11 @@ public partial class VehicleSound : AudioStreamPlayer3D {
   public float Muffled { get; set; }
 
   /// <summary>
+  /// Whether whoever listens rides in it. They hear it at once and as it is made, from whatever side they look at it.
+  /// </summary>
+  public bool Aboard { get; set; }
+
+  /// <summary>
   /// How far away it can still be heard, m. What flies is a rumble at the end of it, and takes half a minute to arrive.
   /// </summary>
   public float Reach {
@@ -120,12 +125,13 @@ public partial class VehicleSound : AudioStreamPlayer3D {
     _quiet = makesNone ? _quiet + delta : 0.0;
     // It is made on the other thread, which only has to be told how things stand.
     lock (_making) {
-      _path!.Follow(_waited, ear!.Value, engine, _vehicle.Velocity, _vehicle.Forward);
+      _path!.Follow(_waited, ear!.Value, engine, _vehicle.Velocity, _vehicle.Forward, Aboard);
       // The player itself is never louder than that, and cannot know how near this is.
       var plays = MathF.Min(VolumeDb, MaxDb);
       (_path.Times, _path.Most) = (Mathf.DbToLinear(VolumeDb - plays), Mathf.DbToLinear(MaxDb - plays));
       _waited = 0.0;
-      GlobalPosition = _path.From;
+      // Where it is drawn, as the camera of whoever rides in it is.
+      GlobalPosition = Aboard ? _vehicle.GetGlobalTransformInterpolated() * _vehicle.Spec.EngineAt : _path.From;
       if (_voice.IsSilent && makesNone && _made > 0 && _quiet > _path.Late + 1f) {
         Hush();
         return;
