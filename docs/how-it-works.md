@@ -178,7 +178,8 @@ and how much one turn of the camshaft resembles the next.
 
 A rotor gives a short blow as each blade passes, no two alike, in a rush of air that never dies away between them, much as in recordings. It slaps when it comes down through its own wake or
 flies a tight bend. The small one hums. The blades hit harder the more they carry and the faster it flies. Pulled up hard, they slow down for a
-second until the turbines have caught up, and all that turns with them gets lower. `RotorVoice` makes all of this.
+second until the turbines have caught up, and all that turns with them gets lower. A small helicopter has smaller, faster gears
+and is heard at 4 km instead of 6, and a fan in the tail hums high. `RotorVoice` makes all of this.
 
 In its cockpit a helicopter sounds different, not only muffled: the beat comes through the frame, deep, gears and turbines sing overhead, and the
 air rushes along the glass the faster it flies. What is loose rattles as it leaves its own wash, brakes hard or comes down steeply. How strongly all of

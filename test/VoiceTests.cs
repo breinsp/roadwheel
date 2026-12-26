@@ -26,6 +26,7 @@ public static class VoiceTests {
     tests.Add("voice", "A jet sounds different in its cockpit, louder with speed, and shakes in a hard turn", Cabin);
     tests.Add("voice", "Fighters are sharper than a slow jet, and their burner carries for kilometers", Fighters);
     tests.Add("voice", "The wings of a jet strain in a hard turn, and not in level flight", () => Strains(tests));
+    tests.Add("voice", "A small helicopter sings higher and does not carry as far", Small);
     tests.Add("voice", "Pulled up hard, a rotor slows down for a moment", Sags);
     tests.Add("voice", "Tracks and tires can be heard rolling", Rolls);
     foreach (var blueprint in Garage.All.Append(Garage.Helicopter).Append(Garage.Plane).Append(Fighter(EngineKind.Turbofan)).Append(Fighter(EngineKind.TwinTurbofan))) {
@@ -298,6 +299,29 @@ public static class VoiceTests {
     var (low, high) = (0f, new float[sound.Length]);
     for (var i = 0; i < sound.Length; i++) { high[i] = sound[i] - (low += (sound[i] - low) * 0.35f); }
     return Level(high);
+  }
+
+  private static void Small() {
+    var (large, small) = (Garage.Helicopter.Build(), VehicleConfig.Load("res://demo/vehicles/mh-6.json").Build());
+    // The fan in the tail of a Ka-60 has short blades, and many: a note, no beat.
+    var fan = VehicleConfig.Load("res://demo/vehicles/ka-60.json").Build();
+    float[] Hear(VehicleSpec spec) => Steady(new VehicleVoice(spec), new VoiceInput(true, spec.Engine.RedlineRpm * 0.95f, 0.5f, 0f, 0f, 0f, Rotor: 1f), seconds: 2f, settle: 6);
+    // Blades of the small rotor that pass in a second, and how clearly they stand out.
+    foreach (var (spec, hertz) in new[] { (small, 200f / 0.71f * 4f / MathF.Tau), (fan, 200f / 0.7f * 11f / MathF.Tau) }) {
+      var sound = Hear(spec);
+      float Near(float at) => Enumerable.Range(-20, 41).Max(i => At(sound, at * (1f + (i / 1000f))));
+      GD.Print($"      {spec.Name}: {Near(hertz):0.000} at {hertz:0} Hz, {Near(hertz * 1.12f):0.000} beside it");
+      Check(Near(hertz) > Near(hertz * 1.12f) * 1.6f, $"{spec.Name} has no small rotor at {hertz} Hz");
+    }
+    float Reach(VehicleSpec spec) {
+      var vehicle = Vehicle.Create(spec, visuals: false);
+      var sound = VehicleSound.Create(vehicle);
+      var reach = sound.Reach;
+      sound.Free();
+      vehicle.Free();
+      return reach;
+    }
+    Check(Reach(small) < Reach(large) * 0.8f, $"{Reach(small)} m, large {Reach(large)} m");
   }
 
   private static void Sags() {
