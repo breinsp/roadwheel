@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 dotnet build -v q -nologo || exit 1
 [[ -d .godot/imported || -f .godot/global_script_class_cache.cfg ]] || tools/godot.sh --headless --path . --import > /dev/null 2>&1
 mkdir -p artifacts
-suites=("$@"); [[ ${#suites[@]} -eq 0 ]] && suites=(sim flight wings seeds parts config voice path net world road)
+suites=("$@"); [[ ${#suites[@]} -eq 0 ]] && suites=(sim flight wings seeds parts config voice path stalls net world road)
 # Some measure how long something takes, so no more of them at once than the computer has room for.
 room=$(( $(nproc) / 2 )); (( room > 0 )) || room=1
 pids=()
