@@ -83,7 +83,7 @@
     "gun": [0, 0.46, -0.72], "barrelLength": 2.4, "barrelRadius": 0.045,
     "reload": 0.3, "rate": [55, 50], "pitch": [-9, 57],
     "parts": [
-      { "center": [0, 0.05, 0], "size": [1.86, 0.1, 1.86], "round": 18, "shade": 0.5 },
+      { "center": [0, 0.05, 0], "size": [1.86, 0.1, 1.86], "round": 18, "shade": 0.5, "solid": true },
       { "center": [0, 0.41, 0], "size": [0, 0.64, 0], "top": [0.9, 0.86], "lean": 0.05, "solid": true,
         "outline": [[-0.5, -0.92], [0.5, -0.92], [1.04, -0.36], [1.04, 0.78], [0.74, 0.96], [-0.74, 0.96], [-1.04, 0.78], [-1.04, -0.36]] },
       // Where the gun goes up through its front, and plates on the cheeks.
