@@ -74,6 +74,10 @@ public sealed record RotorPlacement {
   /// <summary>0 is no rotor at the tail.</summary>
   public float? TailRadius { get; init; }
   public int? TailBlades { get; init; }
+  /// <summary>Between the two blades of a pair, degrees, if the pairs at the tail cross like scissors.</summary>
+  public float? TailAngle { get; init; }
+  /// <summary>What notes its gears make at full speed, Hz, up to four, the deepest first.</summary>
+  public IReadOnlyList<float>? Gears { get; init; }
   /// <summary>How far it leans to speed up, degrees.</summary>
   public float? Tilt { get; init; }
   /// <summary>How far it leans into a bend at speed, degrees.</summary>
@@ -431,6 +435,9 @@ public sealed record Blueprint {
     var lift = MathF.Pow(power, 2f / 3f) * MathF.Pow(2f * 1.2f * MathF.PI * radius * radius, 1f / 3f);
     Need(lift > Mass * 9.8f * 1.1f, $"{PowerKw:0} kW and a rotor of {radius:0.#} m lift {lift / 9.8f:0} kg, too little for {Mass:0} kg.");
     var tail = Rotor?.TailRadius ?? (radius * 0.2f);
+    var (tailBlades, angle) = (Rotor?.TailBlades ?? 4, Rotor?.TailAngle ?? 0f);
+    Need(angle == 0f || (tailBlades % 2 == 0 && angle > 0f && angle < 720f / tailBlades), $"{tailBlades} blades at the tail can't cross in pairs at {angle:0} degrees.");
+    Need(Rotor?.Gears is not { } gears || (gears.Count <= 4 && gears.All(hertz => hertz is > 0f and < 6000f)), "a rotor has up to four gears, of 1 to 6000 Hz.");
     return new RotorSpec {
       Hub = Rotor?.Hub ?? new Vector3(0f, Height, Length * -0.12f),
       Radius = radius,
@@ -448,7 +455,9 @@ public sealed record Blueprint {
       RollRate = Mathf.DegToRad(Rotor?.RollRate ?? 48f),
       TailHub = Rotor?.TailHub ?? new Vector3(Width * 0.12f, Height * 0.95f, Length * 0.47f),
       TailRadius = tail,
-      TailBlades = Rotor?.TailBlades ?? 4,
+      TailBlades = tailBlades,
+      TailAngle = Mathf.DegToRad(angle),
+      Gears = Rotor?.Gears ?? [],
     };
   }
 

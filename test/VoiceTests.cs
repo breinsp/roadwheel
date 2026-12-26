@@ -27,6 +27,7 @@ public static class VoiceTests {
     tests.Add("voice", "Fighters are sharper than a slow jet, and their burner carries for kilometers", Fighters);
     tests.Add("voice", "The wings of a jet strain in a hard turn, and not in level flight", () => Strains(tests));
     tests.Add("voice", "A small helicopter sings higher and does not carry as far", Small);
+    tests.Add("voice", "Blades that cross like scissors at the tail growl, three and four times what a pair makes", Crosses);
     tests.Add("voice", "Pulled up hard, a rotor slows down for a moment", Sags);
     tests.Add("voice", "Tracks and tires can be heard rolling", Rolls);
     foreach (var blueprint in Garage.All.Append(Garage.Helicopter).Append(Garage.Plane).Append(Fighter(EngineKind.Turbofan)).Append(Fighter(EngineKind.TwinTurbofan))) {
@@ -322,6 +323,20 @@ public static class VoiceTests {
       return reach;
     }
     Check(Reach(small) < Reach(large) * 0.8f, $"{Reach(small)} m, large {Reach(large)} m");
+  }
+
+  // As measured on recordings of an AH-64, whose small rotor makes 142 and 189 Hz, and next to nothing at 236.
+  private static void Crosses() {
+    var spec = VehicleConfig.Load("res://demo/vehicles/ah-64.json").Build();
+    var pair = spec.Rotor!.Speed * 5f * 2f / MathF.Tau;
+    float[] Heard(RotorSpec rotor) {
+      var sound = Steady(new VehicleVoice(spec with { Rotor = rotor }), new VoiceInput(true, spec.Engine.RedlineRpm * 0.95f, 0.5f, 0f, 0f, 0f, Rotor: 1f), seconds: 4f, settle: 6);
+      return [.. Enumerable.Range(1, 5).Select(times => Enumerable.Range(-12, 25).Max(i => At(sound, pair * times * (1f + (i / 1000f)))))];
+    }
+    var (crossed, even) = (Heard(spec.Rotor), Heard(spec.Rotor with { TailAngle = 0f }));
+    GD.Print($"      crossed {string.Join(' ', crossed.Select(at => $"{at:0.000}"))}, even {string.Join(' ', even.Select(at => $"{at:0.000}"))}");
+    Check(crossed[2] > even[2] * 2f && crossed[2] > crossed[0] && crossed[2] > crossed[4] * 3f && crossed[3] > crossed[4] * 2f, $"{string.Join(' ', crossed)} at {pair} Hz and its multiples");
+    Check(MathF.Abs(spec.Rotor.TailTurn(1) - Mathf.DegToRad(55f)) < 0.001f && MathF.Abs(spec.Rotor.TailTurn(2) - MathF.PI) < 0.001f, "the blades are elsewhere");
   }
 
   private static void Sags() {

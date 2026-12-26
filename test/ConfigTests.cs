@@ -167,6 +167,8 @@ public static class ConfigTests {
       ("""{ "style": "van", "details": [{ "center": [0, 1, 0], "size": [1, 1, 1], "outline": [[-1, -1], [1, -1], [0, 0], [1, 1], [-1, 1]] }] }""", "convex"),
       ("""{ "style": "van", "details": [{ "center": [0, 1, 0], "size": [1, 1, 1], "round": 2 }] }""", "sides"),
       ("""{ "style": "van", "balanceZ": 3, "wheels": [{ "x": 1, "z": -1, "steer": true, "drive": true }, { "x": 1, "z": 1 }] }""", "balanceZ"),
+      ("""{ "style": "helicopter", "rotor": { "tailBlades": 3, "tailAngle": 55 } }""", "pairs"),
+      ("""{ "style": "helicopter", "rotor": { "gears": [600, 9000] } }""", "gears"),
     }) {
       var message = "";
       try { VehicleConfig.Parse(json); }

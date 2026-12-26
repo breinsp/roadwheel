@@ -106,6 +106,8 @@ as it does. `rotor` changes what does not fit:
 | `radius`, `chord` | length and width of a blade, m | from `length` |
 | `blades`, `tailBlades` | | 4 |
 | `tailHub`, `tailRadius` | the small rotor; a radius of 0 is none | at the end |
+| `tailAngle` | degrees between the two blades of a pair, if the pairs at the tail cross like scissors, as on an AH-64 | even |
+| `gears` | what notes its gears make at full speed, Hz, up to four, the deepest first | from its size |
 | `tilt`, `bank` | how far it leans to speed up, and into a bend at speed, degrees | 20, 38 |
 | `climbRate`, `sinkRate` | m/s | 9, 8 |
 | `turnRate` | on the spot, degrees per second | 50 |
