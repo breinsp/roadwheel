@@ -106,6 +106,12 @@ public partial class VehicleSound : AudioStreamPlayer3D {
   private static bool Carries(VehicleSpec spec) => spec.Wings is not null || spec.Rotor is not null || spec.IsTracked;
 
   public override void _Process(double delta) {
+    // Parked, as most are: it makes no sound, and none is on its way.
+    if (_playback is null && _vehicle.IsSettled && _vehicle.Sim.Drive.RotorSpeed <= 0.02f && !_vehicle.EngineRuns) {
+      _runs = 0f;
+      if (_vehicle.DisplayOnly) { SetProcess(false); } // the vehicle switches it on again
+      return;
+    }
     var ear = GetViewport().GetCamera3D()?.GlobalPosition;
     var engine = _vehicle.GlobalTransform * _vehicle.Spec.EngineAt;
     var away = ear?.DistanceTo(engine) ?? float.MaxValue;

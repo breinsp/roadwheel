@@ -47,14 +47,28 @@ public partial class VehicleEffects : Node3D {
   /// <summary>Puffs in the air now.</summary>
   public int Count { get; private set; }
 
+  private float _damage, _flames;
+
   /// <summary>
   /// Smoke from the engine: 0 is none, 1 a thick black column. <see cref="Vehicle.Break"/> sets it and
   /// <see cref="Fire"/>; a wreck burns down by itself.
   /// </summary>
-  public float Damage { get; set; }
+  public float Damage {
+    get => _damage;
+    set {
+      _damage = value;
+      if (value > 0f && !IsProcessing()) { SetProcess(true); }
+    }
+  }
 
   /// <summary>Flames from the engine, 0 to 1.</summary>
-  public float Fire { get; set; }
+  public float Fire {
+    get => _flames;
+    set {
+      _flames = value;
+      if (value > 0f && !IsProcessing()) { SetProcess(true); }
+    }
+  }
 
   public static VehicleEffects Create(Vehicle vehicle) {
     var spec = vehicle.Spec;
@@ -81,6 +95,13 @@ public partial class VehicleEffects : Node3D {
   public override void _ExitTree() => _vehicle.Fired -= OnFired;
 
   public override void _Process(double delta) {
+    // Parked, as most are: nothing smokes, and nothing is left of what did.
+    if (Count == 0 && Damage <= 0f && Fire <= 0f && _vehicle.IsSettled && !_vehicle.Damage.Wreck && _vehicle.Sim.Drive.RotorSpeed <= 0.02f && !_vehicle.EngineRuns) {
+      _load = 0f;
+      // Whatever makes smoke again switches this on again.
+      if (_vehicle.DisplayOnly) { SetProcess(false); }
+      return;
+    }
     if (GetViewport().GetCamera3D() is not { } camera) { return; }
     var dt = MathF.Min(0.1f, (float)delta);
     var at = _vehicle.GetGlobalTransformInterpolated();
@@ -250,6 +271,7 @@ public partial class VehicleEffects : Node3D {
   }
 
   private void OnFired(int turret, Transform3D muzzle) {
+    SetProcess(true);
     if (!IsInsideTree() || GetViewport().GetCamera3D() is not { } camera || camera.GlobalPosition.DistanceSquaredTo(muzzle.Origin) > SeenFrom * SeenFrom) { return; }
     var radius = _vehicle.Spec.Turrets[turret].BarrelRadius;
     var way = -muzzle.Basis.Z;

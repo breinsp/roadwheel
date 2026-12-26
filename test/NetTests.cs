@@ -18,6 +18,7 @@ public static class NetTests {
     tests.Add("net", "A damaged pose is refused", BadPoses);
     tests.Add("net", "Late, lost and swapped poses still play evenly", Timeline);
     tests.Add("net", "A timeline waits, catches up and does not smear a jump", Gaps);
+    tests.Add("net", "A shown vehicle that stands is left alone until something happens", Settled);
     tests.Add("net", "The game allows or refuses seats", Seats);
     tests.Add("net", "Seats decided elsewhere are taken over", SeatsApplied);
     foreach (var blueprint in new[] { Garage.Tank, Garage.Pickup }) {
@@ -196,6 +197,51 @@ public static class NetTests {
       Check(shown.Position.X is < 3f or > 499f, $"is on the way at {shown.Position.X}");
     }
     Check(shown.Position.X > 499f, "never arrives");
+  }
+
+  private static void Settled() {
+    var vehicle = Spawn(World(), Garage.Tank.Build());
+    vehicle.PhysicsInterpolationMode = Node.PhysicsInterpolationModeEnum.Off;
+    vehicle.DisplayOnly = true;
+    var (effects, sound) = (vehicle.Model!.Effects!, vehicle.Sound!);
+    var (pose, now) = (new VehiclePose(vehicle.Spec), 100u);
+    void Pass(float seconds) {
+      for (var i = 0; i < seconds * 60f; i++) {
+        vehicle.Timeline.Push(now++, pose);
+        vehicle._Process(1d / 60d);
+      }
+      effects._Process(0.02);
+      sound._Process(0.02);
+    }
+    void Rests(string after) {
+      Pass(5f);
+      Check(vehicle.IsSettled && !effects.IsProcessing() && !sound.IsProcessing(), $"does not come to rest {after}");
+    }
+    Pass(1f);
+    Check(!vehicle.IsSettled, "rests at once");
+    Rests("at first");
+    pose.Position = new Vector3(0f, 0f, 0.02f);
+    Pass(1f);
+    Check(MathF.Abs(vehicle.GlobalPosition.Z - 0.02f) < 0.001f, "does not move a little");
+    Rests("after it moved");
+    pose.Turrets[0] = new Vector2(0.5f, 0f);
+    Pass(1f);
+    Check(MathF.Abs(vehicle.Turrets[0].Yaw - 0.5f) < 0.01f, "does not turn its turret");
+    Rests("after its turret turned");
+    vehicle.GlobalPosition = new Vector3(40f, 0f, 0f);
+    Pass(0.1f);
+    Check(vehicle.GlobalPosition.X < 0.01f, "stays where somebody else moved it");
+    Rests("after it was moved");
+    vehicle.Crew.TrySit(7, 0);
+    Pass(0.1f);
+    Check(effects.IsProcessing() && sound.IsProcessing(), "is silent when its engine starts");
+    vehicle.Crew.Leave(7);
+    Rests("after its engine ran");
+    vehicle.Fire(0);
+    Check(effects.IsProcessing(), "fires without smoke");
+    pose.Speeds[0] = 3f;
+    Pass(5f);
+    Check(!vehicle.IsSettled, "rests while its tracks run");
   }
 
   private static void Seats() {
