@@ -8,14 +8,16 @@ using System.Runtime.CompilerServices;
 /// <param name="Running">Whether the engine is on. It starts and dies away by itself.</param>
 /// <param name="Rpm">Speed of the crankshaft.</param>
 /// <param name="Load">0 to 1, how far the throttle is open.</param>
-/// <param name="Speed">Of wheels or tracks over the ground, m/s.</param>
+/// <param name="Speed">Of wheels or tracks over the ground, m/s. Of the faster track, if they differ.</param>
 /// <param name="Slip">0 to 1, how much the tires squeal, or the tracks, dragged round a bend.</param>
 /// <param name="Grit">0 is a smooth road, 1 loose stones.</param>
 /// <param name="Rotor">0 to 1, how fast its rotor turns.</param>
 /// <param name="Sink">0 to 1, how much its blades cut through their own wake: coming down, or in a tight bend. For a jet, how near its wings are to what they bear.</param>
 /// <param name="Air">m/s, how fast it flies. Only what has a cockpit asks.</param>
 /// <param name="Inside">0 outside, 1 in the cockpit. See <see cref="VehicleVoice.HasCockpit"/>.</param>
-public readonly record struct VoiceInput(bool Running, float Rpm, float Load, float Speed, float Slip, float Grit, float Rotor = 0f, float Sink = 0f, float Air = 0f, float Inside = 0f);
+/// <param name="Belt">Of the first track alone, m/s. Below 0 it runs as fast as <paramref name="Speed"/> says.</param>
+/// <param name="OtherBelt">Of the second one.</param>
+public readonly record struct VoiceInput(bool Running, float Rpm, float Load, float Speed, float Slip, float Grit, float Rotor = 0f, float Sink = 0f, float Air = 0f, float Inside = 0f, float Belt = -1f, float OtherBelt = -1f);
 
 /// <summary>
 /// The sound of a vehicle, worked out from what makes it. Cylinders fire in turn and push a pulse into

@@ -254,13 +254,19 @@ public sealed partial class VehicleSim {
 
   /// <summary>
   /// How belts and engine turn in something that is moved along its way without being driven, m/s: for whoever sees and
-  /// hears it from afar.
+  /// hears it from afar. It goes through its gears, so the engine does not simply follow the belts.
   /// </summary>
   public void Pretend(float speed) {
+    var before = TrackSpeeds.Length > 0 ? TrackSpeeds[0] * Spec.Tracks[0].SprocketRadius : speed;
     for (var t = 0; t < TrackSpeeds.Length; t++) { TrackSpeeds[t] = speed / Spec.Tracks[t].SprocketRadius; }
-    var share = Math.Clamp(MathF.Abs(speed) / 8f, 0f, 1f);
-    Drive.EngineSpeed = Mathf.Lerp(Spec.Engine.IdleRpm, Spec.Engine.RedlineRpm * 0.65f, share) / RpmPerRad;
-    Load = 0.55f * share;
+    var (ratios, redline) = (Spec.Gearbox.Forward, Spec.Engine.RedlineRpm);
+    var turns = MathF.Abs(speed) / _radius[0] * _scale[0] * RpmPerRad;
+    var gear = Math.Clamp(Drive.Gear, 1, ratios.Length);
+    while (gear < ratios.Length && turns * ratios[gear - 1] > redline * 0.8f) { gear++; }
+    while (gear > 1 && turns * ratios[gear - 2] < redline * 0.62f) { gear--; }
+    Drive.Gear = gear;
+    Drive.EngineSpeed = Math.Clamp(turns * ratios[gear - 1], Spec.Engine.IdleRpm, redline) / RpmPerRad;
+    Load = MathF.Abs(speed) < 0.1f ? 0f : speed > before + 0.005f ? 0.85f : speed < before - 0.005f ? 0.1f : 0.45f;
   }
 
   /// <summary>The steering that drives a circle of this curvature (1/m, right positive).</summary>
