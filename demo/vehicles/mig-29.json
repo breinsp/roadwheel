@@ -1,0 +1,133 @@
+{
+  // After the MiG-29: 17.32 m long with its probe, 11.36 m from tip to tip, 4.73 m high, 38 m² of wing, 11 t empty and 15 t to fight, two engines of 81.4 kN. As fast as it is allowed to be without breaking the sound barrier.
+  "style": "plane",
+  "name": "MiG-29",
+  "length": 17.32, "width": 11.36, "height": 3.4, "clearance": 0.93,
+  "mass": 15000, "powerKw": 15000, "topSpeed": 330, "redlineRpm": 15000, "balanceZ": 1.38,
+  "sag": 0.14, "travel": 0.34, "damping": 0.75,
+  "paint": "#7d8f92", "rims": "#4d7a4a",
+  "wings": { "area": 38, "span": 11.36, "thrust": 162.8, "burner": true, "spool": 3.4, "maxLoad": 9, "rollRate": 200, "pitchRate": 48, "stall": 20 },
+  "wheels": [
+    { "x": 0.14, "z": -1.95, "radius": 0.28, "width": 0.13, "steer": true, "brake": false },
+    { "x": 1.55, "z": 1.72, "radius": 0.42, "width": 0.28, "handbrake": true }
+  ],
+  "exhausts": [
+    { "place": [1.08, 1.94, 7.4], "direction": [0, 0, 1], "radius": 0.34 },
+    { "place": [-1.08, 1.94, 7.4], "direction": [0, 0, 1], "radius": 0.34 }
+  ],
+  "engineAt": [0, 1.94, 5],
+  "parts": [
+    // Nose with its probe.
+    { "center": [0, 1.93, -8.4], "size": [0.045, 0.54, 0.045], "round": 6, "turn": [90, 0, 0], "color": "#9aa19f" },
+    { "center": [0, 1.99, -7.775], "size": [1, 0.75, 1], "turn": [-90, 0, 0], "outline": [[-0.174, -0.29], [0.174, -0.29], [0.3, -0.168], [0.3, 0.168], [0.174, 0.29], [-0.174, 0.29], [-0.3, 0.168], [-0.3, -0.168]], "top": [0.167, 0.172], "lean": -0.06, "color": "#5e6867" },
+    { "center": [0, 2.06, -6.975], "size": [1, 0.85, 1], "turn": [-90, 0, 0], "outline": [[-0.267, -0.46], [0.267, -0.46], [0.46, -0.267], [0.46, 0.267], [0.267, 0.46], [-0.267, 0.46], [-0.46, 0.267], [-0.46, -0.267]], "top": [0.652, 0.63], "lean": -0.07, "color": "#5e6867" },
+    // Body: high at the cockpit, flat between the engines.
+    { "center": [0, 2.16, -5.875], "size": [1, 1.35, 1], "turn": [-90, 0, 0], "outline": [[-0.385, -0.62], [0.385, -0.62], [0.55, -0.434], [0.55, 0.434], [0.385, 0.62], [-0.385, 0.62], [-0.55, 0.434], [-0.55, -0.434]], "top": [0.836, 0.742], "lean": -0.1, "solid": true },
+    { "center": [0, 2.2, -4.2], "size": [1, 2, 1], "turn": [-90, 0, 0], "outline": [[-0.42, -0.66], [0.42, -0.66], [0.6, -0.462], [0.6, 0.462], [0.42, 0.66], [-0.42, 0.66], [-0.6, 0.462], [-0.6, -0.462]], "top": [0.917, 0.939], "lean": -0.04, "solid": true, "color": "#5d7264" },
+    { "center": [0, 2.24, -2], "size": [1, 2.4, 1], "turn": [-90, 0, 0], "outline": [[-0.455, -0.55], [0.455, -0.55], [0.65, -0.385], [0.65, 0.385], [0.455, 0.55], [-0.455, 0.55], [-0.65, 0.385], [-0.65, -0.385]], "top": [0.923, 1.2], "lean": -0.04, "solid": true, "color": "#5d7264" },
+    { "center": [0, 2.22, 0.6], "size": [1, 2.8, 1], "turn": [-90, 0, 0], "outline": [[-0.665, -0.4], [0.665, -0.4], [0.95, -0.28], [0.95, 0.28], [0.665, 0.4], [-0.665, 0.4], [-0.95, 0.28], [-0.95, -0.28]], "top": [0.684, 1.375], "lean": 0.02, "solid": true },
+    { "center": [0, 2.18, 4.15], "size": [1, 4.3, 1], "turn": [-90, 0, 0], "outline": [[-0.525, -0.25], [0.525, -0.25], [0.75, -0.175], [0.75, 0.175], [0.525, 0.25], [-0.525, 0.25], [-0.75, 0.175], [-0.75, -0.175]], "top": [1.267, 1.6], "lean": 0.04, "solid": true },
+    // Cockpit: a windscreen of its own, and a bubble that ends in its back.
+    { "center": [0.34, 2.67, -5.625], "size": [1, 0.02, 1], "turn": [-12.788, 13.578, 118.273], "outline": [[-0.103, -0.445], [-0.103, 0.428], [0.196, 0.476], [0.01, -0.459]], "mirror": true, "color": "#1c2a3070", "roughness": 0.1 },
+    { "center": [0.217, 2.805, -5.625], "size": [1, 0.02, 1], "turn": [-25.774, 12.734, 146.127], "outline": [[-0.085, -0.483], [-0.085, 0.473], [0.14, 0.498], [0.03, -0.488]], "mirror": true, "color": "#1c2a3070", "roughness": 0.1 },
+    { "center": [0, 2.85, -5.625], "size": [1, 0.02, 1], "turn": [-30.258, -7.374, 3.731], "outline": [[-0.144, -0.48], [-0.144, 0.512], [0.253, 0.468], [0.035, -0.5]], "color": "#1c2a3070", "roughness": 0.1 },
+    { "center": [0.438, 2.845, -4.825], "size": [1, 0.02, 1], "turn": [-3.355, 3.062, 101.139], "outline": [[-0.168, -0.383], [-0.168, 0.368], [0.194, 0.386], [0.142, -0.37]], "mirror": true, "color": "#1c2a3070", "roughness": 0.1 },
+    { "center": [0.307, 3.09, -4.825], "size": [1, 0.02, 1], "turn": [-7.921, 4.099, 140.489], "outline": [[-0.126, -0.383], [-0.126, 0.375], [0.15, 0.385], [0.102, -0.377]], "mirror": true, "color": "#1c2a3070", "roughness": 0.1 },
+    { "center": [0, 3.17, -4.825], "size": [1, 0.02, 1], "turn": [-10.57, -1.528, 0.28], "outline": [[-0.21, -0.376], [-0.21, 0.387], [0.23, 0.376], [0.19, -0.387]], "color": "#1c2a3070", "roughness": 0.1 },
+    { "center": [0.447, 2.875, -4.075], "size": [1, 0.02, 1], "turn": [-1.404, -1.507, 99.463], "outline": [[-0.167, -0.38], [-0.167, 0.37], [0.138, 0.379], [0.196, -0.37]], "mirror": true, "color": "#1c2a3070", "roughness": 0.1 },
+    { "center": [0.315, 3.125, -4.075], "size": [1, 0.02, 1], "turn": [3.511, -1.9, 140.976], "outline": [[-0.135, -0.374], [-0.135, 0.377], [0.129, 0.375], [0.141, -0.378]], "mirror": true, "color": "#1c2a3070", "roughness": 0.1 },
+    { "center": [0, 3.21, -4.075], "size": [1, 0.02, 1], "turn": [4.572, 1.528, 0.122], "outline": [[-0.21, -0.382], [-0.21, 0.371], [0.19, 0.381], [0.23, -0.37]], "color": "#1c2a3070", "roughness": 0.1 },
+    { "center": [0.407, 2.85, -3.35], "size": [1, 0.02, 1], "turn": [-0.858, -6.584, 107.257], "outline": [[-0.126, -0.357], [-0.126, 0.345], [0.073, 0.358], [0.178, -0.345]], "mirror": true, "color": "#1c2a3070", "roughness": 0.1 },
+    { "center": [0.275, 3.035, -3.35], "size": [1, 0.02, 1], "turn": [8.949, -7.136, 144.984], "outline": [[-0.115, -0.357], [-0.115, 0.354], [0.082, 0.36], [0.149, -0.356]], "mirror": true, "color": "#1c2a3070", "roughness": 0.1 },
+    { "center": [0, 3.1, -3.35], "size": [1, 0.02, 1], "turn": [12.855, 3.27, 0.728], "outline": [[-0.18, -0.37], [-0.18, 0.35], [0.14, 0.367], [0.22, -0.347]], "color": "#1c2a3070", "roughness": 0.1 },
+    { "center": [0.42, 2.81, -5.2], "size": [0.06, 0.34, 0.07], "turn": [0, 0, 14.931], "mirror": true, "color": "#5e6867" },
+    { "center": [0.29, 3.03, -5.2], "size": [0.06, 0.258, 0.07], "turn": [0, 0, 52.125], "mirror": true, "color": "#5e6867" },
+    { "center": [0, 3.1, -5.2], "size": [0.43, 0.05, 0.07], "color": "#5e6867" },
+    { "center": [0.44, 2.87, -3.7], "size": [0.06, 0.336, 0.07], "turn": [0, 0, 11.31], "mirror": true, "color": "#5e6867" },
+    { "center": [0.305, 3.1, -3.7], "size": [0.06, 0.294, 0.07], "turn": [0, 0, 52.696], "mirror": true, "color": "#5e6867" },
+    { "center": [0, 3.18, -3.7], "size": [0.43, 0.05, 0.07], "color": "#5e6867" },
+    { "center": [0, 2.68, -4.5], "size": [0.8, 0.06, 1.9], "color": "#1b1c1a" },
+    { "center": [0, 2.76, -5.3], "size": [0.56, 0.22, 0.36], "color": "#2f5a5c", "top": [0.85, 0.6], "lean": 0.05 },
+    { "center": [0, 2.98, -5.2], "size": [0.2, 0.2, 0.02], "turn": [25, 0, 0], "color": "#2f5a5c50", "roughness": 0.1 },
+    { "center": [0, 2.9, -3.92], "size": [0.44, 0.66, 0.13], "color": "#2c2f28", "turn": [-14, 0, 0] },
+    { "center": [0, 2.9, -4.4], "size": [0.82, 0.58, 1.9], "solid": true, "hidden": true, "top": [0.6, 0.6] },
+    // Its back, down to between the nozzles.
+    { "center": [0, 2.66, -2.525], "size": [1, 1.85, 1], "turn": [-90, 0, 0], "outline": [[-0.301, -0.3], [0.301, -0.3], [0.43, -0.21], [0.43, 0.21], [0.301, 0.3], [-0.301, 0.3], [-0.43, 0.21], [-0.43, -0.21]], "top": [0.953, 1.033], "lean": 0.02, "solid": true },
+    { "center": [0, 2.56, 0], "size": [1, 3.2, 1], "turn": [-90, 0, 0], "outline": [[-0.28, -0.25], [0.28, -0.25], [0.4, -0.175], [0.4, 0.175], [0.28, 0.25], [-0.28, 0.25], [-0.4, 0.175], [-0.4, -0.175]], "top": [1.075, 1.2], "lean": 0.1, "solid": true },
+    { "center": [0, 2.44, 3.3], "size": [1, 3.4, 1], "turn": [-90, 0, 0], "outline": [[-0.231, -0.2], [0.231, -0.2], [0.33, -0.14], [0.33, 0.14], [0.231, 0.2], [-0.231, 0.2], [-0.33, 0.14], [-0.33, -0.14]], "top": [1.212, 1.25], "lean": 0.12, "solid": true, "color": "#5d7264" },
+    { "center": [0, 2.26, 6.25], "size": [1, 2.5, 1], "turn": [-90, 0, 0], "outline": [[-0.119, -0.13], [0.119, -0.13], [0.17, -0.091], [0.17, 0.091], [0.119, 0.13], [-0.119, 0.13], [-0.17, 0.091], [-0.17, -0.091]], "top": [1.941, 1.538], "lean": 0.18, "solid": true, "color": "#5d7264" },
+    // An engine on either side, hanging under the wings, from its intake to its nozzle.
+    { "center": [1.08, 1.5, -2.575], "size": [1, 0.75, 1], "turn": [-90, 0, 0], "outline": [[-0.352, -0.53], [0.352, -0.53], [0.44, -0.424], [0.44, 0.424], [0.352, 0.53], [-0.352, 0.53], [-0.44, 0.424], [-0.44, -0.424]], "top": [0.955, 0.811], "lean": 0.12, "mirror": true, "solid": true, "color": "#93a3a8" },
+    { "center": [1.08, 1.52, -0.9], "size": [1, 2.6, 1], "turn": [-90, 0, 0], "outline": [[-0.376, -0.56], [0.376, -0.56], [0.47, -0.448], [0.47, 0.448], [0.376, 0.56], [-0.376, 0.56], [-0.47, 0.448], [-0.47, -0.448]], "top": [0.936, 0.946], "lean": -0.02, "mirror": true, "solid": true, "color": "#93a3a8" },
+    { "center": [1.08, 1.72, 2], "size": [1, 3.2, 1], "turn": [-90, 0, 0], "outline": [[-0.44, -0.57], [0.44, -0.57], [0.55, -0.456], [0.55, 0.456], [0.44, 0.57], [-0.44, 0.57], [-0.55, 0.456], [-0.55, -0.456]], "top": [0.855, 0.982], "lean": -0.2, "mirror": true, "solid": true, "color": "#93a3a8" },
+    { "center": [1.08, 1.94, 5.075], "size": [1, 2.95, 1], "turn": [-90, 0, 0], "outline": [[-0.424, -0.52], [0.424, -0.52], [0.53, -0.416], [0.53, 0.416], [0.424, 0.52], [-0.424, 0.52], [-0.53, 0.416], [-0.53, -0.416]], "top": [1.038, 1.096], "lean": -0.22, "mirror": true, "solid": true, "color": "#93a3a8" },
+    { "center": [1.08, 1.6, -2.96], "size": [0.7, 0.02, 0.7], "turn": [-90, 0, 0], "color": "#0c0d0e", "mirror": true },
+    { "center": [1.08, 1.94, 6.95], "size": [1, 0.8, 1], "round": 12, "turn": [90, 0, 0], "top": [0.82, 0.82], "color": "#514f49", "mirror": true },
+    { "center": [1.08, 1.94, 7.355], "size": [0.7, 0.02, 0.7], "round": 12, "turn": [90, 0, 0], "color": "#0d0d0d", "mirror": true },
+    // What leads from beside the cockpit into the wings, and the wings.
+    { "center": [0, 2.3, 0], "size": [1, 0.14, 1], "outline": [[0.5, -4.7], [0.72, -4.3], [1.5, -2.4], [1.95, -0.6], [1.95, 1], [0.5, 1]], "turn": [0, 0, 0], "mirror": true, "solid": true },
+    { "center": [1.25, 2.22, 2.4], "size": [1.35, 0.42, 6.6], "top": [0.85, 0.96], "mirror": true, "solid": true },
+    { "center": [1.6, 2.26, 0], "size": [1, 0.15, 1], "outline": [[0, -0.95], [4.02, 2.74], [4.02, 3.36], [0, 2.75]], "turn": [0, 0, -3], "mirror": true, "solid": true },
+    { "center": [1.6, 2.175, 0], "size": [1, 0.03, 1], "outline": [[0.2, -0.6], [3.9, 2.78], [3.9, 3.3], [0.2, 2.7]], "turn": [0, 0, -3], "mirror": true, "color": "#93a3a8" },
+    { "center": [1.6, 2.34, 0], "size": [1, 0.02, 1], "outline": [[0.8, -0.18], [2.3, 1.2], [2.1, 2.6], [0.9, 2.5]], "turn": [0, 0, -3], "mirror": true, "color": "#5d7264" },
+    { "center": [1.6, 2.26, 0], "size": [1, 0.12, 1], "outline": [[0.1, 2.76], [2.25, 3.09], [2.25, 3.67], [0.1, 3.6]], "turn": [0, 0, -3], "mirror": true, "shade": 0.93, "moves": { "flaps": 25 } },
+    { "center": [1.6, 2.26, 0], "size": [1, 0.09, 1], "outline": [[2.3, 3.1], [4, 3.36], [4, 3.86], [2.3, 3.68]], "turn": [0, 0, -3], "mirror": true, "shade": 0.9, "moves": { "roll": 20 } },
+    // Tail: two fins on booms, wings that move as a whole, and air brakes between the nozzles.
+    { "center": [1.72, 2.24, 5.3], "size": [0.4, 0.4, 4], "top": [0.6, 0.95], "mirror": true, "solid": true },
+    { "center": [1.72, 2.4, 0], "size": [1, 0.12, 1], "outline": [[0, 3.3], [0.3, 3.6], [2.28, 6.25], [2.28, 7], [0, 6.7]], "turn": [0, 0, 84], "mirror": true, "solid": true },
+    { "center": [1.72, 2.4, 0], "size": [1, 0.08, 1], "outline": [[0.2, 6.72], [1.75, 6.92], [1.75, 7.5], [0.2, 7.4]], "turn": [0, 0, 84], "mirror": true, "color": "#5d7264", "moves": { "yaw": 25 } },
+    { "center": [1.92, 2.14, 0], "size": [1, 0.1, 1], "outline": [[0, 5.3], [1.95, 7.2], [1.95, 8.2], [1.7, 8.66], [0, 7.75]], "turn": [0, 0, -3.5], "mirror": true, "solid": true, "shade": 0.95, "moves": { "pitch": 14 } },
+    { "center": [0, 2.36, 7.1], "size": [0.7, 0.06, 0.8], "shade": 0.92, "moves": { "brake": -50 } },
+    { "center": [0, 2.02, 7.1], "size": [0.7, 0.06, 0.8], "shade": 0.92, "moves": { "brake": 50 } },
+    // Pylons.
+    { "center": [2.7, 2.05, 1.6], "size": [0.09, 0.28, 1.3], "mirror": true, "color": "#93a3a8" },
+    { "center": [3.65, 2.002, 2.2], "size": [0.09, 0.28, 1.3], "mirror": true, "color": "#93a3a8" },
+    { "center": [4.55, 1.957, 2.8], "size": [0.09, 0.28, 1.3], "mirror": true, "color": "#93a3a8" },
+    // Wheels on their legs.
+    { "center": [0, 0.95, -1.95], "size": [0.13, 1.3, 0.13], "turn": [0, 0, 0], "round": 8, "color": "#aab0ae", "gear": true },
+    { "center": [0, 0.95, -1.6], "size": [0.08, 1, 0.08], "turn": [-38, 0, 0], "round": 6, "color": "#aab0ae", "gear": true },
+    { "center": [0, 0.66, -2.07], "size": [0.16, 0.12, 0.06], "color": "#fff3d0", "lamp": "head", "gear": true },
+    { "center": [0.26, 1.2, -2.2], "size": [0.03, 0.5, 0.9], "mirror": true, "gear": true, "color": "#93a3a8" },
+    { "center": [1.235, 1.01, 1.72], "size": [0.13, 1.206, 0.13], "turn": [0, 0, 11.962], "round": 8, "color": "#aab0ae", "gear": true, "mirror": true },
+    { "center": [1.36, 0.98, 1.36], "size": [0.08, 1, 0.08], "turn": [36, 0, 0], "round": 6, "color": "#aab0ae", "mirror": true, "gear": true },
+    { "center": [1.62, 1.2, 1.8], "size": [0.03, 0.5, 1], "mirror": true, "gear": true, "color": "#93a3a8" },
+    // Small things: the gun on its left, the ball that sees heat, aerials, lights.
+    { "center": [-0.86, 2.4, -3.95], "size": [0.09, 0.5, 0.12], "round": 8, "turn": [90, 0, 0], "color": "#101112" },
+    { "center": [-0.86, 2.4, -3.45], "size": [0.05, 0.14, 0.8], "color": "#1b1c1a" },
+    { "center": [0.22, 2.62, -6.05], "size": [0.18, 0.18, 0.18], "round": 8, "color": "#1b3a44", "roughness": 0.1, "loose": true },
+    { "center": [0, 3, -1.7], "size": [0.03, 0.26, 0.26], "top": [1, 0.5], "lean": 0.06, "color": "#1b1c1a", "loose": true },
+    { "center": [0, 1.5, -5], "size": [0.03, 0.2, 0.24], "color": "#1b1c1a", "loose": true },
+    { "center": [1.72, 2.56, 3.7], "size": [0.2, 0.14, 0.9], "color": "#1b1c1a", "mirror": true, "loose": true },
+    { "center": [5.62, 2.06, 2.75], "size": [0.05, 0.07, 0.18], "color": "#1f7a3a", "roughness": 0.3, "loose": true },
+    { "center": [-5.62, 2.06, 2.75], "size": [0.05, 0.07, 0.18], "color": "#8e1410", "roughness": 0.3, "loose": true },
+    { "center": [0, 2.2, 7.55], "size": [0.07, 0.08, 0.05], "color": "#d8d4c8", "lamp": "tail" }
+  ],
+  "guns": [
+    // 0: one barrel of 30 mm on its left, where the nose points.
+    { "caliber": 30, "onHull": true, "place": [-0.86, 2.4, -4.1], "barrelLength": 0.4, "reload": 0.05, "recoil": 12, "arc": 0, "pitch": [0, 0], "gunParts": [] },
+    // 1: missiles against aircraft.
+    { "caliber": 200, "onHull": true, "place": [0, 1.7, 1.7], "barrelLength": 2, "reload": 1.2, "recoil": 0, "secondOf": 0, "arc": 0, "pitch": [0, 0], "apart": 7.3, "gunParts": [
+        { "center": [2.7, 0.04, 0], "size": [0.21, 3.6, 0.21], "round": 8, "turn": [90, 0, 0], "color": "#d8dad4", "mirror": true },
+        { "center": [2.7, 0.04, -1.92], "size": [0.21, 0.24, 0.21], "round": 8, "turn": [-90, 0, 0], "top": [0.3, 0.3], "color": "#d9dbd6", "mirror": true },
+        { "center": [2.7, 0.04, 1.62], "size": [0.62, 0.02, 0.3], "turn": [0, 0, 45], "color": "#d8dad4", "mirror": true },
+        { "center": [2.7, 0.04, -0.864], "size": [0.496, 0.02, 0.24], "turn": [0, 0, 45], "color": "#d8dad4", "mirror": true },
+        { "center": [2.7, 0.04, 1.62], "size": [0.62, 0.02, 0.3], "turn": [0, 0, -45], "color": "#d8dad4", "mirror": true },
+        { "center": [2.7, 0.04, -0.864], "size": [0.496, 0.02, 0.24], "turn": [0, 0, -45], "color": "#d8dad4", "mirror": true },
+        { "center": [3.65, 0.02, 0.5], "size": [0.15, 2.6, 0.15], "round": 8, "turn": [90, 0, 0], "color": "#d8dad4", "mirror": true },
+        { "center": [3.65, 0.02, -0.92], "size": [0.15, 0.24, 0.15], "round": 8, "turn": [-90, 0, 0], "top": [0.3, 0.3], "color": "#d9dbd6", "mirror": true },
+        { "center": [3.65, 0.02, 1.62], "size": [0.44, 0.02, 0.3], "turn": [0, 0, 45], "color": "#d8dad4", "mirror": true },
+        { "center": [3.65, 0.02, -0.124], "size": [0.352, 0.02, 0.24], "turn": [0, 0, 45], "color": "#d8dad4", "mirror": true },
+        { "center": [3.65, 0.02, 1.62], "size": [0.44, 0.02, 0.3], "turn": [0, 0, -45], "color": "#d8dad4", "mirror": true },
+        { "center": [3.65, 0.02, -0.124], "size": [0.352, 0.02, 0.24], "turn": [0, 0, -45], "color": "#d8dad4", "mirror": true },
+        { "center": [4.55, -0.02, 1.1], "size": [0.15, 2.6, 0.15], "round": 8, "turn": [90, 0, 0], "color": "#d8dad4", "mirror": true },
+        { "center": [4.55, -0.02, -0.32], "size": [0.15, 0.24, 0.15], "round": 8, "turn": [-90, 0, 0], "top": [0.3, 0.3], "color": "#d9dbd6", "mirror": true },
+        { "center": [4.55, -0.02, 2.22], "size": [0.44, 0.02, 0.3], "turn": [0, 0, 45], "color": "#d8dad4", "mirror": true },
+        { "center": [4.55, -0.02, 0.476], "size": [0.352, 0.02, 0.24], "turn": [0, 0, 45], "color": "#d8dad4", "mirror": true },
+        { "center": [4.55, -0.02, 2.22], "size": [0.44, 0.02, 0.3], "turn": [0, 0, -45], "color": "#d8dad4", "mirror": true },
+        { "center": [4.55, -0.02, 0.476], "size": [0.352, 0.02, 0.24], "turn": [0, 0, -45], "color": "#d8dad4", "mirror": true }
+    ] }
+  ],
+  "seats": [
+    { "name": "Pilot", "role": "driver", "turret": 0, "aims": true, "onHull": true, "eye": [0, 3, -4.45], "door": [-1.6, 0.3, -4.6], "floor": 0.95, "hands": [0, 2.72, -4.9] }
+  ]
+}

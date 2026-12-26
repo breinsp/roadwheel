@@ -132,8 +132,8 @@ fast it is follows from `topSpeed`, and how fast it gets there from its thrust. 
 | `rollRate`, `pitchRate` | degrees per second |
 | `stall` | how steeply the air may meet the wings, degrees |
 
-The weight should be just ahead of the main wheels: set `balanceZ`. See [a-10.json](../demo/vehicles/a-10.json) and
-[su-25.json](../demo/vehicles/su-25.json).
+The weight should be just ahead of the main wheels: set `balanceZ`. See [a-10.json](../demo/vehicles/a-10.json),
+[su-25.json](../demo/vehicles/su-25.json), and [f-16.json](../demo/vehicles/f-16.json) and [mig-29.json](../demo/vehicles/mig-29.json) for fighters.
 
 ## A hull and seats of your own
 

@@ -151,6 +151,8 @@ var halfTrack = VehicleConfig.Load("res://vehicles/half-track.json").Build();
 
 <img src="docs/images/su-25.png" alt="A Su-25 with its flaps, rudder, elevators and air brakes out" width="445"> <img src="docs/images/su-25-a-10.png" alt="A Su-25 beside an A-10" width="445">
 
+<img src="docs/images/f-16.png" alt="An F-16 with missiles on its wing tips" width="445"> <img src="docs/images/mig-29.png" alt="A MiG-29 with its two fins and an intake on either side" width="445">
+
 <img src="docs/images/cars.png" alt="A pickup, a desert buggy, a Humvee with a machine gun and an M925 truck, with windows one can see through" width="900">
 
 <img src="docs/images/damage.png" alt="The Abrams with a thrown track, soot and plates on the ground, and burnt out with its turret beside it" width="900">

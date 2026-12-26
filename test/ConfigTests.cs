@@ -218,6 +218,12 @@ public static class ConfigTests {
         Check(MathF.Abs(forward - muzzle) < 0.12f, $"{file} is {forward:0.00} m long with its gun");
       }
     }
+    // What flies, from the tip of its probe to its tail, from wing tip to wing tip, and up to its fin.
+    foreach (var (file, length, span, height) in new[] { ("f-16", 15.06f, 9.96f, 4.88f), ("mig-29", 17.32f, 11.36f, 4.73f) }) {
+      var body = VehicleConfig.Load($"res://demo/vehicles/{file}.json").Build().Parts.SelectMany(MeshKit.Corners).ToArray();
+      var (l, w, h) = (body.Max(c => c.Z) - body.Min(c => c.Z), body.Max(c => c.X) - body.Min(c => c.X), body.Max(c => c.Y));
+      Check(MathF.Abs(l - length) < 0.12f && MathF.Abs(w - span) < 0.12f && MathF.Abs(h - height) < 0.12f, $"{file} is {l:0.00} m long, {w:0.00} m wide and {h:0.00} m high");
+    }
   }
 
   // They have a pivot of their own, and nobody but whoever aims the main gun.

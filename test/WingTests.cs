@@ -114,7 +114,7 @@ public static class WingTests {
   }
 
   private static void HaveSurfaces() {
-    foreach (var name in new[] { "a-10", "su-25" }) {
+    foreach (var name in new[] { "a-10", "su-25", "f-16", "mig-29" }) {
       var moves = VehicleConfig.Load($"res://demo/vehicles/{name}.json").Build().Parts.Where(part => part.Moves is not null).Select(part => part.Moves!).ToList();
       Check(moves.Any(m => m.Roll != 0f) && moves.Any(m => m.Pitch != 0f) && moves.Any(m => m.Yaw != 0f) && moves.Any(m => m.Flaps != 0f), $"{name}: {moves.Count} of them");
       Check(moves.Any(m => m.Brake > 0f) && moves.Any(m => m.Brake < 0f), $"{name}: its air brakes do not open both ways");
@@ -288,7 +288,7 @@ public static class WingTests {
   }
 
   private static void Points() {
-    foreach (var spec in new[] { Garage.Plane.Build(), VehicleConfig.Load("res://demo/vehicles/a-10.json").Build(), VehicleConfig.Load("res://demo/vehicles/su-25.json").Build() }) {
+    foreach (var spec in new[] { Garage.Plane.Build(), VehicleConfig.Load("res://demo/vehicles/a-10.json").Build(), VehicleConfig.Load("res://demo/vehicles/su-25.json").Build(), VehicleConfig.Load("res://demo/vehicles/f-16.json").Build(), VehicleConfig.Load("res://demo/vehicles/mig-29.json").Build() }) {
       foreach (var (yaw, pitch) in new[] { (90f, 0f), (-90f, 0f), (170f, 0f), (3f, 0f), (0f, 30f), (0f, -20f), (20f, -40f), (-120f, 40f) }) {
         var bench = Flying(spec);
         var way = new Basis(Vector3.Up, Mathf.DegToRad(-yaw)) * new Basis(Vector3.Right, Mathf.DegToRad(pitch)) * Vector3.Forward;
@@ -320,7 +320,7 @@ public static class WingTests {
   }
 
   /// <summary>Those that fly, as their files say.</summary>
-  private static VehicleSpec[] Planes() => [.. new[] { "a-10", "su-25" }.Select(name => VehicleConfig.Load($"res://demo/vehicles/{name}.json").Build())];
+  private static VehicleSpec[] Planes() => [.. new[] { "a-10", "su-25", "f-16", "mig-29" }.Select(name => VehicleConfig.Load($"res://demo/vehicles/{name}.json").Build())];
 
   private static void OnItsBack() {
     var hold = new VehicleInput(0f, 0f, Free: true);
