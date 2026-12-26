@@ -75,7 +75,7 @@
     "gun": [0, 0.22, -0.72], "barrelLength": 2.35, "barrelRadius": 0.045,
     "reload": 0.2, "rate": [35, 35], "pitch": [-5, 74],
     "parts": [
-      { "center": [0, 0.02, 0], "size": [2.16, 0.06, 2.16], "round": 18, "shade": 0.55 },
+      { "center": [0, 0.02, 0], "size": [2.16, 0.06, 2.16], "round": 18, "shade": 0.55, "solid": true },
       // A low cone.
       { "center": [0, 0.2, 0], "size": [2.1, 0.36, 1.98], "round": 16, "top": [0.72, 0.68], "lean": 0.06, "solid": true },
       { "center": [0, 0.17, -0.76], "size": [0.62, 0.3, 0.5], "top": [0.8, 0.5], "lean": 0.1, "shade": 0.9 },
