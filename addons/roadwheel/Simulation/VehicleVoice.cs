@@ -9,7 +9,7 @@ using System.Runtime.CompilerServices;
 /// <param name="Rpm">Speed of the crankshaft.</param>
 /// <param name="Load">0 to 1, how far the throttle is open.</param>
 /// <param name="Speed">Of wheels or tracks over the ground, m/s. Of the faster track, if they differ.</param>
-/// <param name="Slip">0 to 1, how much the tires squeal, or the tracks, dragged round a bend.</param>
+/// <param name="Slip">0 to 1, how much the tires squeal, or the tracks scrape, dragged round a bend.</param>
 /// <param name="Grit">0 is a smooth road, 1 loose stones.</param>
 /// <param name="Rotor">0 to 1, how fast its rotor turns.</param>
 /// <param name="Sink">0 to 1, how much its blades cut through their own wake: coming down, or in a tight bend. For a jet, how near its wings are to what they bear.</param>

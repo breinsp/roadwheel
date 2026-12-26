@@ -31,7 +31,7 @@ public static class VoiceTests {
     tests.Add("voice", "Turned off, a helicopter runs down by ear: its beat gets slower, and quieter", RunsDown);
     tests.Add("voice", "Pulled up hard, a rotor slows down for a moment", Sags);
     tests.Add("voice", "Tracks and tires can be heard rolling", Rolls);
-    tests.Add("voice", "Tracks clatter, and are no hiss", Clatters);
+    tests.Add("voice", "The links of a track fall evenly: no hiss, no rattle", Clatters);
     foreach (var blueprint in Garage.All.Append(Garage.Helicopter).Append(Garage.Plane).Append(Fighter(EngineKind.Turbofan)).Append(Fighter(EngineKind.TwinTurbofan))) {
       tests.Add("voice", $"{blueprint.Name} never makes a sound that is no number", () => StaysFinite(blueprint));
     }
@@ -373,13 +373,13 @@ public static class VoiceTests {
 
   private static void Clatters() {
     var spec = Garage.Tank.Build();
-    foreach (var inside in new[] { 0f, 1f }) {
-      var sound = Steady(new VehicleVoice(spec), new VoiceInput(true, spec.Engine.RedlineRpm * 0.5f, 0.4f, 9f, 0f, 0f, Inside: inside), 4f, 1);
-      var steps = sound.Skip(1).Zip(sound, (now, before) => (double)(now - before)).ToArray();
-      var square = steps.Average(step => step * step);
-      var peaks = steps.Average(step => Math.Pow(step, 4)) / (square * square);
-      // 3 is noise, in which no moment stands out.
-      Check(peaks > 3.6, $"inside {inside}: peaks {peaks}");
+    foreach (var (speed, inside) in new[] { (2f, 0f), (2f, 1f), (5f, 0f), (9f, 0f), (9f, 1f) }) {
+      // The engine is off, so there is nothing else to hear.
+      var sound = Steady(new VehicleVoice(spec), new VoiceInput(false, 0f, 0f, speed, 0f, 0f, Inside: inside), 8f, 1);
+      var bursts = sound.Zip(sound.Skip(1), (before, now) => (now - before) * (now - before)).Chunk(Rate / 100).Select(piece => MathF.Sqrt(piece.Average())).Order().ToArray();
+      var (quiet, loudest) = (bursts[bursts.Length / 10] / bursts.Average(), bursts[^(bursts.Length / 200)] / bursts.Average());
+      Check(loudest < (speed < 3f ? 4f : 2.4f), $"at {speed} m/s, inside {inside}, one is {loudest} times as loud as usual");
+      Check(speed > 3f || quiet < 0.5f, $"at {speed} m/s, inside {inside}, there is {quiet} between two of them");
     }
   }
 
