@@ -18,7 +18,7 @@ internal sealed class RotorVoice {
     _in = Vector256.Create(0.016f, 0.009f, 0.006f, 0.0025f, 0.0025f, 0.002f, 0.001f, 0.0004f),
     _out = Vector256.Create(0.012f, 0.020f, 0.018f, 0.012f, 0.011f, 0.010f, 0.009f, 0.006f);
 
-  /// <summary>Its gears and turbine are smaller and faster.</summary>
+  /// <summary>What notes they make here, at full speed.</summary>
   private readonly Vector256<float> _hertz;
   private readonly float _blades, _tailBlades, _hitFades, _hitRises, _deepens;
   private readonly float[] _trim, _tailTrim, _tailGaps;
@@ -29,7 +29,7 @@ internal sealed class RotorVoice {
   private Ring _slap, _slap2, _panel, _panel2, _frame;
   private uint _seed = 88172645;
   private float _turns, _sink, _air, _inside, _turnStep, _sinkStep, _airStep, _insideStep;
-  private float _blade, _beats = 1f, _late = 1f, _hits, _blow, _blowSlow, _slapped, _rushes, _thump, _thumpSlow;
+  private float _blade, _beats = 1f, _late = 1f, _hits, _blow, _blowSlow, _slapped, _snap, _snapped, _snapSlow, _rushes, _thump, _thumpSlow;
   private int _passes, _tailPasses;
   private float _tail, _tailBeats = 1f, _tailBlow, _tailSlow, _tailHit, _buzzes, _padded;
   private float _pink0, _pink1, _pink2, _wash, _washSlow, _hush, _wind, _windSlow, _hum, _humSlow, _drift, _gust, _carries, _shakes, _burnt;
@@ -74,13 +74,15 @@ internal sealed class RotorVoice {
     _insideStep = (Math.Clamp(input.Inside, 0f, 1f) - _inside) / samples;
   }
 
-  /// <summary>One sample.</summary>
+  /// <summary>One sample, without the slap of its blades, which goes ahead of it.</summary>
   /// <param name="noise">-1 to 1.</param>
   /// <param name="starts">What else is to be heard: the starter, and the turbine as it runs up.</param>
   /// <param name="burns">The gas of the turbine.</param>
   /// <param name="load">0 to 1, how much the blades carry.</param>
+  /// <param name="slap">The slap of the blades. In the cockpit there is none.</param>
   [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-  public float Next(float noise, float starts, float burns, float load) {
+  public float Next(float noise, float starts, float burns, float load, out float slap) {
+    slap = 0f;
     // On the way down to nothing, rounding may lead past it.
     (_turns, _sink) = (MathF.Max(0f, _turns + _turnStep), MathF.Max(0f, _sink + _sinkStep));
     (_air, _inside) = (MathF.Max(0f, _air + _airStep), Math.Clamp(_inside + _insideStep, 0f, 1f));
@@ -106,14 +108,18 @@ internal sealed class RotorVoice {
       _passes = (_passes + 1) % _trim.Length;
       _late = 1f + (0.012f * Noise());
       _beats = MathF.Max(0.25f, _trim[_passes] + (0.4f * Noise()));
-      _hits = 1f;
+      (_hits, _snap) = (1f, _beats);
     }
     // A blow is a push and a pull right after it, so that it does not hum. The more a blade carries, the harder it is.
     _hits *= _hitFades;
-    _blow += ((_hits * _beats) - _blow) * _hitRises * (1f + (0.5f * works) + (0.8f * fast));
+    _blow += ((_hits * _beats) - _blow) * _hitRises * (0.35f + (0.65f * full)) * (1f + (0.5f * works) + (0.8f * fast));
     _blowSlow += (_blow - _blowSlow) * 0.022f;
     var blow = _blow - _blowSlow;
     _slapped += ((_hits * _hits * _hits * _beats) - _slapped) * 0.3f;
+    // The faster the blade that comes forward, the steeper the wave it pushes ahead: a crack, over in three milliseconds.
+    _snap *= 0.972f;
+    _snapped += ((_snap * (0.85f + (0.4f * noise))) - _snapped) * 0.4f;
+    _snapSlow += (_snapped - _snapSlow) * 0.09f;
     // The rush comes a little before the blade and goes a little after it.
     var after = MathF.Min(_blade, 1f - _blade) * (_blade > 0.5f ? 1.3f : 1f);
     var near = MathF.Max(0f, 1f - (after * 3.2f));
@@ -144,7 +150,8 @@ internal sealed class RotorVoice {
     _drift += (noise - _drift) * 0.00004f;
     _gust += (Noise() - _gust) * 0.00025f;
 
-    var strong = _turns * _turns * (0.3f + (0.9f * MathF.Min(1.1f, works)));
+    // Slow blades still sweep by to be heard.
+    var strong = _turns * MathF.Sqrt(_turns) * (0.3f + (0.9f * MathF.Min(1.1f, works)));
     var (outside, inside) = (0f, 0f);
     var whines = Whine(speed, works, out var cabin);
 
@@ -153,7 +160,9 @@ internal sealed class RotorVoice {
       var carried = 1f + Math.Clamp(_drift * 60f, -0.3f, 0.3f);
       var air = (deep * (0.055f + (0.27f * _rushes))) + (high * (0.045f + ((0.09f + (0.05f * works) + (0.12f * _sink)) * _rushes)));
       var slaps = (_slap.Next(_slapped * noise) * (0.1f + (0.25f * works * fast) + (0.32f * _sink))) + (_slap2.Next(_slapped * _slapped) * (0.03f + (0.08f * fast) + (0.12f * _sink)));
-      outside = (strong * carried * 1.25f * ((blow * (0.66f + (0.3f * _sink))) + slaps + air + (buzz * _tailLoud)))
+      var cracks = 0.12f + (0.75f * Math.Clamp((_air - 12f) / 40f, 0f, 1f)) + (0.3f * fast) + (0.35f * _sink);
+      slap = strong * (_snapped - _snapSlow) * cracks * (1f - _inside);
+      outside = (strong * carried * 1.65f * ((blow * (0.66f + (0.3f * _sink))) + slaps + air + (buzz * _tailLoud)))
         + (starts * runsUp) + (burns * (0.5f - (0.28f * full) + (0.2f * full * works))) + (whines * full);
     }
 

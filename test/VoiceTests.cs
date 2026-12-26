@@ -28,6 +28,7 @@ public static class VoiceTests {
     tests.Add("voice", "The wings of a jet strain in a hard turn, and not in level flight", () => Strains(tests));
     tests.Add("voice", "A small helicopter sings higher and does not carry as far", Small);
     tests.Add("voice", "Blades that cross like scissors at the tail growl, three and four times what a pair makes", Crosses);
+    tests.Add("voice", "Turned off, a helicopter runs down by ear: its beat gets slower, and quieter", RunsDown);
     tests.Add("voice", "Pulled up hard, a rotor slows down for a moment", Sags);
     tests.Add("voice", "Tracks and tires can be heard rolling", Rolls);
     foreach (var blueprint in Garage.All.Append(Garage.Helicopter).Append(Garage.Plane).Append(Fighter(EngineKind.Turbofan)).Append(Fighter(EngineKind.TwinTurbofan))) {
@@ -214,7 +215,7 @@ public static class VoiceTests {
     Check(Level(sound) is > 0.1f and < 0.6f && Level(slaps) > Level(sound) * 1.05f, $"{Level(sound)}, coming down {Level(slaps)}");
     var voice = new VehicleVoice(spec);
     Steady(voice, flies);
-    Steady(voice, default, 1f, settle: 8);
+    Steady(voice, default, 1f, settle: 16);
     Check(voice.IsSilent, "never falls silent");
   }
 
@@ -337,6 +338,24 @@ public static class VoiceTests {
     GD.Print($"      crossed {string.Join(' ', crossed.Select(at => $"{at:0.000}"))}, even {string.Join(' ', even.Select(at => $"{at:0.000}"))}");
     Check(crossed[2] > even[2] * 2f && crossed[2] > crossed[0] && crossed[2] > crossed[4] * 3f && crossed[3] > crossed[4] * 2f, $"{string.Join(' ', crossed)} at {pair} Hz and its multiples");
     Check(MathF.Abs(spec.Rotor.TailTurn(1) - Mathf.DegToRad(55f)) < 0.001f && MathF.Abs(spec.Rotor.TailTurn(2) - MathF.PI) < 0.001f, "the blades are elsewhere");
+  }
+
+  private static void RunsDown() {
+    var spec = Garage.Helicopter.Build();
+    var voice = new VehicleVoice(spec);
+    Steady(voice, new VoiceInput(true, spec.Engine.RedlineRpm * 0.95f, 0.5f, 0f, 0f, 0f, Rotor: 1f), settle: 6);
+    var last = float.MaxValue;
+    foreach (var turns in new[] { 0.75f, 0.5f, 0.25f }) {
+      var sound = Steady(voice, new VoiceInput(false, 0f, 0f, 0f, 0f, 0f, Rotor: turns), seconds: 4f, settle: 4);
+      var (loud, level) = (new float[sound.Length], 0f);
+      for (var i = 0; i < sound.Length; i++) { loud[i] = level += (MathF.Abs(sound[i]) - level) * 0.02f; }
+      var mean = loud.Average();
+      for (var i = 0; i < loud.Length; i++) { loud[i] -= mean; }
+      var beat = spec.Rotor!.Speed * spec.Rotor.Blades / MathF.Tau * turns;
+      GD.Print($"      at {turns:0.00}: level {Level(sound):0.000}, {At(loud, beat):0.0000} at {beat:0.0} Hz, {At(loud, beat * 1.4f):0.0000} beside it");
+      Check(At(loud, beat) > At(loud, beat * 1.4f) * 3f && Level(sound) < last && Level(sound) > 0.004f, $"{Level(sound)} loud at {turns}, {At(loud, beat)} at {beat} Hz");
+      last = Level(sound);
+    }
   }
 
   private static void Sags() {
