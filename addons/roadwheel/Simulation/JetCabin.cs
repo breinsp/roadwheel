@@ -15,16 +15,29 @@ internal sealed class JetCabin {
   // The fans in front, and what drives them, Hz at full power, and how loud. Its two engines never turn at quite the same speed.
   private static readonly Vector256<float>
     _hertz = Vector256.Create(412f, 416.3f, 824f, 1236f, 1730f, 1743f, 3460f, 5190f),
-    _loud = Vector256.Create(0.026f, 0.024f, 0.010f, 0.005f, 0.0085f, 0.0080f, 0.0035f, 0.0015f);
+    _loud = Vector256.Create(0.026f, 0.024f, 0.010f, 0.005f, 0.0085f, 0.0080f, 0.0035f, 0.0015f),
+    // One large engine, and two fast ones.
+    _hertzOne = Vector256.Create(305f, 610f, 915f, 1220f, 2440f, 3350f, 4180f, 6900f),
+    _loudOne = Vector256.Create(0.030f, 0.026f, 0.008f, 0.012f, 0.0085f, 0.0110f, 0.0040f, 0.0015f),
+    _hertzTwo = Vector256.Create(395f, 401.5f, 790f, 803f, 1580f, 1606f, 3150f, 3190f),
+    _loudTwo = Vector256.Create(0.022f, 0.021f, 0.018f, 0.017f, 0.0080f, 0.0075f, 0.0080f, 0.0075f);
 
   private readonly Notes _notes = new(88675123, 0.0008f, 0.25f, 12f);
+  private readonly Vector256<float> _notesAt, _notesLoud;
   private readonly bool _burner;
+  private readonly float _near, _kick;
   private Ring _panel = Ring.At(265f, 0.012f), _panel2 = Ring.At(910f, 0.006f), _frame = Ring.At(58f, 0.03f);
   private uint _seed = 521288629;
   private float _air, _strain, _inside, _airStep, _strainStep, _insideStep, _on;
-  private float _pink0, _pink1, _pink2, _growl, _growl2, _growlSlow, _rush, _rush2, _rushSlow, _hiss, _gust, _gustSlow, _shakes, _shake, _shakeSlow, _knock, _lit;
+  private float _pink0, _pink1, _pink2, _growl, _growl2, _growlSlow, _rush, _rush2, _rushSlow, _hiss, _gust, _gustSlow, _shakes, _shake, _shakeSlow, _knock, _lit, _thud;
 
-  public JetCabin(bool burner) => _burner = burner;
+  public JetCabin(EngineKind kind, bool burner) {
+    _burner = burner;
+    _kick = kind is EngineKind.Turbofan or EngineKind.TwinTurbofan ? 0.3f : 0f;
+    // A large engine right behind the seat shakes it more.
+    _near = kind switch { EngineKind.Turbofan => 1.35f, EngineKind.TwinTurbofan => 1.2f, _ => 1f };
+    (_notesAt, _notesLoud) = kind switch { EngineKind.Turbofan => (_hertzOne, _loudOne), EngineKind.TwinTurbofan => (_hertzTwo, _loudTwo), _ => (_hertz, _loud) };
+  }
 
   /// <summary>How far one sits in it, at this sample.</summary>
   public float Inside => _inside;
@@ -37,6 +50,8 @@ internal sealed class JetCabin {
     _airStep = (Math.Clamp(input.Air, 0f, 500f) - _air) / samples;
     _strainStep = (Math.Clamp(input.Sink, 0f, 1f) - _strain) / samples;
     _insideStep = (Math.Clamp(input.Inside, 0f, 1f) - _inside) / samples;
+    // Whoever gets in while it burns has not heard it light.
+    if (_inside <= 0f && _burner) { _lit = _thud = MathF.Max(1e-9f, TurbofanVoice.Burns(input.Load)); }
     return input.Inside > 0f || _inside > 0f;
   }
 
@@ -58,20 +73,23 @@ internal sealed class JetCabin {
     _gustSlow += (_gust - _gustSlow) * 0.0006f;
 
     // The gas behind it, through ten metres of metal.
-    var burns = _burner ? Math.Clamp((load - 0.86f) * 10f, 0f, 1f) : 0f;
+    var burns = _burner ? MathF.Max(1e-9f, TurbofanVoice.Burns(load)) : 0f;
     _lit += (burns - _lit) * 0.0012f;
+    // It lights with a kick.
+    _thud += (_lit - _thud) * 0.0003f;
+    var kicks = MathF.Max(0f, _lit - _thud);
     _growl += (pink - _growl) * (0.022f + (0.022f * load));
     _growl2 += (_growl - _growl2) * 0.09f;
     _growlSlow += (_growl2 - _growlSlow) * 0.005f;
-    var growl = (_growl2 - _growlSlow) * spool * (0.11f + (0.12f * load) + (0.12f * _lit)) * (1f + (14f * _gust * (0.4f + _lit)));
+    var growl = (_growl2 - _growlSlow) * spool * (0.11f + (0.12f * load) + (0.12f * _lit) + (_kick * kicks)) * _near * (1f + (14f * _gust * (0.4f + _lit)));
 
     var whines = 0f;
     if (spool > 0.01f) {
       if (_notes.IsDue) {
         // The fans slow down more than what drives them.
-        _notes.Set(_hertz * Vector256.Create(Vector128.Create(0.2f + (0.8f * spool)), Vector128.Create(0.45f + (0.55f * spool))));
+        _notes.Set(_notesAt * Vector256.Create(Vector128.Create(0.2f + (0.8f * spool)), Vector128.Create(0.45f + (0.55f * spool))));
       }
-      whines = Vector256.Dot(_notes.Next(), _loud) * MathF.Min(1f, spool * 2f) * (1.1f + (0.5f * load));
+      whines = Vector256.Dot(_notes.Next(), _notesLoud) * MathF.Min(1f, spool * 2f) * (1.1f + (0.5f * load));
     }
 
     // The faster, the louder and the higher.

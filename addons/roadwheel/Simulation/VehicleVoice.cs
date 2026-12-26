@@ -96,6 +96,7 @@ public sealed class VehicleVoice {
   private float _roar, _roarSlow, _hiss, _wander, _tire, _tireSlow;
   private readonly RotorVoice? _rotor;
   private readonly JetCabin? _cabin;
+  private readonly TurbofanVoice? _fans;
   private readonly bool _jet, _burner;
   private float _deep, _deepSlow, _crackle, _burns;
   private float _whine, _whine2, _starter, _squeal, _links, _strike, _lands, _trembles;
@@ -108,7 +109,7 @@ public sealed class VehicleVoice {
 
   public VehicleVoice(VehicleSpec spec) {
     _engine = spec.Engine;
-    _turbine = _engine.Kind == EngineKind.Turbine;
+    _turbine = _engine.Kind is EngineKind.Turbine or EngineKind.Turbofan or EngineKind.TwinTurbofan;
     _diesel = _engine.Kind == EngineKind.Diesel;
     // By the torque of each cylinder: big ones are slow and deep.
     var cylinders = Math.Max(1, _engine.Cylinders);
@@ -130,7 +131,8 @@ public sealed class VehicleVoice {
     for (var i = 0; i < _tones.Length; i++) { _block[i] = Ring.At(_tones[i] / MathF.Sqrt(_size) / (1f + (0.45f * _growl)) * (1f + (0.06f * Noise())), 2.2f / _tones[i]); }
     if (spec.Rotor is { } rotor) { _rotor = new RotorVoice(rotor); }
     (_jet, _burner) = (spec.Wings is not null, spec.Wings?.Burner ?? false);
-    if (_jet) { _cabin = new JetCabin(_burner); }
+    if (_jet) { _cabin = new JetCabin(_engine.Kind, _burner); }
+    if (_jet && _engine.Kind is (EngineKind.Turbofan or EngineKind.TwinTurbofan)) { _fans = new TurbofanVoice(_engine.Kind == EngineKind.TwinTurbofan, _burner); }
     _plate = Ring.At(2150f, 0.006f);
   }
 
@@ -190,14 +192,15 @@ public sealed class VehicleVoice {
       (_speed, _slip) = (MathF.Max(0f, _speed + speedStep), MathF.Max(0f, _slip + slipStep));
       _spool += (spool - _spool) * spools;
       var noise = Noise();
-      var sound = _turbine ? Turbine(noise) : Pistons(noise, fires, slowFades, fastFades, opens, share);
+      var power = _load < 1e-9f ? 0f : _load;
+      var sound = _fans is not null ? _fans.Ahead(noise, _spool, power, out _burns) : _turbine ? Turbine(noise) : Pistons(noise, fires, slowFades, fastFades, opens, share);
       if (cranks) {
         _starter = Turn(_starter, 95f + (0.45f * _rpm));
         sound += 0.05f * Sine(_starter * 3f) + (0.03f * Sine(_starter * 8f));
       }
       if (_rotor is not null) { sound = _rotor.Next(noise, sound - _burns, _burns, _load); }
       else if (_jet) {
-        var (tires, roar) = (Tires(noise, grit), Jet(noise));
+        var (tires, roar) = (Tires(noise, grit), _fans?.Behind(noise, _spool, power) ?? Jet(noise));
         // Its fan ahead of it, and the gas behind it, where somebody asks for them apart.
         var (ahead, gas) = behind.Length > 0 ? (((sound - _burns) * 0.7f) + tires, MathF.Tanh((_burns * 0.7f) + roar)) : ((sound * 0.7f) + roar + tires, 0f);
         if (sits) {
@@ -293,7 +296,7 @@ public sealed class VehicleVoice {
     // Waves so strong that they stand up steeply, now and then.
     _crackle += ((MathF.Max(0f, roar - 0.12f) * noise) - _crackle) * 0.5f;
     var strong = _load * MathF.Sqrt(_load);
-    var burns = _burner ? Math.Clamp((_load - 0.86f) * 10f, 0f, 1f) : 0f;
+    var burns = _burner ? TurbofanVoice.Burns(_load) : 0f;
     return (roar * (0.35f + (2.6f * strong) + (1.2f * burns))) + (_crackle * strong * (2.2f + (2.8f * burns)));
   }
 

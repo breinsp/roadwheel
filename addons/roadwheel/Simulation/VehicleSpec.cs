@@ -64,8 +64,11 @@ public sealed record TrackSpec {
   public required float BrakeTorque { get; init; }
 }
 
-/// <summary>What burns in an engine, and how. A turbine has no cylinders.</summary>
-public enum EngineKind { Petrol, Diesel, Turbine }
+/// <summary>
+/// What burns in an engine, and how. A turbine has no cylinders. The last two are for fighters: one large engine, or
+/// two, sharper than a <see cref="Turbine"/>.
+/// </summary>
+public enum EngineKind { Petrol, Diesel, Turbine, Turbofan, TwinTurbofan }
 
 public sealed record EngineSpec {
   // How it sounds; what it can do is in the rest.
