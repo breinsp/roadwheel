@@ -82,10 +82,10 @@ public partial class VehicleSound : AudioStreamPlayer3D {
     Position = vehicle.Spec.EngineAt,
     Stream = new AudioStreamGenerator { MixRate = VehicleVoice.Rate, BufferLength = Furthest },
     // A fighter is louder yet than what flies slowly.
-    _unit = IsFighter(vehicle.Spec) ? 72f : vehicle.Spec.Wings is not null ? 38f : vehicle.Spec.Rotor is { } rotor ? 26f - (10f * RotorVoice.Lightness(rotor)) : Math.Clamp(4f * MathF.Pow(vehicle.Spec.Engine.PeakTorque / 300f, 0.3f), 3f, 14f),
+    _unit = IsFighter(vehicle.Spec) ? 72f : vehicle.Spec.Wings is not null ? 38f : vehicle.Spec.Rotor is { } rotor ? 60f - (24f * RotorVoice.Lightness(rotor)) : Math.Clamp(4f * MathF.Pow(vehicle.Spec.Engine.PeakTorque / 300f, 0.3f), 3f, 14f),
     // One hears what flies long before one sees it.
     _reach = IsFighter(vehicle.Spec) ? 14000f : vehicle.Spec.Wings is not null ? 10000f : vehicle.Spec.Rotor is { } blades ? 6000f - (2000f * RotorVoice.Lightness(blades)) : 400f,
-    _falls = vehicle.Spec.Wings is not null ? 0.62f : vehicle.Spec.Rotor is not null ? 0.7f : 1f,
+    _falls = vehicle.Spec.Wings is not null ? 0.62f : vehicle.Spec.Rotor is not null ? 0.62f : 1f,
     // The way it takes does all of that.
     MaxDistance = 0f,
     AttenuationFilterCutoffHz = 20500f,
@@ -223,7 +223,7 @@ public partial class VehicleSound : AudioStreamPlayer3D {
 
   /// <summary>A way that begins now.</summary>
   internal SoundPath Path() {
-    _path ??= new SoundPath(Reach, _unit, Falls, Flies(_vehicle.Spec), _voice.HasSides);
+    _path ??= new SoundPath(Reach, _unit, Falls, Flies(_vehicle.Spec), _voice.HasSides, slaps: _vehicle.Spec.Rotor is not null);
     _path.Reset();
     return _path;
   }
@@ -296,7 +296,7 @@ public partial class VehicleSound : AudioStreamPlayer3D {
       var (velocity, up) = (_vehicle.Velocity, _vehicle.GlobalBasis.Y);
       var sinks = Math.Clamp((-velocity.Y - 1f) / 6f, 0f, 1f) * Math.Clamp(velocity.Length() / 12f, 0.3f, 1f);
       var bends = Math.Clamp((0.94f - up.Y) / 0.16f, 0f, 1f) * Math.Clamp(velocity.Length() / 40f, 0f, 1f);
-      return new VoiceInput(_vehicle.EngineRuns, sim.EngineRpm, sim.Load, 0f, 0f, 0f, sim.RotorShare, MathF.Max(sinks, bends),
+      return new VoiceInput(_vehicle.EngineRuns, sim.EngineRpm, sim.Load, 0f, 0f, 0f, _vehicle.Damage.Wreck ? 0f : sim.RotorShare, MathF.Max(sinks, bends),
         // Behind a canopy hardly anything comes from outside, however well it is shut.
         velocity.Length(), Math.Clamp(Muffled * 1.5f, 0f, 1f));
     }

@@ -164,6 +164,15 @@ public sealed record RotorSpec {
   /// <summary>0 is none.</summary>
   public float TailRadius { get; init; }
   public int TailBlades { get; init; } = 4;
+  /// <summary>From one blade of a pair to the other, radians, for a small rotor of two pairs that cross like scissors. 0 is even.</summary>
+  public float TailAngle { get; init; }
+  /// <summary>What notes its gears make at full speed, Hz, the deepest first. Empty is usual ones for its size.</summary>
+  public IReadOnlyList<float> Gears { get; init; } = [];
+
+  /// <summary>Where a blade of the small rotor is, radians.</summary>
+  public float TailTurn(int blade) => TailAngle > 0f
+    ? ((blade / 2) * MathF.Tau / (TailBlades / 2)) + (blade % 2 * TailAngle)
+    : MathF.Tau * blade / TailBlades;
 }
 
 /// <summary>Wings, and the engine that keeps the air going over them.</summary>

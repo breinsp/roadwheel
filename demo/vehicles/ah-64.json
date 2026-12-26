@@ -8,7 +8,7 @@
   "paint": "#434836", "rims": "#34362c",
   "rotor": {
     "hub": [0, 3.85, -1.9], "radius": 7.32, "blades": 4, "chord": 0.53,
-    "tailHub": [-0.4, 3.35, 7.2], "tailRadius": 1.4, "tailBlades": 4,
+    "tailHub": [-0.4, 3.35, 7.2], "tailRadius": 1.4, "tailBlades": 4, "tailAngle": 55, "gears": [608, 1216, 1881, 3446],
     "tilt": 24, "bank": 50, "climbRate": 12, "turnRate": 70, "pitchRate": 42, "rollRate": 65
   },
   "wheels": [
