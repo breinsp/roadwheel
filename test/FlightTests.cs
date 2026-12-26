@@ -34,6 +34,7 @@ public static class FlightTests {
     tests.Add("flight", "Too little power is an error that says so", Weak);
     tests.Add("flight", "200 of them from seeds all fly", Seeds);
     tests.Add("flight", "Every file with a rotor flies, and lands on its wheels", Files);
+    tests.Add("flight", "On skids it slides to a stop, and has no tire to lose", OnSkids);
     tests.Add("flight", "In the physics engine a pilot takes off, flies and lands, and it falls asleep", InWorld);
     tests.Add("flight", "A captured flight goes on the same", GoesOn);
     tests.Add("flight", "A state from before there were rotors can still be read", OldState);
@@ -340,6 +341,27 @@ public static class FlightTests {
       bench.Run(25f, _down);
       Check(MathF.Abs(bench.Height) < 0.05f && Lean(bench) < 0.5f && bench.Body.Velocity.Length() < 0.05f, $"{file}: at {bench.Height} m, leaning {Lean(bench)}°");
     }
+  }
+
+  private static void OnSkids() {
+    var blueprint = VehicleConfig.Load("res://demo/vehicles/mh-6.json");
+    var spec = blueprint.Build();
+    Check(spec.Wheels.Count == 4 && spec.Wheels.All(w => w.Skid), "it stands on something else");
+    Check(spec.Seats.Count(s => s.Outside) == 6, $"{spec.Seats.Count(s => s.Outside)} sit outside");
+    var bench = new Bench(spec);
+    bench.Run(1f, VehicleInput.Parked);
+    var from = bench.Body.Center;
+    bench.Body.Velocity = Vector3.Forward * 6f;
+    bench.Run(5f, new VehicleInput(0f, 0f));
+    var slid = (bench.Body.Center - from).Length();
+    Check(bench.Body.Velocity.Length() < 0.05f && slid is > 1f and < 8f, $"slid {slid:0.0} m, and still at {bench.Body.Velocity.Length():0.00} m/s");
+    Check(bench.Sim.Wheels.All(w => w.Speed == 0f), "a skid turns");
+    foreach (var wheel in spec.Wheels) {
+      Check(VehicleDamage.PartAt(spec, wheel.Mount).Part != VehiclePart.Wheel, "a hit finds a tire");
+    }
+    try { (blueprint with { Wheels = [.. blueprint.Wheels!.Select(w => w with { Steer = true })] }).Build(); }
+    catch (ArgumentException e) when (e.Message.Contains("skid")) { return; }
+    Check(false, "a skid that steers was built");
   }
 
   private static Vehicle Spawn(Node parent) {

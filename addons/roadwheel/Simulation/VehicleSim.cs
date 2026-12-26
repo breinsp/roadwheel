@@ -115,7 +115,7 @@ public sealed partial class VehicleSim {
   // A spinner is anything that turns as one: a wheel, or a belt with all its road wheels.
   private readonly int[] _spinnerOf;
   private readonly float[] _radius, _inertia, _brakeTorque, _handbrakeTorque, _speed, _torque, _tireTorque, _stiffness, _hold;
-  private readonly bool[] _drives, _driven;
+  private readonly bool[] _drives, _driven, _skids;
   /// <summary>Tracks that came off and wheels without a tire: how far they sink, m, or 0.</summary>
   private readonly float[] _sunk;
   private VehicleDamage _damage;
@@ -153,6 +153,7 @@ public sealed partial class VehicleSim {
     _inertia = new float[spinners];
     _brakeTorque = new float[spinners];
     _handbrakeTorque = new float[spinners];
+    _skids = new bool[spinners];
     _speed = new float[spinners];
     _torque = new float[spinners];
     _tireTorque = new float[spinners];
@@ -191,6 +192,7 @@ public sealed partial class VehicleSim {
       _inertia[next] = wheel.Inertia;
       _brakeTorque[next] = wheel.BrakeTorque;
       _handbrakeTorque[next] = wheel.HandbrakeTorque;
+      _skids[next] = wheel.Skid;
       _drives[next] = wheel.Driven;
       next++;
     }
@@ -780,6 +782,10 @@ public sealed partial class VehicleSim {
   private void TurnSpinners(float brake, bool handbrake, float h) {
     for (var s = 0; s < _speed.Length; s++) {
       _hold[s] = _speed[s];
+      if (_skids[s]) {
+        _speed[s] = 0f;
+        continue;
+      }
       var resistance = MathF.Max(brake * _brakeTorque[s] * Release(s), handbrake ? _handbrakeTorque[s] : 0f);
       if (_drives[s] && !_driven[s]) { resistance = 0f; }
       for (var i = 0; i < Wheels.Length; i++) {
