@@ -19,6 +19,7 @@ public static class PathTests {
     tests.Add("path", "A jet sings ahead and roars behind", Sides);
     tests.Add("path", "The blades of a helicopter slap ahead of it as it flies fast", Slaps);
     tests.Add("path", "Whoever goes along hears it as it is made", Aboard);
+    tests.Add("path", "Whoever rides in a jet hears the same from every side of it", AllAround);
     tests.Add("path", "Something that jumps does not click", Jumps);
     tests.Add("path", "Nothing that flies anyhow makes a sound that is no number", StaysFinite);
     tests.Add("path", "A jet that has been running is heard at once, as it was", () => Begins(tests));
@@ -156,6 +157,29 @@ public static class PathTests {
     // Both halves at once, and the three decibels close by.
     var level = Level(sound.Skip(4 * Rate)) / Level(Enumerable.Range(0, Rate).Select(i => Tone(i / (double)Rate)));
     Check(MathF.Abs(level - 1.41f) < 0.1f, $"{level} times as loud");
+  }
+
+  // The camera of whoever flies it: ahead of it, behind it, and swung around it faster than anything flies.
+  private static void AllAround() {
+    foreach (var speed in new[] { 60f, 150f, 300f }) {
+      var heard = new List<(float Level, float Pitch)>();
+      foreach (var around in new Func<double, double>[] { _ => 0.0, _ => Math.PI, _ => Math.PI / 2.0, t => t * 4.0 }) {
+        var path = new SoundPath(10000f, 38f, 0.62f, flies: true, hasSides: true);
+        var (made, none, piece, sound) = (new float[256], new float[256], new float[256], new List<float>());
+        for (var i = 0; i < 700; i++) {
+          var t = i * 256.0 / Rate;
+          for (var k = 0; k < 256; k++) { made[k] = Tone(t + (k / (double)Rate)) * 0.5f; }
+          var jet = new Vector3(0f, 500f, (float)(-speed * t));
+          path.Follow(256.0 / Rate, jet + (new Vector3((float)Math.Sin(around(t)), 0.1f, (float)Math.Cos(around(t))) * 20f), jet, Vector3.Forward * speed, Vector3.Forward, aboard: true);
+          path.Pass(made, none, piece);
+          sound.AddRange(piece);
+        }
+        Check(path.Late == 0f, $"late by {path.Late} s");
+        heard.Add((Level(sound.Skip(Rate)), Pitch([.. sound], 2.0, 4.0)));
+      }
+      GD.Print($"      at {speed} m/s: {string.Join(", ", heard.Select(one => $"{one.Level:0.000} at {one.Pitch:0.0} Hz"))}");
+      Check(heard.All(one => MathF.Abs(one.Level - heard[0].Level) < heard[0].Level * 0.02f && MathF.Abs(one.Pitch - 400f) < 1f), $"differs at {speed} m/s");
+    }
   }
 
   private static void Jumps() {

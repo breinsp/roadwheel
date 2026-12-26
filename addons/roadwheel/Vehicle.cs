@@ -98,7 +98,7 @@ public partial class Vehicle : RigidBody3D {
   public bool EngineRuns => !Damage.Engine && (Running?.Invoke() ?? Crew.Driver != Crew.Nobody);
 
   /// <summary>Engine, wheels and tracks to be heard; null if made without.</summary>
-  public VehicleSound? Sound { get; private set; }
+  public VehicleSound? Sound { get; internal set; }
 
   /// <summary>A gun fired: turret, and the end of its barrel with -Z along the shot.</summary>
   public event Action<int, Transform3D>? Fired;

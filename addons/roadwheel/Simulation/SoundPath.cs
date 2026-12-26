@@ -36,7 +36,7 @@ public sealed class SoundPath {
   private uint _seed = 88172645;
 
   /// <summary>How long ago what is heard now was made, s.</summary>
-  public float Late => _late;
+  public float Late => _late * (1f - _aboard);
 
   /// <summary>As much louder it is at every distance.</summary>
   public float Times { get; set; } = 1f;
@@ -75,7 +75,8 @@ public sealed class SoundPath {
   public static float Brightness(float distance) => Math.Clamp(1000f * MathF.Pow(1200f / MathF.Max(distance, 1f), 0.83f), 180f, 9000f);
 
   /// <summary>Where both are now. Whoever hears it and what makes it may both be shown in steps; the sound is not.</summary>
-  public void Follow(double seconds, Vector3 ear, Vector3 source, Vector3 velocity, Vector3 forward) {
+  /// <param name="aboard">Whoever hears it rides in it, wherever they look at it from.</param>
+  public void Follow(double seconds, Vector3 ear, Vector3 source, Vector3 velocity, Vector3 forward, bool aboard = false) {
     if (!ear.IsFinite() || !source.IsFinite() || !velocity.IsFinite() || !forward.IsFinite() || seconds <= 0.0) { return; }
     var dt = (float)seconds;
     var now = _source.At + seconds;
@@ -101,10 +102,11 @@ public sealed class SoundPath {
     if (_begins) {
       _begins = false;
       (_late, From) = (Solve(now, _ear.DistanceTo(source) / Speed), source);
-      _lag = Math.Clamp(_late * Rate, 3f, _front.Length - 1024f);
+      _aboard = aboard ? 1f : 0f;
+      _lag = Math.Clamp(_late * (1f - _aboard) * Rate, 3f, _front.Length - 1024f);
     }
     // For whoever goes along with it the way is always the same.
-    var along = _velocity.Length() > 5f && (_velocity - _earVelocity).Length() < 3f + (0.15f * _velocity.Length()) && _ear.DistanceTo(_source.Position) < 40f;
+    var along = aboard || (_velocity.Length() > 5f && (_velocity - _earVelocity).Length() < 3f + (0.15f * _velocity.Length()) && _ear.DistanceTo(_source.Position) < 40f);
     _aboard = Mathf.MoveToward(_aboard, along ? 1f : 0f, dt);
   }
 
@@ -131,6 +133,8 @@ public sealed class SoundPath {
     var ear = _ear + (_earVelocity * (float)(_heard - _source.At));
     _late = Solve(_heard, _late);
     var (from, forward) = At(_heard - _late);
+    // What takes them along is where it is, and not where it was: ahead of a jet that would be far behind.
+    if (_aboard > 0f) { from = from.Lerp(_source.Position + (_velocity * (float)(_heard - _source.At)), _aboard); }
     From = from;
     var way = ear - from;
     var distance = MathF.Max(way.Length(), 0.1f);
