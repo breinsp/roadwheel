@@ -176,12 +176,11 @@ six frequencies, and the fan and the intake hiss. No two strokes are alike in ti
 measuring recordings of trucks, a car and a tank with a gas turbine: the share of each third of an octave, how sharp the peaks are,
 and how much one turn of the camshaft resembles the next.
 
-What runs on tracks has a sound of its own on top (`TrackVoice`). Each link of both belts falls, is run over and bites into the sprocket, and that
-blow rings in a plate of steel at eight frequencies. Most links lie well and a few are loose, so a belt has a pattern that comes round again. The upper
-half slaps on the rollers, the final drives howl, and dry pins squeal, above all in a bend. Below that the ground rumbles in time with the links and
-the lowest orders of the crankshaft growl: that is what is left over a kilometer. The heavier, the lower it rings and the farther it is
-heard: 2.2 km for the lightest, 4 km for a battle tank. Inside, the engine is behind a wall and the links beat below the feet. How sharp the
-clatter is and how it is spread over the octaves was compared with recordings of an Abrams.
+What runs on tracks has a sound of its own on top (`TrackVoice`). Each link of both belts falls on the ground as a soft burst of noise, some hundredths of a
+second long. In recordings of an Abrams and of older tanks these bursts come evenly and are about as loud as each other. At a crawl one can count them, and
+at speed they are a quick beat. A few that are louder than the rest rattle, and anything in them that rings or squeals sounds wrong, above all under the brakes. So the noise is coloured by
+eight wide bands, none of which is a note. The final drives hum, and below that the ground rumbles in time with the links and the engine growls. That is what carries: the heavier it is, the
+farther it is heard: 2.2 km for the lightest, 4 km for a battle tank. Inside, the engine is behind a wall and the links beat below the feet.
 
 A rotor gives a short blow as each blade passes, no two alike, in a rush of air that never dies away between them, much as in recordings. It slaps when it comes down through its own wake or
 flies a tight bend. The small one hums. The blades hit harder the more they carry and the faster it flies. Pulled up hard, they slow down for a
@@ -208,7 +207,7 @@ first, so a jet 8 km away is a rumble. Its fan sings ahead of it and its gas roa
 makes it swell and fade the farther away it is, and the ground throws it back a moment later, which sounds like a sweep through a pipe.
 Whoever sits in it, or follows it closely, hears it as it is made. Fighters can be heard at 14 km, other jets at 10 km, helicopters at 6 km and others at 400 m.
 
-Tracks are a layer of their own over the engine: links that clank, wheels that rumble over the joints, and steel that squeals in a bend.
+Tracks are a layer of their own over the engine: links that fall evenly, wheels that rumble over the joints, and steel that scrapes in a bend.
 To turn, a tracked vehicle speeds up its engine, on the spot with the clutch open.
 
 The sound is made 0.12 s ahead, by one thread for all vehicles, which goes on while the picture stands still: for up to 1.5 s it takes each
