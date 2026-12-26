@@ -1,7 +1,7 @@
 {
   // 6.74 m long, 3.15 m wide, 1.95 m to the turret's roof and 2.45 m over the missile, 14.3 t, diesel of 300 hp. A crew of three
   // and six more, who leave through two doors at the back. The gun goes up to 74 degrees.
-  "style": "tank", "engine": "diesel", "cylinders": 6, "growl": 0.35,
+  "style": "tank", "engine": "diesel", "cylinders": 6, "turbo": false, "growl": 0.35,
   "name": "BMP-2",
   "length": 6.74, "width": 3.15, "height": 1.95, "clearance": 0.42,
   "mass": 14300, "powerKw": 224, "topSpeed": 18, "redlineRpm": 2600, "gears": 5,

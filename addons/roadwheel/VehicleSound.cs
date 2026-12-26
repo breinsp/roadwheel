@@ -72,9 +72,9 @@ public partial class VehicleSound : AudioStreamPlayer3D, IThreadPoolWorkItem {
     Position = vehicle.Spec.EngineAt,
     Stream = new AudioStreamGenerator { MixRate = VehicleVoice.Rate, BufferLength = Furthest },
     // A fighter is louder yet than what flies slowly.
-    _unit = IsFighter(vehicle.Spec) ? 72f : vehicle.Spec.Wings is not null ? 38f : vehicle.Spec.Rotor is not null ? 26f : Math.Clamp(4f * MathF.Pow(vehicle.Spec.Engine.PeakTorque / 300f, 0.3f), 3f, 14f),
+    _unit = IsFighter(vehicle.Spec) ? 72f : vehicle.Spec.Wings is not null ? 38f : vehicle.Spec.Rotor is { } rotor ? 26f - (10f * RotorVoice.Lightness(rotor)) : Math.Clamp(4f * MathF.Pow(vehicle.Spec.Engine.PeakTorque / 300f, 0.3f), 3f, 14f),
     // One hears what flies long before one sees it.
-    _reach = IsFighter(vehicle.Spec) ? 14000f : vehicle.Spec.Wings is not null ? 10000f : vehicle.Spec.Rotor is not null ? 6000f : 400f,
+    _reach = IsFighter(vehicle.Spec) ? 14000f : vehicle.Spec.Wings is not null ? 10000f : vehicle.Spec.Rotor is { } blades ? 6000f - (2000f * RotorVoice.Lightness(blades)) : 400f,
     _falls = vehicle.Spec.Wings is not null ? 0.62f : vehicle.Spec.Rotor is not null ? 0.7f : 1f,
     // The way it takes does all of that.
     MaxDistance = 0f,

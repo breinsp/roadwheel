@@ -18,6 +18,8 @@ internal sealed class RotorVoice {
     _in = Vector256.Create(0.016f, 0.012f, 0.010f, 0.005f, 0.006f, 0.005f, 0.002f, 0.001f),
     _out = Vector256.Create(0.012f, 0.020f, 0.018f, 0.012f, 0.026f, 0.023f, 0.018f, 0.012f);
 
+  /// <summary>Its gears and turbine are smaller and faster.</summary>
+  private readonly float _high;
   private readonly float _blades, _tailBlades, _hitFades, _hitRises, _deepens;
   private readonly float[] _trim, _tailTrim;
   private readonly Notes _notes = new(362436069, 0.0012f, 0.35f, 14f);
@@ -32,7 +34,10 @@ internal sealed class RotorVoice {
 
   public RotorVoice(RotorSpec rotor) {
     // Blades that pass in a second, at full speed.
-    (_blades, _tailBlades) = (rotor.Speed * rotor.Blades / MathF.Tau, rotor.TailRadius > 0f ? rotor.Speed * 5f * rotor.TailBlades / MathF.Tau : 0f);
+    _blades = rotor.Speed * rotor.Blades / MathF.Tau;
+    // Five times as fast as the large one, or faster if it is so small that its tips would be slow.
+    _tailBlades = rotor.TailRadius > 0f ? MathF.Max(rotor.Speed * 5f, MathF.Min(200f / rotor.TailRadius, 320f)) * rotor.TailBlades / MathF.Tau : 0f;
+    _high = 1f + (0.38f * Lightness(rotor));
     // Large blades are deeper.
     _deepens = MathF.Sqrt(8f / rotor.Radius);
     (_slap, _slap2) = (Ring.At(420f * _deepens, 0.003f), Ring.At(260f * _deepens, 0.004f));
@@ -42,6 +47,9 @@ internal sealed class RotorVoice {
     _trim = Uneven(rotor.Blades, 0.2f);
     _tailTrim = Uneven(rotor.TailBlades, 0.15f);
   }
+
+  /// <summary>1 for a small helicopter for a few people, 0 from the size of a transport on.</summary>
+  public static float Lightness(RotorSpec rotor) => Math.Clamp((6.5f - rotor.Radius) / 2.3f, 0f, 1f);
 
   /// <summary>Whether it stands still, and is to.</summary>
   public bool Stands(in VoiceInput input) => input.Rotor < 0.02f && _turns < 0.02f;
@@ -167,7 +175,7 @@ internal sealed class RotorVoice {
     if (_notes.IsDue) {
       // The gears turn with the blades. The turbines turn faster the more there is to do.
       static Vector256<float> Both(float gears, float turbines) => Vector256.Create(Vector128.Create(gears), Vector128.Create(turbines));
-      _notes.Set(_hertz * Both(speed, 0.45f + (0.47f * MathF.Min(1f, speed)) + (0.1f * works)));
+      _notes.Set(_hertz * _high * Both(speed, 0.45f + (0.47f * MathF.Min(1f, speed)) + (0.1f * works)));
       _loudIn = _in * Both(0.35f + (0.9f * works), 0.6f + (0.6f * works));
       _loudOut = _out * Both(0.4f + (0.6f * works), 0.7f + (0.5f * works));
     }
