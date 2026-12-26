@@ -47,7 +47,9 @@ internal sealed class TrackVoice {
   // Of the crankshaft: the halves are what makes it growl.
   private static readonly Vector256<float>
     _orders = Vector256.Create(1.5f, 2f, 2.5f, 3f, 3.5f, 4.5f, 6f, 7.5f),
-    _depth = Vector256.Create(0.80f, 0.55f, 0.65f, 1.0f, 0.55f, 0.75f, 0.60f, 0.25f);
+    _depth = Vector256.Create(0.80f, 0.55f, 0.65f, 1.0f, 0.55f, 0.75f, 0.60f, 0.25f),
+    // A turbine has no pistons to growl higher up, and its whine is there to be heard.
+    _deepOnly = Vector256.Create(0.80f, 0.55f, 0.65f, 1.0f, 0.55f, 0.75f, 0.22f, 0.08f);
 
   private readonly Belt[] _belts;
   private readonly Notes _growls = new(2654435769, 0.0035f, 0.10f, 7f), _howls = new(1597334677, 0.0015f, 0.05f, 5f);
@@ -166,8 +168,8 @@ internal sealed class TrackVoice {
     var growl = 0f;
     if (burns > 0.01f) {
       if (_growls.IsDue) { _growls.Set(_orders * ((_turbine ? 19f + (13f * load) : MathF.Max(rpm, 200f) / 60f) * (1f + (0.4f * _sway)))); }
-      growl = Vector256.Dot(_growls.Next(), _depth) * _depths * (0.42f + (0.58f * load)) * burns * (_turbine ? 0.8f : 1f);
-      growl += (_ground2 - _groundSlow) * burns * (0.5f + (1.6f * load)) * (0.7f + (0.9f * _weight));
+      growl = Vector256.Dot(_growls.Next(), _turbine ? _deepOnly : _depth) * _depths * (0.24f + (0.76f * load)) * burns * (_turbine ? 1.1f : 1f);
+      growl += (_ground2 - _groundSlow) * burns * (_turbine ? 0.2f + (0.3f * load) : 0.3f + (1.8f * load)) * (0.7f + (0.9f * _weight));
     }
 
     var outside = (engine * 0.5f) + (tracks * 1.15f) + ((earth + growl) * 0.5f);
