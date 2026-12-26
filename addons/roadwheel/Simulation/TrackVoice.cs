@@ -19,7 +19,7 @@ internal sealed class TrackVoice {
     public readonly float[] Links;
     public readonly Vector256<float> Turns, Fades, Gains;
     public Vector256<float> Now, Before;
-    public float At, Strike, Lands, Joint;
+    public float At, Strike, Lands, Joint, Speed, Step;
     public int Link, Wheel;
 
     public Belt(int links, float higher, Func<float> noise) {
@@ -83,6 +83,11 @@ internal sealed class TrackVoice {
   /// <summary>What it does during the next piece.</summary>
   public void Begin(int samples, in VoiceInput input) {
     _speedStep = (MathF.Abs(input.Speed) - _speed) / samples;
+    // Each at a speed of its own: in a bend one of them may stand, on the spot they run against each other.
+    for (var b = 0; b < _belts.Length; b++) {
+      var speed = b == 0 ? input.Belt : input.OtherBelt;
+      _belts[b].Step = ((speed < 0f ? MathF.Abs(input.Speed) : speed) - _belts[b].Speed) / samples;
+    }
     _slipStep = (Math.Clamp(input.Slip, 0f, 1f) - _slip) / samples;
     _insideStep = (Math.Clamp(input.Inside, 0f, 1f) - _inside) / samples;
   }
@@ -102,13 +107,16 @@ internal sealed class TrackVoice {
     var (clatter, joints) = (0f, 0f);
     var rolls = _speed > 0.1f;
     var fast = MathF.Min(1.3f, _speed / 11f);
-    // Slowly, each link falls by itself; fast, they are thrown.
-    var hard = 0.42f + (0.58f * fast);
     _sway += (noise - _sway) * 0.0004f;
     for (var b = 0; b < _belts.Length; b++) {
       var belt = _belts[b];
-      if (rolls) {
-        belt.At += _speed * (b == 0 ? 1.012f : 0.988f - (0.35f * _slip)) / _pitch / Rate;
+      belt.Speed = MathF.Max(0f, belt.Speed + belt.Step);
+      var runs = MathF.Min(1.3f, belt.Speed / 11f);
+      if (belt.Speed > 0.1f) {
+        // Slowly, each link falls by itself; fast, they are thrown.
+        var hard = 0.42f + (0.58f * runs);
+        // No two belts are worn alike, or they would fall into step.
+        belt.At += belt.Speed * (b == 0 ? 1.012f : 0.988f) / _pitch / Rate;
         if (belt.At >= 1f) {
           belt.At -= 1f;
           belt.Link = belt.Link + 1 == belt.Links.Length ? 0 : belt.Link + 1;
@@ -128,7 +136,7 @@ internal sealed class TrackVoice {
       joints += belt.Joint;
       belt.Lands += ((belt.Strike * (0.25f + noise)) - belt.Lands) * 0.62f;
       // Between two blows steel still grinds on steel.
-      var hit = belt.Lands + (noise * fast * (0.022f + (0.05f * _slip)));
+      var hit = belt.Lands + (noise * runs * (0.022f + (0.05f * _slip)));
       var next = (belt.Gains * hit) + (belt.Turns * belt.Now) + (belt.Fades * belt.Before);
       (belt.Before, belt.Now) = (belt.Now, next);
       clatter += Vector256.Sum(next);

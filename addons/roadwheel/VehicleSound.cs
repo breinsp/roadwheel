@@ -285,8 +285,10 @@ public partial class VehicleSound : AudioStreamPlayer3D {
     }
     else { speed = _vehicle.Velocity.Length(); }
     var (slip, grit) = (0f, 0f);
+    var (belt, other) = (-1f, -1f);
     // One belt faster than the other drags both of them sideways over the ground.
     if (spec.IsTracked && sim.TrackSpeeds.Length > 1) {
+      (belt, other) = (MathF.Abs(sim.TrackSpeeds[0]) * spec.Tracks[0].SprocketRadius, MathF.Abs(sim.TrackSpeeds[1]) * spec.Tracks[1].SprocketRadius);
       var apart = MathF.Abs((sim.TrackSpeeds[0] * spec.Tracks[0].SprocketRadius) - (sim.TrackSpeeds[1] * spec.Tracks[1].SprocketRadius));
       slip = Math.Clamp((apart - 0.6f) / 3f, 0f, 1f);
     }
@@ -314,7 +316,7 @@ public partial class VehicleSound : AudioStreamPlayer3D {
       if (flies) { (speed, slip) = (0f, 0f); }
       return new VoiceInput(_vehicle.EngineRuns, sim.EngineRpm, sim.Load, speed, slip, grit, Sink: flies ? Strain(wings) : 0f, Air: _vehicle.Velocity.Length(), Inside: Math.Clamp(Muffled * 1.5f, 0f, 1f));
     }
-    return new VoiceInput(_vehicle.EngineRuns, sim.EngineRpm, sim.Load, speed, slip, grit, Inside: spec.IsTracked ? Math.Clamp(Muffled * 1.5f, 0f, 1f) : 0f);
+    return new VoiceInput(_vehicle.EngineRuns, sim.EngineRpm, sim.Load, speed, slip, grit, Inside: spec.IsTracked ? Math.Clamp(Muffled * 1.5f, 0f, 1f) : 0f, Belt: belt, OtherBelt: other);
   }
 
   /// <summary>How much air tears off its wings: near a stall, pulling as hard as it can, or behind its brakes and wheels.</summary>
