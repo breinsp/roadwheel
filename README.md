@@ -147,6 +147,8 @@ var halfTrack = VehicleConfig.Load("res://vehicles/half-track.json").Build();
 
 <img src="docs/images/mi-8.png" alt="A Mi-8 with its five blades and round windows" width="445"> <img src="docs/images/mi-24.png" alt="A Mi-24 with its two glass bubbles, stub wings, rockets and missiles" width="445">
 
+<img src="docs/images/mh-6.png" alt="An MH-6 Little Bird on its skids, with a bench on each side" width="445"> <img src="docs/images/ka-60.png" alt="A Ka-60 with its tail rotor inside the fin" width="445">
+
 <img src="docs/images/su-25.png" alt="A Su-25 with its flaps, rudder, elevators and air brakes out" width="445"> <img src="docs/images/su-25-a-10.png" alt="A Su-25 beside an A-10" width="445">
 
 <img src="docs/images/cars.png" alt="A pickup, a desert buggy, a Humvee with a machine gun and an M925 truck, with windows one can see through" width="900">

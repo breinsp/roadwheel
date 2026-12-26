@@ -35,6 +35,8 @@ public sealed record WheelSpec {
   public float Relaxation { get; init; } = 0.35f;
   public bool Steered { get; init; }
   public bool Driven { get; init; }
+  /// <summary>Not a wheel but a spot of a skid: it never turns, is not drawn, and has no tire to lose.</summary>
+  public bool Skid { get; init; }
   /// <summary>N·m.</summary>
   public float BrakeTorque { get; init; }
   /// <summary>N·m.</summary>
@@ -214,6 +216,8 @@ public sealed record SeatSpec {
   public SeatPose Pose { get; init; }
   /// <summary>Which way the seat looks, degrees to the left of ahead: 90 for a bench on the right, 180 for backwards.</summary>
   public float Facing { get; init; }
+  /// <summary>On a bench or a step outside of the hull, with nothing in front of them.</summary>
+  public bool Outside { get; init; }
   /// <summary>How far below the eyes the feet stand.</summary>
   public float Floor { get; init; } = 1.05f;
   /// <summary>The middle of what both hands hold, a wheel or the grips of a gun, in the space of <see cref="Eye"/>.</summary>

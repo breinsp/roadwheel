@@ -118,6 +118,7 @@ public readonly record struct VehicleDamage {
     var (nearest, best) = (-1, float.MaxValue);
     for (var i = 0; i < spec.Wheels.Count; i++) {
       var wheel = spec.Wheels[i];
+      if (wheel.Skid) { continue; }
       var off = at - wheel.Mount - (Vector3.Up * (wheel.Travel * 0.4f));
       var away = new Vector2(off.Y, off.Z).Length() - wheel.Radius;
       if (MathF.Abs(off.X) > (wheel.Width * 0.5f) + 0.25f || away > 0.25f || away >= best) { continue; }
