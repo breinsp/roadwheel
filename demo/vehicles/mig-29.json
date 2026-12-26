@@ -3,7 +3,7 @@
   "style": "plane",
   "name": "MiG-29",
   "length": 17.32, "width": 11.36, "height": 3.4, "clearance": 0.93,
-  "mass": 15000, "powerKw": 15000, "engine": "twinTurbofan", "topSpeed": 330, "redlineRpm": 15000, "balanceZ": 1.38,
+  "mass": 15000, "powerKw": 15000, "engine": "twinTurbofan", "topSpeed": 330, "redlineRpm": 15000, "balanceZ": 0.98,
   "sag": 0.14, "travel": 0.34, "damping": 0.75,
   "paint": "#7d8f92", "rims": "#4d7a4a",
   "wings": { "area": 38, "span": 11.36, "thrust": 162.8, "burner": true, "spool": 3.4, "maxLoad": 9, "rollRate": 200, "pitchRate": 48, "stall": 20 },
