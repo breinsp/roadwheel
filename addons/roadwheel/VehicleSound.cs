@@ -43,7 +43,8 @@ public partial class VehicleSound : AudioStreamPlayer3D {
   private bool _knows, _full;
 
   /// <summary>
-  /// 0 outside, 1 for a listener shut in a cab: only the deep part gets through. What flies has a sound of its own in there.
+  /// 0 outside, 1 for a listener shut in a cab: only the deep part gets through. What flies or runs on tracks has a sound
+  /// of its own in there.
   /// </summary>
   public float Muffled { get; set; }
 
@@ -82,10 +83,10 @@ public partial class VehicleSound : AudioStreamPlayer3D {
     Position = vehicle.Spec.EngineAt,
     Stream = new AudioStreamGenerator { MixRate = VehicleVoice.Rate, BufferLength = Furthest },
     // A fighter is louder yet than what flies slowly.
-    _unit = IsFighter(vehicle.Spec) ? 72f : vehicle.Spec.Wings is not null ? 38f : vehicle.Spec.Rotor is { } rotor ? 26f - (10f * RotorVoice.Lightness(rotor)) : Math.Clamp(4f * MathF.Pow(vehicle.Spec.Engine.PeakTorque / 300f, 0.3f), 3f, 14f),
-    // One hears what flies long before one sees it.
-    _reach = IsFighter(vehicle.Spec) ? 14000f : vehicle.Spec.Wings is not null ? 10000f : vehicle.Spec.Rotor is { } blades ? 6000f - (2000f * RotorVoice.Lightness(blades)) : 400f,
-    _falls = vehicle.Spec.Wings is not null ? 0.62f : vehicle.Spec.Rotor is not null ? 0.7f : 1f,
+    _unit = IsFighter(vehicle.Spec) ? 72f : vehicle.Spec.Wings is not null ? 38f : vehicle.Spec.Rotor is { } rotor ? 26f - (10f * RotorVoice.Lightness(rotor)) : vehicle.Spec.IsTracked ? 13f + (6f * TrackVoice.Weight(vehicle.Spec)) : Math.Clamp(4f * MathF.Pow(vehicle.Spec.Engine.PeakTorque / 300f, 0.3f), 3f, 14f),
+    // One hears what flies long before one sees it, and a tank before it comes over the hill.
+    _reach = IsFighter(vehicle.Spec) ? 14000f : vehicle.Spec.Wings is not null ? 10000f : vehicle.Spec.Rotor is { } blades ? 6000f - (2000f * RotorVoice.Lightness(blades)) : vehicle.Spec.IsTracked ? 2200f + (1800f * TrackVoice.Weight(vehicle.Spec)) : 400f,
+    _falls = vehicle.Spec.Wings is not null || vehicle.Spec.IsTracked ? 0.62f : vehicle.Spec.Rotor is not null ? 0.7f : 1f,
     // The way it takes does all of that.
     MaxDistance = 0f,
     AttenuationFilterCutoffHz = 20500f,
@@ -96,7 +97,8 @@ public partial class VehicleSound : AudioStreamPlayer3D {
 
   private static bool IsFighter(VehicleSpec spec) => spec.Wings is not null && spec.Engine.Kind is (EngineKind.Turbofan or EngineKind.TwinTurbofan);
 
-  private static bool Flies(VehicleSpec spec) => spec.Wings is not null || spec.Rotor is not null;
+  /// <summary>Whether it is heard over kilometers, where wind and warm air have a say in it.</summary>
+  private static bool Carries(VehicleSpec spec) => spec.Wings is not null || spec.Rotor is not null || spec.IsTracked;
 
   public override void _Process(double delta) {
     var ear = GetViewport().GetCamera3D()?.GlobalPosition;
@@ -113,7 +115,7 @@ public partial class VehicleSound : AudioStreamPlayer3D {
     // Without its engine a jet still has the wind to be heard, by whoever sits in it.
     var glides = _vehicle.Spec.Wings is not null && input.Inside > 0f && input.Air >= 1f;
     var makesNone = !input.Running && input.Speed < 0.3f && input.Rotor < 0.02f && !glides;
-    _loud = SoundPath.Gain(away, Reach, _unit, Falls, Flies(_vehicle.Spec)) * (0.3f + (0.7f * input.Load));
+    _loud = SoundPath.Gain(away, Reach, _unit, Falls, Carries(_vehicle.Spec)) * (0.3f + (0.7f * input.Load));
     if (_playback is null && (makesNone || !Begin())) { return; }
     _waited += delta;
     // What was made last is still on its way for a while.
@@ -223,7 +225,7 @@ public partial class VehicleSound : AudioStreamPlayer3D {
 
   /// <summary>A way that begins now.</summary>
   internal SoundPath Path() {
-    _path ??= new SoundPath(Reach, _unit, Falls, Flies(_vehicle.Spec), _voice.HasSides);
+    _path ??= new SoundPath(Reach, _unit, Falls, Carries(_vehicle.Spec), _voice.HasSides);
     _path.Reset();
     return _path;
   }
@@ -306,7 +308,7 @@ public partial class VehicleSound : AudioStreamPlayer3D {
       if (flies) { (speed, slip) = (0f, 0f); }
       return new VoiceInput(_vehicle.EngineRuns, sim.EngineRpm, sim.Load, speed, slip, grit, Sink: flies ? Strain(wings) : 0f, Air: _vehicle.Velocity.Length(), Inside: Math.Clamp(Muffled * 1.5f, 0f, 1f));
     }
-    return new VoiceInput(_vehicle.EngineRuns, sim.EngineRpm, sim.Load, speed, slip, grit);
+    return new VoiceInput(_vehicle.EngineRuns, sim.EngineRpm, sim.Load, speed, slip, grit, Inside: spec.IsTracked ? Math.Clamp(Muffled * 1.5f, 0f, 1f) : 0f);
   }
 
   /// <summary>How much air tears off its wings: near a stall, pulling as hard as it can, or behind its brakes and wheels.</summary>

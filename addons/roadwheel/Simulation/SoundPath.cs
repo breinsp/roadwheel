@@ -50,7 +50,7 @@ public sealed class SoundPath {
   /// <param name="reach">Beyond that nothing is heard, m.</param>
   /// <param name="unit">As loud as it was made at this distance, m.</param>
   /// <param name="falls">1 is half as loud at twice the distance; less carries farther.</param>
-  /// <param name="flies">Ground, wind and direction change what flies.</param>
+  /// <param name="flies">Ground, wind and direction change what flies, and what is heard as far.</param>
   /// <param name="hasSides">Whether it sounds different from the front and from behind.</param>
   public SoundPath(float reach, float unit, float falls, bool flies, bool hasSides) {
     (_reach, _unit, _falls, _flies) = (reach, unit, falls, flies);
