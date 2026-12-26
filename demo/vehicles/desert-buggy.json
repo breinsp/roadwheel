@@ -17,6 +17,9 @@
     { "center": [0, 0.68, -0.95], "size": [0.62, 0.34, 1.1], "solid": true, "top": [0.8, 0.75], "lean": 0.12 },
     { "center": [0, 0.7, 0.05], "size": [1.12, 0.36, 1.1], "solid": true, "shade": 0.92 },
     { "center": [0.62, 0.72, 0.05], "size": [0.03, 0.4, 1.15], "mirror": true, "loose": true },
+    // What the open wheels hit: the upper half of each, so that they still climb over what is low.
+    { "center": [0.88, 0.54, -1.36], "size": [0.24, 0.34, 0.6], "mirror": true, "solid": true, "hidden": true },
+    { "center": [0.86, 0.62, 1.22], "size": [0.36, 0.4, 0.68], "mirror": true, "solid": true, "hidden": true },
     // Nose: a skid plate, a sloped panel, four lamps on a bar.
     { "center": [0, 0.55, -1.62], "size": [0.5, 0.04, 0.6], "color": "#54564f", "turn": [-24, 0, 0] },
     { "center": [0, 0.85, -1.24], "size": [0.56, 1.004, 0.03], "turn": [75, 0, 0], "loose": true, "shade": 1.03 },
