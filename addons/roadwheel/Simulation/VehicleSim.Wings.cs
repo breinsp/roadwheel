@@ -128,12 +128,19 @@ public sealed partial class VehicleSim {
     var bend = ((body.Rotation.X * error.X) + (body.Rotation.Y * error.Y)) * (speed * 1.5f);
     var pull = bend.LimitLength(wings.MaxLoad * Gravity * 0.9f) + (Vector3.Up * Gravity);
     // A little down is pushed, not flown on its back.
-    if (off < 0.6f) { pull.Y = MathF.Max(pull.Y, Gravity * 0.35f); }
+    if (off < 0.6f && pull.Y < Gravity * 0.35f) {
+      // With nearly all of it down, the wings stay nearly level: on its side it would have what is below beside the tip
+      // of a wing, where neither pushing nor pulling brings it nearer. The more of it is to the side, the more it banks.
+      var level = new Vector2(pull.X, pull.Z).Length();
+      var share = MathF.Pow(Math.Clamp(2.2f * level / ((Gravity * 0.35f) - pull.Y), 0f, 1f), 6f);
+      pull *= share;
+      pull.Y = Gravity * Mathf.Lerp(1f, 0.35f, share);
+    }
     var (across, over) = (pull.Dot(body.Rotation.X), pull.Dot(body.Rotation.Y));
     var lean = MathF.Atan2(across, over) * Math.Clamp(new Vector2(across, over).Length() / (Gravity * 0.3f), 0f, 1f);
 
     var quickest = MathF.Min(wings.PitchRate, wings.MaxLoad * Gravity / speed);
-    var rudder = error.X * 5f * Math.Clamp(2f - (off / 0.08f), 0f, 1f);
+    var rudder = error.X * 5f * Math.Clamp(2f - (off / 0.12f), 0f, 1f);
     return new VehicleInput(
       drive, Math.Clamp(rudder, -1f, 1f),
       Climb: Math.Clamp(error.Y * 2.2f / quickest, -1f, 1f), Side: Math.Clamp(lean * 2.5f / wings.RollRate, -1f, 1f));

@@ -19,6 +19,7 @@ public static class WingTests {
     tests.Add("wings", "It does not take off by itself", Rolls);
     tests.Add("wings", "It reaches its top speed, and flies on level with no hands", Cruises);
     tests.Add("wings", "It turns to where the pilot points, and stays there", Points);
+    tests.Add("wings", "Its nose comes down onto what is below and a little to the side", Below);
     tests.Add("wings", "Slow, it sinks instead of standing on its tail, and flies on once it is fast", Stalls);
     tests.Add("wings", "It pulls no harder than it may", Loads);
     tests.Add("wings", "Loops both ways and rolls bring it back to where it was", Loops);
@@ -305,6 +306,22 @@ public static class WingTests {
         Check(took < 25f && worst < (slow ? 1f : 0.5f), $"{spec.Name} {yaw}/{pitch}: took {took} s, {worst}° off at {bench.Speed} m/s");
         Check(MathF.Abs(pitch) > 35f || MathF.Abs(Bank(bench)) < 3f, $"{yaw}/{pitch}: leans {Bank(bench)}°");
       }
+    }
+  }
+
+  private static void Below() {
+    foreach (var side in new[] { 0f, 20f, -45f }) {
+      var bench = Flying(VehicleConfig.Load("res://demo/vehicles/a-10.json").Build());
+      var target = bench.Body.Center + new Vector3(side, -310f, -1150f);
+      var (least, inLine) = (float.MaxValue, 0f);
+      while (bench.Body.Center.DistanceTo(target) > 450f && bench.Body.Center.Z > target.Z) {
+        bench.Run(0.05f, b => b.Sim.Toward(b.Body, target - b.Body.Center));
+        var off = bench.Ahead.AngleTo(target - bench.Body.Center);
+        least = MathF.Min(least, off);
+        inLine += off < 0.03f ? 0.05f : 0f;
+      }
+      GD.Print($"      {side,3:0} m aside: in line for {inLine:0.0} s, {Mathf.RadToDeg(least):0.0}° off at best");
+      Check(inLine > 0.3f, $"{side} m aside it is in line for {inLine} s only, {least} rad off at best");
     }
   }
 
