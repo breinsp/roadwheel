@@ -153,7 +153,7 @@ public partial class VehicleModel : Node3D {
       }
     }
     for (var i = 0; i < _wheels.Length; i++) {
-      if (spec.Wheels[i].Track < 0) {
+      if (spec.Wheels[i] is { Track: < 0, Skid: false }) {
         _wheels[i].Mesh = (damage.Wheels & (1u << i)) != 0
           ? MeshKit.BareWheel(spec.Wheels[i].Radius, spec.Wheels[i].Width, spec.Rims, damage.Wreck) : _tires[i];
       }
@@ -262,6 +262,10 @@ public partial class VehicleModel : Node3D {
       var wheel = spec.Wheels[i];
       var tracked = wheel.Track >= 0;
       var key = (wheel.Radius, wheel.Width, tracked);
+      if (wheel.Skid) {
+        AddChild(_wheels[i] = new MeshInstance3D { Name = $"Wheel{i}" });
+        continue;
+      }
       if (!meshes.TryGetValue(key, out var mesh)) {
         meshes[key] = mesh = MeshKit.Wheel(tracked ? wheel.Radius - BeltThickness : wheel.Radius, tracked ? wheel.Width * 0.8f : wheel.Width, !tracked, spec.Rims);
       }

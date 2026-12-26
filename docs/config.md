@@ -44,6 +44,7 @@ list says, and `axles`, `steeredAxles` and the vehicle's own `drive` do nothing.
 | `steer` | turns with the steering; wheels at the back turn the other way | false |
 | `drive` | driven by the engine | false |
 | `track` | runs in the track of its side, which is driven | false |
+| `skid` | not a wheel but a spot of a skid that rests on the ground there. It never turns and is not drawn: `parts` show the skid | false |
 | `brake` | | true |
 | `handbrake` | | true, unless it steers |
 | `sag` | how far the weight presses its spring in, m; more is softer | `sag` |
@@ -138,7 +139,7 @@ The weight should be just ahead of the main wheels: set `balanceZ`. See [a-10.js
 
 `parts` replaces the hull of the style, `details` adds to it, and `seats` replaces its seats. See
 [flatbed.json](../demo/vehicles/flatbed.json) for a simple one, and [m1a1.json](../demo/vehicles/m1a1.json),
-[t-72b.json](../demo/vehicles/t-72b.json), [lav-25.json](../demo/vehicles/lav-25.json), [btr-80a.json](../demo/vehicles/btr-80a.json), [m1126.json](../demo/vehicles/m1126.json) and [brdm-2.json](../demo/vehicles/brdm-2.json) for real vehicles with everything on them,
+[t-72b.json](../demo/vehicles/t-72b.json), [lav-25.json](../demo/vehicles/lav-25.json), [btr-80a.json](../demo/vehicles/btr-80a.json), [m1126.json](../demo/vehicles/m1126.json), [mh-6.json](../demo/vehicles/mh-6.json), [ka-60.json](../demo/vehicles/ka-60.json) and [brdm-2.json](../demo/vehicles/brdm-2.json) for real vehicles with everything on them,
 [m109a6.json](../demo/vehicles/m109a6.json) and [2s3.json](../demo/vehicles/2s3.json) for howitzers that aim at the sky, and
 [humvee.json](../demo/vehicles/humvee.json) or [uaz-469.json](../demo/vehicles/uaz-469.json) for a hollow cab with an inside.
 
@@ -181,11 +182,12 @@ With `"turn": [0, 0, 90]` an `outline` becomes a side view: its first number is 
 | `turret`, `aims` | 0 for a seat in the turret, true for the one that aims it. For another gun, its number: see [below](#more-guns) |
 | `pose` | `sitting`, `standing` or `inside`, which is out of sight |
 | `facing` | degrees to the left of ahead: 90 for a bench on the right, 180 for backwards |
+| `outside` | true for a bench or a step outside of the hull, with nothing in front of whoever sits there |
 | `floor` | m that the feet are below the eyes, 1.05 if not given |
 | `hands` | the middle of the wheel, or of the grips of a gun |
 | `onHull` | true for one who aims a gun from the hull, and does not turn with it. `eye` and `hands` are then from the vehicle |
 
-`eye` and `hands` are relative to the turret's `turretAt` for a seat in the turret, or to the `place` of another gun. The last four are for a game that
+`eye` and `hands` are relative to the turret's `turretAt` for a seat in the turret, or to the `place` of another gun. The last five are for a game that
 shows who sits there; the addon draws nobody.
 
 ## A turret of your own

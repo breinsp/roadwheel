@@ -27,6 +27,8 @@ public sealed record WheelPlacement {
   public bool? Handbrake { get; init; }
   /// <summary>Runs in the track of its side, together with all others that do.</summary>
   public bool Track { get; init; }
+  /// <summary>A spot of a skid that rests on the ground there: it never turns, and the parts of the hull show it.</summary>
+  public bool Skid { get; init; }
   public float? Sag { get; init; }
   public float? Travel { get; init; }
 }
@@ -409,6 +411,7 @@ public sealed record Blueprint {
       Need(w.Radius > 0.05f && w.Width > 0.02f, $"the wheel at x {w.X}, z {w.Z} needs a radius and a width.");
       Need(w.Sag > 0f && w.Travel > w.Sag, $"the wheel at x {w.X}, z {w.Z} needs a travel longer than its sag.");
       Need(!(w.Track && w.Steer), $"the wheel at x {w.X}, z {w.Z} runs in a track, so it cannot steer.");
+      Need(!(w.Skid && (w.Track || w.Steer || w.Drive)), $"the skid at x {w.X}, z {w.Z} does not turn, so it cannot steer, drive or run in a track.");
     }
     Need(all.Count >= 3, "it needs three wheels to stand on.");
     Need(Flies || all.Any(w => w.Drive || w.Track), "no wheel has \"drive\" or \"track\".");
@@ -614,6 +617,7 @@ public sealed record Blueprint {
         Relaxation = radius * 0.9f,
         Steered = w.Steer,
         Driven = w.Drive,
+        Skid = w.Skid,
         // The front brakes harder, since braking shifts the weight there.
         BrakeTorque = w.Brake ? most * (w.Z <= front ? 1.25f : 0.85f) : 0f,
         HandbrakeTorque = w.Handbrake!.Value ? most * 1.6f : 0f,
