@@ -18,6 +18,11 @@ public sealed class Prediction {
   /// <summary>How long another gear can be a shift that only one has made so far, s.</summary>
   private const float Shifting = 0.6f;
 
+  /// <summary>Up to that much is put right at once however it eases: nobody sees it, m.</summary>
+  private const float Unseen = 0.02f;
+  /// <summary>What is further off has not slipped, it was put there: that far, m, and what it drives in that time, s.</summary>
+  private const float Elsewhere = 2f, ElsewhereFor = 0.1f;
+
   private readonly Vehicle _vehicle;
   private readonly VehiclePose[] _poses = new VehiclePose[Capacity];
   private readonly uint[] _numbers = new uint[Capacity];
@@ -33,6 +38,13 @@ public sealed class Prediction {
     _tick = 1f / Engine.PhysicsTicksPerSecond;
     for (var i = 0; i < Capacity; i++) { _poses[i] = new VehiclePose(vehicle.Spec); }
   }
+
+  /// <summary>
+  /// Which share of a wrong place and heading each answer puts right. With 1 the vehicle is where it should be
+  /// at once, and jumps if that is far away; with 0.1 and 30 answers a second it slides there in half a second.
+  /// How fast it goes is put right at once either way, so it does not go on getting worse.
+  /// </summary>
+  public float Eases { get; init; } = 1f;
 
   /// <summary>How far off the last answer found it, m.</summary>
   public float Error { get; private set; }
@@ -66,7 +78,8 @@ public sealed class Prediction {
     // Below what a pose can say. Without this a parked vehicle would never come to rest.
     var off = Error > 0.002f || then.TurnedFrom(truth) > 0.002f || then.Velocity.DistanceTo(truth.Velocity) > 0.03f;
     if (off) {
-      var error = new Deviation(then, truth);
+      var share = Error > Elsewhere + (truth.Velocity.Length() * ElsewhereFor) ? 1f : Math.Clamp(MathF.Max(Eases, Unseen / MathF.Max(Error, Unseen)), 0f, 1f);
+      var error = new Deviation(then, truth, share);
       for (var i = 1; i < _count; i++) {
         var pose = _poses[(_first + i) % Capacity];
         error.Remove(i * _tick, ref pose.Position, ref pose.Rotation, ref pose.Velocity, ref pose.Spin);
@@ -109,9 +122,11 @@ public sealed class Prediction {
     private readonly Quaternion _turn;
     private readonly bool _grounded;
 
-    public Deviation(VehiclePose then, VehiclePose truth) {
-      (_pivot, _place) = (then.Position, truth.Position);
+    /// <summary>With a share of less than 1 the poses are moved by as much as the vehicle, so the next answer finds what is left.</summary>
+    public Deviation(VehiclePose then, VehiclePose truth, float share = 1f) {
+      (_pivot, _place) = (then.Position, then.Position.Lerp(truth.Position, share));
       _turn = (truth.Rotation * then.Rotation.Inverse()).Normalized();
+      if (share < 1f) { _turn = Quaternion.Identity.Slerp(_turn, share).Normalized(); }
       _forward = truth.Rotation * Vector3.Forward;
       var speed = truth.Velocity - (_turn * then.Velocity);
       _spin = truth.Spin - (_turn * then.Spin);

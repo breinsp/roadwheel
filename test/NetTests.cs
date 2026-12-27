@@ -25,6 +25,7 @@ public static class NetTests {
       tests.Add("net", $"{blueprint.Name}: another one goes on from the same bytes", () => GoesOn(blueprint));
       tests.Add("net", $"{blueprint.Name}: one that is only shown follows over a bad line", () => Shown(blueprint, true));
       tests.Add("net", $"{blueprint.Name}: the driver runs ahead and is put right", () => Predicted(blueprint));
+      tests.Add("net", $"{blueprint.Name}: the driver slides to where it really is", () => Eased(blueprint));
       tests.Add("net", $"{blueprint.Name}: uphill the driver ends in the gear it really is in", () => PredictedUphill(blueprint));
     }
     tests.Add("net", "Shown without physics interpolation too", () => Shown(Garage.Truck, false));
@@ -365,6 +366,38 @@ public static class NetTests {
     Check(server.Speed > 1f, "did not get up");
     Check(apart < 60, $"in another gear than it really is for {apart} ticks");
     Check(late < 0.1f, $"still corrected by {late} m");
+  }
+
+  /// <summary>The server has it a little further back than the driver thinks: it slides there, and stays there.</summary>
+  private static async Task Eased(Blueprint blueprint) {
+    var spec = blueprint.Build();
+    var (server, client) = (Spawn(World(), spec), Spawn(World(), spec));
+    var down = new Line(24);
+    var prediction = new Prediction(client) { Eases = 0.12f };
+    var sent = new List<VehicleInput>();
+    var pose = new VehiclePose(spec);
+    const int away = 6;
+    var (largest, last) = (0f, client.GlobalPosition);
+    for (var now = 0; now < 420; now++) {
+      foreach (var (tick, bytes) in down.Receive(now)) { prediction.Correct(tick, bytes); }
+      var input = new VehicleInput(1f, 0.1f).Rounded();
+      sent.Add(input);
+      client.Input = input;
+      server.Input = now < away ? VehicleInput.Parked : sent[now - away];
+      if (now == 200) { server.GlobalPosition += server.GlobalBasis.Z; }
+      await _tests.Ticks(1);
+      prediction.Record((uint)now);
+      if (now >= away && now % 2 == 0) {
+        server.ReadPose(pose);
+        down.Send(now, (uint)(now - away), Bytes(pose));
+      }
+      var at = client.GlobalPosition;
+      if (now >= 200) { largest = MathF.Max(largest, (at - last - (client.Velocity / 60f)).Length()); }
+      last = at;
+    }
+    GD.Print($"      {spec.Name}: a meter off, put right by {largest * 100f:0.0} cm at most, {prediction.Error * 100f:0.0} cm left");
+    Check(largest is > 0.05f and < 0.25f, $"jumps by {largest} m");
+    Check(prediction.Error < 0.05f, $"still {prediction.Error} m off");
   }
 
   private static async Task Predicted(Blueprint blueprint) {

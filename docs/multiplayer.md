@@ -70,8 +70,9 @@ spin within a few ticks; both are taken into account.
 
 With 10 % of the packets lost and 170 to 270 ms there and back, the tests see corrections of up to 2 cm
 in normal driving, and 15 cm after a push the driver's machine knew nothing about. `prediction.Error` has
-the last one. The body moves at once; if you want to hide larger ones, let the camera or the meshes catch
-up.
+the last one. The body moves at once. To hide larger ones, have each answer put right only a share of it:
+`new Prediction(vehicle) { Eases = 0.12f }` turns a jump of a meter into a slide of about half a second. How fast the
+vehicle goes is still put right at once, and so is a place too far away to have slipped there.
 
 Turrets that nobody aims on this machine follow the server's.
 
