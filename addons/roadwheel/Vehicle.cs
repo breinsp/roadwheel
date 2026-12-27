@@ -150,7 +150,6 @@ public partial class Vehicle : RigidBody3D {
     LinearDamp = 0f;
     AngularDampMode = DampMode.Replace;
     AngularDamp = 0.05f;
-    ContinuousCd = true;
     // Metal on ground slides; the grip is in the tires.
     PhysicsMaterialOverride = new PhysicsMaterial { Friction = 0.45f };
 
@@ -292,6 +291,17 @@ public partial class Vehicle : RigidBody3D {
   // One that somebody fires with their other trigger, and that turns by itself, goes where they aim.
   private Vector3? AimOf(int turret) => Spec.Turrets[turret].SecondOf is >= 0 and var first ? Aims[first] : Aims[turret];
 
+  // From that speed on it could be through a wall within a tick, m/s.
+  private const float Sweeps = 40f;
+  private bool _sweeps;
+
+  // Swept, a body stops at whatever is in its way, also at what its collision mask leaves out: at somebody who walks, for as long as they stand there.
+  // So only what is too fast to do without is swept.
+  private void Sweep(Vector3 velocity) {
+    var sweeps = velocity.LengthSquared() > Sweeps * Sweeps;
+    if (sweeps != _sweeps) { ContinuousCd = _sweeps = sweeps; }
+  }
+
   private void Simulate(float dt) {
     var spec = Spec.Turrets;
     for (var i = 0; i < Turrets.Length; i++) {
@@ -320,6 +330,7 @@ public partial class Vehicle : RigidBody3D {
       Velocity = LinearVelocity,
       Spin = AngularVelocity,
     };
+    Sweep(body.Velocity);
     if (_altimeter is { } altimeter) {
       Sim.Powered = EngineRuns;
       altimeter.TargetPosition = altimeter.Basis.Inverse() * (at.Basis.Transposed() * (Vector3.Down * 60f));

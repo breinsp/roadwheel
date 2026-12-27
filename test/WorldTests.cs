@@ -21,6 +21,7 @@ public static class WorldTests {
     foreach (var blueprint in new[] { Garage.Tank, Garage.Pickup }) {
       tests.Add("world", $"{blueprint.Name} wheels move evenly over an edge", () => Edge(blueprint));
     }
+    tests.Add("world", "Whoever its mask leaves out does not hold it up", Walker);
     tests.Add("world", "Ground is what its body says", Ground);
     tests.Add("world", "A rider gets in, changes seats and gets out", Rides);
     tests.Add("world", "Nobody gets out into a wall", WallBesideDoor);
@@ -229,6 +230,29 @@ public static class WorldTests {
       foreach (var node in new Node[] { floor, curb, vehicle }) { node.QueueFree(); }
       await _tests.Ticks(2);
     }
+  }
+
+  private static async Task Walker() {
+    var floor = Floor();
+    var walker = new CharacterBody3D { CollisionLayer = 2, CollisionMask = 1, Position = new Vector3(0f, 0.9f, -8f) };
+    walker.AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.4f, Height = 1.8f } });
+    _tests.AddChild(walker);
+    var vehicle = Spawn(Garage.Pickup);
+    await _tests.Ticks(60);
+    vehicle.Input = new VehicleInput(0.6f, 0f);
+    vehicle.LinearVelocity = vehicle.Forward * 7f;
+    await _tests.Ticks(2);
+    var (last, held) = (vehicle.GlobalPosition, 0);
+    for (var i = 0; i < 120; i++) {
+      await _tests.Ticks(1);
+      if ((vehicle.GlobalPosition - last).Length() < vehicle.Velocity.Length() / 60f * 0.7f) { held++; }
+      last = vehicle.GlobalPosition;
+    }
+    Check(last.Z < -6f, $"it got as far as the walker ({last.Z:0.0})");
+    Check(held == 0, $"it stood still for {held} ticks although it moved");
+    vehicle.QueueFree();
+    walker.QueueFree();
+    floor.QueueFree();
   }
 
   private static async Task Ground() {
