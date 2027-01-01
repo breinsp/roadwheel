@@ -16,7 +16,7 @@ public static class DamageTests {
     tests.Add("damage", "A hit finds the part behind it", Finds);
     tests.Add("damage", "Without its engine it only rolls", NoEngine);
     foreach (var side in new[] { 0, 1 }) {
-      tests.Add("damage", $"With track {side} off it turns to that side", () => OneTrack(side));
+      tests.Add("damage", $"With track {side} off it turns about that side and gets nowhere", () => OneTrack(side));
     }
     tests.Add("damage", "On bare rims it sinks, and still drives, but slower", BareRims);
     foreach (var blueprint in Garage.All) {
@@ -93,9 +93,21 @@ public static class DamageTests {
     var bench = new Bench(spec);
     bench.Run(1f, VehicleInput.Parked);
     bench.Sim.Damage = VehicleDamage.None.With(VehiclePart.Track, side);
-    bench.Run(6f, _go);
-    var turn = bench.Body.Rotation.Z.SignedAngleTo(Vector3.Back, Vector3.Up);
-    Check(MathF.Abs(turn) > 0.3f && MathF.Sign(turn) == MathF.Sign(spec.Tracks[side].X), $"turned {turn} rad");
+    var from = bench.Body.Center;
+    var turn = 0f;
+    for (var i = 0; i < 60; i++) {
+      var before = bench.Body.Rotation.Z;
+      bench.Run(0.1f, _go);
+      turn += bench.Body.Rotation.Z.SignedAngleTo(before, Vector3.Up);
+    }
+    Check(MathF.Abs(turn) > 0.8f && MathF.Sign(turn) == MathF.Sign(spec.Tracks[side].X), $"turned {turn} rad");
+    Check(from.DistanceTo(bench.Body.Center) < 8f, $"gets {from.DistanceTo(bench.Body.Center)} m away");
+    // Nor by steering against it.
+    foreach (var steer in new[] { 0.3f, 0.6f, 1f }) {
+      from = bench.Body.Center;
+      bench.Run(6f, _go with { Steer = -steer * MathF.Sign(turn) });
+      Check(from.DistanceTo(bench.Body.Center) < 8f, $"gets {from.DistanceTo(bench.Body.Center)} m away, steered by {steer}");
+    }
     Check(bench.Body.Rotation.Y.Y > 0.98f, "tips over");
     bench.Sim.Damage = bench.Sim.Damage.With(VehiclePart.Track, 1 - side);
     bench.Run(8f, _go);

@@ -211,7 +211,10 @@ public sealed partial class VehicleSim {
     Reset();
   }
 
-  /// <summary>Without its engine it only rolls, a track that came off neither pulls nor brakes, and a bare rim hardly grips.</summary>
+  // Of the load on them. Road wheels without their belt dig in: with less, the other belt would push it on almost as fast as both do.
+  private const float BareDrag = 0.5f;
+
+  /// <summary>Without its engine it only rolls, the side of a track that came off is only dragged along, and a bare rim hardly grips.</summary>
   public VehicleDamage Damage {
     get => _damage;
     set {
@@ -779,7 +782,7 @@ public sealed partial class VehicleSim {
     torque += arm.Cross(push);
 
     // Rolling resistance works as a small brake.
-    _force[i] = (surface.Rolling + (_sunk[i] == 0f ? 0f : spec.Track >= 0 ? 0.16f : 0.07f)) * load * _radius[s];
+    _force[i] = (surface.Rolling + (_sunk[i] == 0f ? 0f : spec.Track >= 0 ? BareDrag : 0.07f)) * load * _radius[s];
 
     report.Touching = true;
     report.SlipSpeed = sliding ? slipSpeed : 0f;
