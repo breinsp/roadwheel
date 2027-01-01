@@ -140,8 +140,9 @@ vehicle.Break(vehicle.Damage.Wrecked(vehicle.Spec, turretsOff: true));
 - **Wear** shows in six steps: soot, dents, and loose parts (`"loose"` in a file) that fall off. Always the same ones, so all
   players see the same vehicle. Another thread works out these shapes when the first vehicle of a kind is made, so a hit does not
   stop the picture. Until a shape is used it waits in memory.
-- **Without its engine** it only rolls. **A track that came off** pulls no more, so the vehicle turns to that side. **Without a
-  tire** a wheel sinks onto its rim and hardly grips.
+- **Without its engine** it only rolls. **A track that came off** pulls no more, and the wheels it ran on dig in. So the
+  vehicle turns about that side and gets nowhere, whichever way it is steered. **Without a tire** a wheel sinks onto its rim
+  and hardly grips.
 - **A wreck** explodes, burns for a while and is charred, with its barrel down. A turret that is blown off lands in about the same
   place for everybody, and lies there already for someone who joins later (`Break(damage, sudden: false)`).
 - `Break(VehicleDamage.None)` mends everything.
