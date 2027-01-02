@@ -86,16 +86,23 @@ public partial class VehicleModel : Node3D {
   private sealed class Shapes {
     private readonly ArrayMesh?[] _made = new ArrayMesh?[Steps + 2];
     private readonly Lazy<Kits>?[] _kits = new Lazy<Kits>?[Steps + 2];
+    private bool _ahead;
 
     public Shapes(IReadOnlyList<PartSpec> parts) {
       for (var i = 0; i < _kits.Length; i++) {
         var step = i;
         _kits[i] = new Lazy<Kits>(() => WorkOut(parts, step));
       }
+    }
+
+    /// <summary>Not before one of them is in a world: all worn meshes of a vehicle take several MB.</summary>
+    public void WorkAhead() {
+      if (_ahead) { return; }
+      _ahead = true;
       // One after the other, and the wreck first: a single hit can lead there.
       var ahead = (Lazy<Kits>?[])_kits.Clone();
       _workshop = _workshop.ContinueWith(before => {
-        for (var i = ahead.Length - 1; i > 0; i--) { _ = ahead[i]!.Value; }
+        for (var i = ahead.Length - 1; i > 0; i--) { _ = ahead[i]?.Value; }
       }, TaskScheduler.Default);
     }
 
@@ -110,6 +117,19 @@ public partial class VehicleModel : Node3D {
   }
 
   private static ArrayMesh Hull(IReadOnlyList<PartSpec> parts, int step = 0) => _shapes.GetValue(parts, static parts => new Shapes(parts))[step];
+
+  public override void _EnterTree() {
+    WorkAhead(_vehicle.Spec.Parts);
+    foreach (var surface in _surfaces) { WorkAhead(surface.Parts); }
+    foreach (var turret in _vehicle.Spec.Turrets) {
+      WorkAhead(turret.Parts);
+      WorkAhead(turret.GunParts);
+    }
+  }
+
+  private static void WorkAhead(IReadOnlyList<PartSpec> parts) {
+    if (_shapes.TryGetValue(parts, out var shapes)) { shapes.WorkAhead(); }
+  }
 
   private static Kits WorkOut(IReadOnlyList<PartSpec> parts, int step) {
     var paint = new MeshKit();
