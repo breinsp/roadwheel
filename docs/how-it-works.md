@@ -148,7 +148,7 @@ vehicle.Break(vehicle.Damage.Wrecked(vehicle.Spec, turretsOff: true));
 - `Break(VehicleDamage.None)` mends everything.
 
 What lies around is only to look at: nothing collides with it. `Wreckage.GroundMask` says what it falls on. Vehicles made from
-the same spec share their worn and burnt meshes.
+the same spec share their worn and burnt meshes, which a thread works out ahead once the first of them is in a world.
 
 ## Exhaust, dust and smoke
 
