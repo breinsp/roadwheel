@@ -426,7 +426,7 @@ public partial class VehicleModel : Node3D {
     }
     var mesh = kit.Build(1f, clear: true);
     if (mesh.SurfaceGetMaterial(0) is StandardMaterial3D shade) {
-      (shade.CullMode, shade.ShadingMode) = (BaseMaterial3D.CullModeEnum.Disabled, BaseMaterial3D.ShadingModeEnum.Unshaded);
+      shade.CullMode = BaseMaterial3D.CullModeEnum.Disabled; // lit as the blades are, or it would be brighter than the sky at night
     }
     return new MeshInstance3D { Name = "Sweep", Mesh = mesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
   }
